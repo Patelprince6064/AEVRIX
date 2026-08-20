@@ -1,0 +1,121 @@
+"""Action Selector determining the next normalized action from state, plan, and LLM reasoning."""
+import json
+import logging
+from typing import Any, Dict, List, Optional
+
+from agent.core.action import Action, ActionType
+from agent.core.context import AgentContext
+from agent.core.observation import Observation
+from agent.core.planner import Plan, StepStatus
+from agent.core.prompt_builder import PromptBuilder
+from agent.core.state import AgentState
+from agent.models.base import ResponseType
+from agent.tools.schema import ToolSchema
+
+logger = logging.getLogger("nova.agent.action_selector")
+
+
+class ActionSelector:
+    """Selects the next discrete action based on current agent state, plan, observations, and LLM reasoning."""
+
+    def __init__(self, prompt_builder: Optional[PromptBuilder] = None):
+        self.prompt_builder = prompt_builder or PromptBuilder()
+
+    async def select_action(
+        self,
+        state: AgentState,
+        context: AgentContext,
+        tools: Optional[List[ToolSchema]] = None,
+        conversation_history: Optional[List[Any]] = None,
+    ) -> Action:
+        """Query LLM provider with structured context to determine next normalized Action."""
+        schemas = tools if tools is not None else context.registry.get_schemas()
+
+        # Build structured messages
+        messages = self.prompt_builder.build_context_messages(
+            state=state,
+            conversation_history=conversation_history,
+            tools=schemas,
+        )
+
+        try:
+            response = await context.provider.generate(
+                messages=messages,
+                tools=schemas if schemas else None,
+            )
+
+            # Case 1: Model returned a tool call
+            if response.type == ResponseType.TOOL_CALL and response.tool_calls:
+                tc = response.tool_calls[0]
+                action = Action(
+                    type=ActionType.TOOL_CALL,
+                    tool_name=tc.name,
+                    arguments=tc.arguments if isinstance(tc.arguments, dict) else {},
+                    reason=f"Invoking tool '{tc.name}'",
+                )
+                action.validate()
+                return action
+
+            # Case 2: Model returned a final text response
+            content = response.content or ""
+
+            # Check if content has structured JSON indicating an action
+            action = self._try_parse_structured_action(content, schemas)
+            if action:
+                return action
+
+            # Otherwise, it's a direct FINAL_RESPONSE
+            return Action(
+                type=ActionType.FINAL_RESPONSE,
+                content=content,
+            )
+
+        except Exception as e:
+            logger.error(f"ActionSelector error: {str(e)}")
+            # If consecutive errors, return final response with explanation
+            if state.consecutive_retries >= context.config.max_retries_per_action:
+                return Action(
+                    type=ActionType.FINAL_RESPONSE,
+                    content="I encountered an issue selecting the next step and could not complete the operation safely.",
+                )
+            return Action(
+                type=ActionType.REPLAN,
+                reason=f"Action selection failed: {str(e)}",
+            )
+
+    def _try_parse_structured_action(
+        self, content: str, available_tools: Optional[List[ToolSchema]]
+    ) -> Optional[Action]:
+        """Try parsing JSON content if model output formatted JSON."""
+        content_stripped = content.strip()
+        if not (content_stripped.startswith("{") and content_stripped.endswith("}")):
+            return None
+
+        try:
+            data = json.loads(content_stripped)
+            if "action" in data and isinstance(data["action"], dict):
+                data = data["action"]
+
+            act_type_str = data.get("type", "").upper()
+            if act_type_str == "TOOL_CALL":
+                tool_name = data.get("tool_name")
+                args = data.get("arguments", {})
+                return Action(
+                    type=ActionType.TOOL_CALL,
+                    tool_name=tool_name,
+                    arguments=args if isinstance(args, dict) else {},
+                    reason=data.get("reason"),
+                )
+            elif act_type_str == "FINAL_RESPONSE":
+                return Action(
+                    type=ActionType.FINAL_RESPONSE,
+                    content=data.get("content", ""),
+                )
+            elif act_type_str == "REPLAN":
+                return Action(
+                    type=ActionType.REPLAN,
+                    reason=data.get("reason", "Replanning requested"),
+                )
+        except Exception:
+            pass
+        return None

@@ -1,0 +1,266 @@
+"""Agent Loop orchestrating multi-step autonomous execution, planning, and safety guards."""
+import asyncio
+import logging
+import time
+from typing import AsyncIterator, List, Optional
+
+from agent.core.action import Action, ActionType
+from agent.core.action_selector import ActionSelector
+from agent.core.agent_executor import AgentExecutor
+from agent.core.context import AgentContext
+from agent.core.events import AgentEvent
+from agent.core.message import Message, Role
+from agent.core.observation import Observation, ObservationType
+from agent.core.planner import Plan, Planner, StepStatus
+from agent.core.state import AgentState
+from agent.core.task import AgentTask, TaskStatus
+
+logger = logging.getLogger("nova.agent.loop")
+
+
+class AgentLoop:
+    """Central multi-step autonomous execution loop for NOVA Agent."""
+
+    def __init__(
+        self,
+        planner: Optional[Planner] = None,
+        action_selector: Optional[ActionSelector] = None,
+        executor: Optional[AgentExecutor] = None,
+    ):
+        self.planner = planner or Planner()
+        self.action_selector = action_selector or ActionSelector()
+        self.executor = executor or AgentExecutor()
+
+    async def run(
+        self,
+        task: AgentTask,
+        context: AgentContext,
+        conversation_history: Optional[List[Message]] = None,
+    ) -> AsyncIterator[AgentEvent]:
+        """Execute the autonomous agent loop, yielding lifecycle events in real-time."""
+        start_time = time.perf_counter()
+        logger.info(f"Starting AgentLoop for task_id={task.id}, goal='{task.user_goal}'")
+
+        # 1. Initialize State
+        state = context.state
+        state.user_goal = task.user_goal
+        state.task_id = task.id
+        state.conversation_id = task.conversation_id
+        state.update_status(TaskStatus.PLANNING)
+
+        yield AgentEvent(
+            type="agent_start",
+            task_id=task.id,
+            status=TaskStatus.PLANNING.value,
+            metadata={"goal": task.user_goal},
+        )
+        yield AgentEvent(
+            type="message_start",
+            task_id=task.id,
+        )
+
+        # 2. Planning phase
+        yield AgentEvent(type="planning_start", task_id=task.id)
+
+        if context.config.enable_planning and self.planner.should_plan(task.user_goal):
+            plan = self.planner.create_plan(task.user_goal)
+        else:
+            plan = self.planner.create_direct_plan(task.user_goal)
+
+        state.current_plan = plan
+        state.pending_steps = [s.to_dict() for s in plan.steps]
+        state.update_status(TaskStatus.EXECUTING)
+
+        yield AgentEvent(
+            type="planning_complete",
+            task_id=task.id,
+            plan=plan.to_dict(),
+            status=TaskStatus.EXECUTING.value,
+        )
+
+        total_tool_calls = 0
+
+        # 3. Main Multi-Step Execution Loop
+        while state.iteration < state.max_iterations and not state.is_terminal():
+            # Check for cancellation
+            if context.is_cancelled:
+                logger.warning(f"Task {task.id} was cancelled by user.")
+                state.update_status(TaskStatus.CANCELLED)
+                task.mark_cancelled()
+                yield AgentEvent(type="agent_cancelled", task_id=task.id, status=TaskStatus.CANCELLED.value)
+                return
+
+            # Check task timeout
+            elapsed_seconds = time.perf_counter() - start_time
+            if elapsed_seconds > context.config.agent_timeout_seconds:
+                logger.error(f"Task {task.id} exceeded timeout limit of {context.config.agent_timeout_seconds}s")
+                state.update_status(TaskStatus.FAILED)
+                task.mark_failed()
+                yield AgentEvent(
+                    type="agent_failed",
+                    task_id=task.id,
+                    error={"code": "TIMEOUT", "message": f"Execution timed out after {context.config.agent_timeout_seconds}s."},
+                    status=TaskStatus.FAILED.value,
+                )
+                return
+
+            # Advance iteration & step counter
+            state.advance_iteration()
+            step_num = state.iteration
+            logger.info(f"AgentLoop step {step_num}/{state.max_iterations} for task {task.id}")
+
+            yield AgentEvent(
+                type="agent_step_start",
+                task_id=task.id,
+                step_number=step_num,
+                status=TaskStatus.EXECUTING.value,
+            )
+
+            # Update current plan step status
+            if state.current_plan:
+                current_plan_step = state.current_plan.get_current_step()
+                if current_plan_step and current_plan_step.status == StepStatus.PENDING:
+                    current_plan_step.mark_in_progress()
+
+            # 4. Action Selection
+            action = await self.action_selector.select_action(
+                state=state,
+                context=context,
+                conversation_history=conversation_history,
+            )
+            state.last_action = action
+
+            yield AgentEvent(
+                type="action_selected",
+                task_id=task.id,
+                step_number=step_num,
+                action=action.to_dict(),
+            )
+
+            # Safety check: tool call limits
+            if action.type == ActionType.TOOL_CALL:
+                total_tool_calls += 1
+                if total_tool_calls > context.config.max_tool_calls_per_turn:
+                    logger.warning(f"Task {task.id} exceeded max tool calls ({context.config.max_tool_calls_per_turn})")
+                    obs = Observation(
+                        step_number=step_num,
+                        type=ObservationType.ERROR,
+                        tool_name=action.tool_name,
+                        success=False,
+                        error=f"Maximum tool calls limit ({context.config.max_tool_calls_per_turn}) reached for this turn.",
+                    )
+                    state.add_observation(obs)
+                    yield AgentEvent(type="observation_received", task_id=task.id, step_number=step_num, observation=obs.to_dict())
+                    continue
+
+                yield AgentEvent(
+                    type="tool_call_start",
+                    task_id=task.id,
+                    step_number=step_num,
+                    tool_call={"name": action.tool_name, "arguments": action.arguments},
+                )
+                yield AgentEvent(
+                    type="tool_execution_start",
+                    task_id=task.id,
+                    step_number=step_num,
+                    tool_call={"name": action.tool_name, "arguments": action.arguments},
+                )
+
+            # 5. Execute Action
+            observation = await self.executor.execute_action(
+                action=action,
+                step_number=step_num,
+                context=context,
+            )
+            state.add_observation(observation)
+
+            # Emit tool execution event
+            if action.type == ActionType.TOOL_CALL:
+                if observation.success:
+                    yield AgentEvent(
+                        type="tool_execution_complete",
+                        task_id=task.id,
+                        step_number=step_num,
+                        tool_call={"name": action.tool_name, "arguments": action.arguments},
+                        tool_result={"output": observation.output, "metadata": observation.metadata},
+                    )
+                else:
+                    yield AgentEvent(
+                        type="tool_execution_error",
+                        task_id=task.id,
+                        step_number=step_num,
+                        tool_call={"name": action.tool_name, "arguments": action.arguments},
+                        tool_result={"output": observation.output, "metadata": observation.metadata},
+                        error={"message": observation.error},
+                    )
+
+            yield AgentEvent(
+                type="observation_received",
+                task_id=task.id,
+                step_number=step_num,
+                observation=observation.to_dict(),
+            )
+
+            # 6. Process State Updates & Dynamic Replanning
+            if action.type == ActionType.FINAL_RESPONSE:
+                state.update_status(TaskStatus.COMPLETED)
+                task.mark_completed()
+                if state.current_plan:
+                    for s in state.current_plan.steps:
+                        if s.status in (StepStatus.PENDING, StepStatus.IN_PROGRESS):
+                            s.mark_completed(result="Fulfilled in final response")
+
+                # Stream final response content
+                if action.content:
+                    yield AgentEvent(type="chunk", task_id=task.id, content=action.content)
+
+                yield AgentEvent(
+                    type="agent_completed",
+                    task_id=task.id,
+                    content=action.content,
+                    status=TaskStatus.COMPLETED.value,
+                )
+                yield AgentEvent(type="message_complete", task_id=task.id)
+                return
+
+            elif action.type == ActionType.REPLAN or (not observation.success and context.config.enable_replanning):
+                state.consecutive_retries += 1
+                if state.consecutive_retries > context.config.max_retries_per_action:
+                    logger.warning(f"Exceeded max retries per action ({context.config.max_retries_per_action})")
+                    # Force final response on next iteration or conclude gracefully
+                else:
+                    yield AgentEvent(type="retry_start", task_id=task.id, step_number=step_num)
+                    if state.current_plan:
+                        self.planner.replan(
+                            state.current_plan,
+                            observation,
+                            reason=action.reason or observation.error or "Step adaptation",
+                        )
+                        yield AgentEvent(
+                            type="plan_updated",
+                            task_id=task.id,
+                            plan=state.current_plan.to_dict(),
+                        )
+            else:
+                state.consecutive_retries = 0
+                if state.current_plan:
+                    cur_step = state.current_plan.get_current_step()
+                    if cur_step and cur_step.status == StepStatus.IN_PROGRESS:
+                        cur_step.mark_completed(result=observation.output)
+                        state.completed_steps.append(cur_step.to_dict())
+
+        # 7. Step Limit / Max Iterations handling
+        if state.iteration >= state.max_iterations and not state.is_terminal():
+            logger.warning(f"Agent task {task.id} reached safety step limit of {state.max_iterations}")
+            state.update_status(TaskStatus.MAX_ITERATIONS)
+            task.mark_max_iterations()
+            limit_msg = "I couldn't complete the task within the allowed execution limit."
+            yield AgentEvent(type="chunk", task_id=task.id, content=limit_msg)
+            yield AgentEvent(
+                type="agent_failed",
+                task_id=task.id,
+                content=limit_msg,
+                error={"code": "MAX_ITERATIONS", "message": limit_msg},
+                status=TaskStatus.MAX_ITERATIONS.value,
+            )
+            yield AgentEvent(type="message_complete", task_id=task.id)
