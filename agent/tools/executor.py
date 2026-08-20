@@ -33,39 +33,46 @@ class ToolExecutor:
         """Validate that all required parameters are provided and clean up types."""
         cleaned_args = dict(arguments)
 
+        # Normalize parameters to a list of (name, param_obj)
+        if isinstance(schema.parameters, dict):
+            param_list = [(name, prop) for name, prop in schema.parameters.items()]
+        else:
+            param_list = [(p.name, p) for p in schema.parameters]
+
         # Check required fields
-        for param in schema.parameters:
-            if param.required and param.name not in cleaned_args:
+        for p_name, param in param_list:
+            p_type = param.type.value if hasattr(param.type, "value") else str(param.type)
+            if param.required and p_name not in cleaned_args:
                 raise ToolArgumentValidationError(
-                    f"Missing required parameter '{param.name}' for tool '{schema.name}'."
+                    f"Missing required parameter '{p_name}' for tool '{schema.name}'."
                 )
 
             # Apply defaults if missing
-            if param.name not in cleaned_args and param.default is not None:
-                cleaned_args[param.name] = param.default
+            if p_name not in cleaned_args and getattr(param, "default", None) is not None:
+                cleaned_args[p_name] = param.default
 
             # Basic type validation if value is present
-            if param.name in cleaned_args:
-                val = cleaned_args[param.name]
-                if param.type == "string" and not isinstance(val, str):
-                    cleaned_args[param.name] = str(val)
-                elif param.type == "integer" and not isinstance(val, int):
+            if p_name in cleaned_args:
+                val = cleaned_args[p_name]
+                if p_type == "string" and not isinstance(val, str):
+                    cleaned_args[p_name] = str(val)
+                elif p_type == "integer" and not isinstance(val, int):
                     try:
-                        cleaned_args[param.name] = int(val)
+                        cleaned_args[p_name] = int(val)
                     except (ValueError, TypeError):
                         raise ToolArgumentValidationError(
-                            f"Parameter '{param.name}' must be an integer, got: {val}"
+                            f"Parameter '{p_name}' must be an integer, got: {val}"
                         )
-                elif param.type == "number" and not isinstance(val, (int, float)):
+                elif p_type == "number" and not isinstance(val, (int, float)):
                     try:
-                        cleaned_args[param.name] = float(val)
+                        cleaned_args[p_name] = float(val)
                     except (ValueError, TypeError):
                         raise ToolArgumentValidationError(
-                            f"Parameter '{param.name}' must be a number, got: {val}"
+                            f"Parameter '{p_name}' must be a number, got: {val}"
                         )
-                elif param.type == "boolean" and not isinstance(val, bool):
+                elif p_type == "boolean" and not isinstance(val, bool):
                     if isinstance(val, str):
-                        cleaned_args[param.name] = val.lower() in ("true", "1", "yes")
+                        cleaned_args[p_name] = val.lower() in ("true", "1", "yes")
 
         return cleaned_args
 
