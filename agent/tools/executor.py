@@ -39,9 +39,17 @@ class ToolExecutor:
         else:
             param_list = [(p.name, p) for p in schema.parameters]
 
-        # Check required fields
+        # Check required fields and handle None values
         for p_name, param in param_list:
             p_type = param.type.value if hasattr(param.type, "value") else str(param.type)
+            
+            # If model passed null / None for an optional parameter, treat as omitted
+            if p_name in cleaned_args and cleaned_args[p_name] is None:
+                if not param.required:
+                    cleaned_args.pop(p_name, None)
+                elif getattr(param, "default", None) is not None:
+                    cleaned_args[p_name] = param.default
+
             if param.required and p_name not in cleaned_args:
                 raise ToolArgumentValidationError(
                     f"Missing required parameter '{p_name}' for tool '{schema.name}'."

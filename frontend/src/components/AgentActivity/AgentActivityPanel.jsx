@@ -157,19 +157,34 @@ export function AgentActivityPanel({
                 Recent Step Observations
               </div>
               <div className="space-y-1">
-                {observations.slice(-3).map((obs, i) => (
-                  <div
-                    key={obs.id || i}
-                    className="px-2 py-1 bg-white/[0.02] border border-white/[0.06] text-[10px] text-gray-400 flex items-center justify-between gap-2"
-                  >
-                    <span className="truncate">
-                      Step {obs.step_number || i + 1}: {obs.tool_name ? `[${obs.tool_name}] ` : ''}{obs.output || obs.error || 'Observation logged'}
-                    </span>
-                    <span className={`shrink-0 text-[9px] uppercase ${obs.success !== false ? 'text-green-400' : 'text-red-400'}`}>
-                      {obs.success !== false ? '✓ OK' : '✗ ERR'}
-                    </span>
-                  </div>
-                ))}
+                  {observations.slice(-3).map((obs, i) => {
+                    let obsSummary = 'Observation logged';
+                    if (obs.output) {
+                      if (typeof obs.output === 'object') {
+                        obsSummary = obs.output.content
+                          ? (typeof obs.output.content === 'string' ? obs.output.content.slice(0, 100) : JSON.stringify(obs.output.content).slice(0, 100))
+                          : JSON.stringify(obs.output).slice(0, 100);
+                      } else {
+                        obsSummary = String(obs.output).slice(0, 100);
+                      }
+                    } else if (obs.error) {
+                      obsSummary = typeof obs.error === 'object' ? JSON.stringify(obs.error) : String(obs.error);
+                    }
+
+                    return (
+                      <div
+                        key={obs.id || i}
+                        className="px-2 py-1 bg-white/[0.02] border border-white/[0.06] text-[10px] text-gray-400 flex items-center justify-between gap-2"
+                      >
+                        <span className="truncate">
+                          Step {obs.step_number || i + 1}: {obs.tool_name ? `[${obs.tool_name}] ` : ''}{obsSummary}
+                        </span>
+                        <span className={`shrink-0 text-[9px] uppercase ${obs.success !== false ? 'text-green-400' : 'text-red-400'}`}>
+                          {obs.success !== false ? '✓ OK' : '✗ ERR'}
+                        </span>
+                      </div>
+                    );
+                  })}
               </div>
             </div>
           )}

@@ -33,15 +33,17 @@ class FileInfoTool(BaseTool):
         )
 
     def _resolve_file_path(self, target: str) -> Optional[str]:
+        if not target:
+            return None
         if os.path.isabs(target) and os.path.exists(target):
             return target
-        direct_path = os.path.join(self.upload_dir, os.path.basename(target))
+        clean_target = os.path.basename(target.strip().replace("\\", "/"))
+        direct_path = os.path.join(self.upload_dir, clean_target)
         if os.path.exists(direct_path):
             return direct_path
-        # Search by prefix or exact filename
         if os.path.exists(self.upload_dir):
             for fname in os.listdir(self.upload_dir):
-                if target.lower() in fname.lower():
+                if clean_target.lower() == fname.lower() or clean_target.lower() in fname.lower() or (len(clean_target) > 4 and fname.lower() in clean_target.lower()):
                     return os.path.join(self.upload_dir, fname)
         return None
 

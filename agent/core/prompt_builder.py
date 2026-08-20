@@ -20,12 +20,8 @@ class PromptBuilder:
     ACTION_INSTRUCTIONS = (
         "DECISION RULES:\n"
         "1. Carefully analyze the user goal, current execution plan, and past step observations.\n"
-        "2. Choose the single next best action to advance the goal towards completion.\n"
-        "3. Supported action formats:\n"
-        "   - To call a tool: `TOOL_CALL` with `tool_name` and `arguments` dictionary.\n"
-        "   - If all steps are complete or you have the answer: `FINAL_RESPONSE` with `content`.\n"
-        "   - If an error occurred and a change of approach is needed: `REPLAN` with `reason`.\n"
-        "4. NEVER call a tool with fabricated or invalid arguments. Only use available tools."
+        "2. If you need information, computation, or file analysis, call the appropriate tool.\n"
+        "3. If no tool is needed or you have enough information, respond directly with your answer in natural language."
     )
 
     def build_system_prompt(self, tools: Optional[List[ToolSchema]] = None) -> str:
@@ -33,18 +29,8 @@ class PromptBuilder:
         parts = [self.SYSTEM_INSTRUCTIONS, self.ACTION_INSTRUCTIONS]
 
         if tools:
-            tool_descriptions = []
-            for t in tools:
-                props = []
-                param_items = t.parameters.items() if isinstance(t.parameters, dict) else [(p.name, p) for p in t.parameters]
-                for p_name, p in param_items:
-                    req_str = " (required)" if p.required else " (optional)"
-                    p_type = p.type.value if hasattr(p.type, "value") else str(p.type)
-                    props.append(f"    - {p_name} [{p_type}]{req_str}: {p.description}")
-                props_str = "\n".join(props) if props else "    (No parameters required)"
-                tool_descriptions.append(f"• Tool `{t.name}`: {t.description}\n{props_str}")
-
-            parts.append("AVAILABLE TOOLS:\n" + "\n\n".join(tool_descriptions))
+            tool_names = [f"`{t.name}`" for t in tools]
+            parts.append(f"AVAILABLE TOOLS: {', '.join(tool_names)}.\nCall tools only when explicitly required.")
 
         return "\n\n".join(parts)
 

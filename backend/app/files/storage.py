@@ -46,6 +46,16 @@ class StorageManager:
         with open(abs_path, "wb") as f:
             f.write(content_bytes)
 
+        # Also write a direct copy named by original_filename so agent tools can resolve by display name
+        safe_orig = os.path.basename(original_filename.strip().replace("\\", "/"))
+        if safe_orig and safe_orig != stored_filename:
+            orig_path = os.path.join(self.base_storage_path, safe_orig)
+            try:
+                with open(orig_path, "wb") as f_orig:
+                    f_orig.write(content_bytes)
+            except Exception:
+                pass
+
         return stored_filename, abs_path, sha256_hash, size_bytes
 
     def get_absolute_path(self, stored_filename: str) -> str:
