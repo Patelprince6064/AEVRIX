@@ -66,3 +66,21 @@ class ToolResult:
             error=ToolError(code=code, message=message, details=details),
             duration_ms=duration_ms,
         )
+
+    # ------------------------------------------------------------------
+    # Aliases for Phase 5 tool compatibility
+    # ------------------------------------------------------------------
+
+    @classmethod
+    def success_result(cls, tool_name: str, output: Any, duration_ms: float = 0.0, metadata: Optional[Dict[str, Any]] = None) -> "ToolResult":
+        """Alias for ok() — returns a successful ToolResult."""
+        return cls.ok(tool_name=tool_name, output=output, duration_ms=duration_ms, metadata=metadata)
+
+    @classmethod
+    def error_result(cls, tool_name: str, error: str, output: Any = None, code: str = "TOOL_ERROR") -> "ToolResult":
+        """Alias for fail() — returns a failed ToolResult with an error message."""
+        result = cls.fail(tool_name=tool_name, code=code, message=error)
+        if output is not None:
+            result.output = output
+        return result
+

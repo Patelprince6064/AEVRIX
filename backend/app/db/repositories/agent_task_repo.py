@@ -149,18 +149,21 @@ class AgentTaskRepository:
         observation_type: str,
         tool_name: Optional[str] = None,
         success: bool = True,
-        output: Optional[str] = None,
-        error: Optional[str] = None,
+        output: Optional[Any] = None,
+        error: Optional[Any] = None,
     ) -> AgentObservationDB:
         """Create and persist an observation record."""
+        output_str = json.dumps(output) if isinstance(output, (dict, list)) else (str(output) if output is not None else None)
+        error_str = json.dumps(error) if isinstance(error, (dict, list)) else (str(error) if error is not None else None)
+
         obs = AgentObservationDB(
             task_id=task_id,
             step_number=step_number,
             observation_type=observation_type,
             tool_name=tool_name,
             success=success,
-            output=output,
-            error=error,
+            output=output_str,
+            error=error_str,
             created_at=utc_now(),
         )
         self.session.add(obs)

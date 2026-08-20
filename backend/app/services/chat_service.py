@@ -24,6 +24,7 @@ from backend.app.db.repositories.agent_task_repo import AgentTaskRepository
 from backend.app.db.repositories.conversation_repo import ConversationRepository
 from backend.app.db.repositories.message_repo import MessageRepository
 from backend.app.db.repositories.tool_execution_repo import ToolExecutionRepository
+from backend.app.db.repositories.web_source_repo import WebSourceRepository
 from backend.app.schemas.chat import ChatMessageCreate
 from backend.app.services.conversation_service import ConversationNotFoundError
 
@@ -103,7 +104,9 @@ class ChatService:
         self.msg_repo = MessageRepository(session)
         self.tool_repo = ToolExecutionRepository(session)
         self.task_repo = AgentTaskRepository(session)
+        self.web_repo = WebSourceRepository(session)
         self.agent = agent or get_nova_agent()
+
 
     async def _get_conversation_or_raise(self, conversation_id: str) -> Conversation:
         conversation = await self.conv_repo.get_by_id(conversation_id, load_messages=True)
@@ -269,15 +272,53 @@ class ChatService:
                 elif event.type == "tool_execution_complete":
                     tc = event.tool_call or {}
                     tr = event.tool_result or {}
+                    tool_name = tc.get("name", "unknown")
+                    output_data = tr.get("output")
+
                     await self.tool_repo.create(
                         conversation_id=conversation.id,
-                        tool_name=tc.get("name", "unknown"),
+                        tool_name=tool_name,
                         arguments=tc.get("arguments", {}),
                         status="completed",
-                        result=tr.get("output"),
+                        result=output_data,
                         message_id=user_msg.id,
                         duration_ms=tr.get("duration_ms", 0.0),
                     )
+
+                    # Persist web sources discovered during web_search or open_url
+                    try:
+                        if tool_name == "web_search" and isinstance(output_data, dict):
+                            results_list = output_data.get("results", [])
+                            for r in results_list:
+                                if isinstance(r, dict) and r.get("url"):
+                                    await self.web_repo.get_or_create_source(
+                                        agent_task_id=task.id,
+                                        url=r["url"],
+                                        title=r.get("title", ""),
+                                        domain=r.get("source", ""),
+                                        source_type="search_result",
+                                        meta_info={"snippet": r.get("snippet", "")},
+                                    )
+                        elif tool_name in ("open_url", "extract_page", "browser_open") and isinstance(output_data, dict):
+                            page_url = output_data.get("url")
+                            if page_url:
+                                src = await self.web_repo.get_or_create_source(
+                                    agent_task_id=task.id,
+                                    url=page_url,
+                                    title=output_data.get("title", ""),
+                                    domain=output_data.get("metadata", {}).get("domain", ""),
+                                    source_type="webpage",
+                                    meta_info=output_data.get("metadata", {}),
+                                )
+                                page_content = output_data.get("content")
+                                if page_content:
+                                    await self.web_repo.store_page_content(
+                                        source_id=src.id,
+                                        content=page_content,
+                                    )
+                    except Exception as e:
+                        logger.warning(f"Failed to persist web source: {str(e)}")
+
 
                 elif event.type == "tool_execution_error":
                     tc = event.tool_call or {}

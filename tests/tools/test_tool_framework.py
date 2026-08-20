@@ -208,16 +208,36 @@ class TestToolResult:
 # ──────────────────────────────────────────────
 
 class TestDefaultRegistry:
-    def test_default_registry_has_three_tools(self):
+    def test_default_registry_has_registered_tools(self):
         registry = create_default_tool_registry()
         tools = registry.list()
         names = {t.name for t in tools}
-        assert names == {"calculator", "current_time", "text_stats"}
+        expected_names = {
+            "calculator",
+            "current_time",
+            "text_stats",
+            "web_search",
+            "open_url",
+            "extract_page",
+            "browser_open",
+            "browser_read",
+            "browser_scroll",
+            "browser_back",
+            "browser_click",
+            "file_list",
+            "file_info",
+            "file_read",
+            "file_search",
+            "file_delete",
+            "python_execute",
+            "python_analyze",
+        }
+        assert names == expected_names
 
     def test_all_tools_have_schemas(self):
         registry = create_default_tool_registry()
         schemas = registry.get_schemas()
-        assert len(schemas) == 3
+        assert len(schemas) == 18
         for schema in schemas:
             assert schema.name
             assert schema.description

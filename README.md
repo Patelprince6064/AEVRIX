@@ -187,6 +187,11 @@ Configure your environment in `.env`:
 | `AGENT_TIMEOUT_SECONDS` | `120.0` | Maximum execution time in seconds per task |
 | `ENABLE_PLANNING` | `true` | Enable autonomous goal decomposition |
 | `ENABLE_REPLANNING` | `true` | Enable dynamic error adaptation and replanning |
+| `SEARCH_PROVIDER` | `duckduckgo` | Web search provider: `duckduckgo`, `mock`, or `tavily` |
+| `SEARCH_API_KEY` | *(empty)* | API key for search provider (e.g. Tavily) |
+| `MAX_SEARCH_RESULTS` | `10` | Maximum results returned per search query |
+| `MAX_BROWSER_ACTIONS` | `30` | Safety limit of browser actions per task |
+| `WEB_CACHE_TTL_SECONDS` | `300.0` | In-memory TTL cache duration for web data |
 
 > [!TIP]
 > With `LLM_PROVIDER=mock`, you can immediately run and test the complete application without providing an external API key.
@@ -226,8 +231,8 @@ python -m pytest tests/ -v
 - [x] **Phase 1**: Foundation & Working AI Chat (FastAPI, React, SSE, SQLite/PostgreSQL persistence).
 - [x] **Phase 2**: Tool Calling Framework & Schema Validation (Calculator, Current Time, Text Stats).
 - [x] **Phase 3**: Autonomous Agent Loop, Multi-Step Planning & Dynamic Replanning.
-- [ ] **Phase 4**: Web Search & Headless Browser Automation
-- [ ] **Phase 5**: Python Interpreter & Filesystem Workspace Tools
+- [x] **Phase 4**: Web Search & Headless Browser Automation (Live web grounding, SSRF protection, citations, browser sessions).
+- [x] **Phase 5**: Files, Documents, Python & Sandboxed Code Execution (Multi-format extraction, static AST policy, sterile runner, chart artifacts, 316 tests).
 - [ ] **Phase 6**: Vector Database & Long-Term Semantic Memory
 - [ ] **Phase 7**: Self-Critique, Reflection & Output Evaluation
 - [ ] **Phase 8**: Dynamic Skills Framework

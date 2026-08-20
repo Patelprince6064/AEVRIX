@@ -35,6 +35,34 @@ class Settings(BaseSettings):
     ENABLE_REPLANNING: bool = True
     ENABLE_AGENT_ACTIVITY: bool = True
 
+    # Phase 4: Web Search, Browser Automation & Web Research
+    SEARCH_PROVIDER: str = "duckduckgo"  # 'duckduckgo' | 'mock' | 'tavily'
+    SEARCH_API_KEY: str = ""
+    MAX_SEARCH_RESULTS: int = 10
+    MAX_SEARCHES_PER_TASK: int = 5
+    SEARCH_TIMEOUT_SECONDS: float = 20.0
+    PAGE_TIMEOUT_SECONDS: float = 20.0
+    MAX_PAGES_PER_TASK: int = 10
+    MAX_BROWSER_ACTIONS: int = 30
+    MAX_NAVIGATION_DEPTH: int = 10
+    WEB_CACHE_TTL_SECONDS: float = 300.0
+    BROWSER_HEADLESS: bool = True
+    BROWSER_TIMEOUT_SECONDS: float = 30.0
+
+    # Phase 5: Files, Documents, Python & Sandbox Code Execution
+    MAX_FILE_SIZE_MB: int = 50
+    MAX_TOTAL_USER_STORAGE_MB: int = 500
+    STORAGE_PATH: str = "data/uploads"
+    GENERATED_FILES_PATH: str = "data/generated"
+    CODE_EXECUTION_TIMEOUT_SECONDS: float = 30.0
+    CODE_MEMORY_LIMIT_MB: int = 512
+    CODE_CPU_LIMIT: int = 1
+    MAX_OUTPUT_SIZE_MB: int = 10
+    MAX_FILES_CREATED: int = 20
+    SANDBOX_NETWORK_ENABLED: bool = False
+    MAX_DOCUMENT_CHARS: int = 30000
+    MAX_FILE_SEARCH_RESULTS: int = 10
+
     # CORS
     CORS_ORIGINS: Union[str, List[str]] = [
         "http://localhost:5173",

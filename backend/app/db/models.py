@@ -201,3 +201,216 @@ class AgentObservationDB(Base):
     __table_args__ = (
         Index("idx_obs_task", "task_id", "step_number"),
     )
+
+
+class WebSourceDB(Base):
+    """Persisted web source discovered or read during an agent task."""
+
+    __tablename__ = "web_sources"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    agent_task_id = Column(
+        String(36),
+        ForeignKey("agent_tasks.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    url = Column(Text, nullable=False)
+    title = Column(String(500), nullable=False, default="")
+    domain = Column(String(255), nullable=False, default="")
+    source_type = Column(String(50), nullable=False, default="webpage")  # 'search_result', 'webpage', 'browser_page'
+    retrieved_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    meta_info = Column(Text, nullable=True, default="{}")
+
+    # Relationships
+    pages = relationship(
+        "WebPageDB",
+        back_populates="source",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+    citations = relationship(
+        "CitationDB",
+        back_populates="source",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+
+    __table_args__ = (
+        Index("idx_websrc_task", "agent_task_id", "retrieved_at"),
+    )
+
+
+class WebPageDB(Base):
+    """Persisted clean webpage text and content hash."""
+
+    __tablename__ = "web_pages"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    source_id = Column(
+        String(36),
+        ForeignKey("web_sources.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    content_hash = Column(String(64), nullable=False, index=True)
+    content = Column(Text, nullable=False, default="")
+    retrieved_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    # Relationships
+    source = relationship("WebSourceDB", back_populates="pages")
+
+
+class CitationDB(Base):
+    """Persisted citation linking an agent task statement to a verified source."""
+
+    __tablename__ = "citations"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    agent_task_id = Column(
+        String(36),
+        ForeignKey("agent_tasks.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    source_id = Column(
+        String(36),
+        ForeignKey("web_sources.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    message_id = Column(String(36), nullable=True)
+    reference_label = Column(String(50), nullable=False, default="[1]")  # '[1]', '[2]'
+
+    # Relationships
+    source = relationship("WebSourceDB", back_populates="citations")
+
+    __table_args__ = (
+        Index("idx_citation_task", "agent_task_id", "source_id"),
+    )
+
+
+# ─── Phase 5: Files, Documents & Code Execution Models ───────────────────────
+
+class FileDB(Base):
+    """Persisted user uploaded file record."""
+
+    __tablename__ = "files"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    user_id = Column(String(100), nullable=True, default="default_user", index=True)
+    project_id = Column(String(100), nullable=True, default="default_project")
+    conversation_id = Column(
+        String(36),
+        ForeignKey("conversations.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    original_filename = Column(String(255), nullable=False)
+    stored_filename = Column(String(255), nullable=False, unique=True)
+    mime_type = Column(String(100), nullable=False)
+    file_type = Column(String(50), nullable=False)  # 'txt', 'csv', 'json', 'pdf', 'docx', 'xlsx', 'md'
+    size_bytes = Column(Integer, nullable=False, default=0)
+    sha256 = Column(String(64), nullable=False, index=True)
+    storage_path = Column(Text, nullable=False)
+    status = Column(String(50), nullable=False, default="uploaded")  # 'uploaded', 'processing', 'ready', 'failed', 'deleted'
+    meta_info = Column(Text, nullable=True, default="{}")  # Serialized metadata (row_count, page_count, columns, etc.)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+    # Relationships
+    conversation = relationship("Conversation", backref="uploaded_files")
+    jobs = relationship(
+        "FileProcessingJobDB",
+        back_populates="file",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+
+    __table_args__ = (
+        Index("idx_file_user_created", "user_id", "created_at"),
+        Index("idx_file_conv", "conversation_id", "created_at"),
+    )
+
+
+class FileProcessingJobDB(Base):
+    """Background document extraction/processing job audit."""
+
+    __tablename__ = "file_processing_jobs"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    file_id = Column(
+        String(36),
+        ForeignKey("files.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    status = Column(String(50), nullable=False, default="pending")  # 'pending', 'processing', 'completed', 'failed'
+    processor = Column(String(50), nullable=False, default="auto")
+    extracted_chars = Column(Integer, nullable=False, default=0)
+    error = Column(Text, nullable=True)
+    started_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+
+    # Relationships
+    file = relationship("FileDB", back_populates="jobs")
+
+
+class CodeExecutionDB(Base):
+    """Audit trail of sandboxed Python code execution."""
+
+    __tablename__ = "code_executions"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    agent_task_id = Column(
+        String(36),
+        ForeignKey("agent_tasks.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    status = Column(String(50), nullable=False, default="completed")  # 'completed', 'failed', 'timeout', 'rejected'
+    code_hash = Column(String(64), nullable=False, index=True)
+    code = Column(Text, nullable=False)
+    exit_code = Column(Integer, nullable=False, default=0)
+    stdout = Column(Text, nullable=True)
+    stderr = Column(Text, nullable=True)
+    duration_ms = Column(Float, nullable=False, default=0.0)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    # Relationships
+    generated_files = relationship(
+        "GeneratedFileDB",
+        back_populates="execution",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+
+
+class GeneratedFileDB(Base):
+    """Output artifacts created during sandboxed execution (e.g. Matplotlib charts, cleaned CSVs)."""
+
+    __tablename__ = "generated_files"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    agent_task_id = Column(
+        String(36),
+        ForeignKey("agent_tasks.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    source_execution_id = Column(
+        String(36),
+        ForeignKey("code_executions.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    filename = Column(String(255), nullable=False)
+    mime_type = Column(String(100), nullable=False, default="application/octet-stream")
+    size_bytes = Column(Integer, nullable=False, default=0)
+    storage_path = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    # Relationships
+    execution = relationship("CodeExecutionDB", back_populates="generated_files")
+
+

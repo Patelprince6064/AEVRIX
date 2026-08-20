@@ -1,11 +1,27 @@
 """Base Tool abstract class."""
 from abc import ABC, abstractmethod
-from typing import Any, Dict
+from enum import Enum
+from typing import Any, Dict, Optional
 
 from agent.tools.context import ToolContext
 from agent.tools.permissions import PermissionLevel
 from agent.tools.result import ToolResult
 from agent.tools.schema import ToolSchema
+
+
+# Backwards-compatible aliases used by Phase 5 tools
+ToolExecutionContext = ToolContext
+ToolPermissionLevel = PermissionLevel
+
+
+class ToolCategory(str, Enum):
+    """Tool functional category classifications."""
+    DATA = "data"
+    CODE = "code"
+    WEB = "web"
+    SYSTEM = "system"
+    GENERAL = "general"
+    COMMUNICATION = "communication"
 
 
 class BaseTool(ABC):
@@ -15,6 +31,22 @@ class BaseTool(ABC):
     description: str = ""
     permission_level: PermissionLevel = PermissionLevel.SAFE
     category: str = "general"
+
+    def __init__(
+        self,
+        name: str = "",
+        description: str = "",
+        category: Optional[ToolCategory] = None,
+        permission_level: Optional[PermissionLevel] = None,
+    ):
+        if name:
+            self.name = name
+        if description:
+            self.description = description
+        if category is not None:
+            self.category = category.value if isinstance(category, ToolCategory) else category
+        if permission_level is not None:
+            self.permission_level = permission_level
 
     @abstractmethod
     def get_schema(self) -> ToolSchema:
@@ -33,3 +65,4 @@ class BaseTool(ABC):
             ToolResult containing status, output, or error.
         """
         raise NotImplementedError("Subclasses must implement execute()")
+

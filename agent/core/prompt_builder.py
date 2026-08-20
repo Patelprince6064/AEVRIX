@@ -36,9 +36,11 @@ class PromptBuilder:
             tool_descriptions = []
             for t in tools:
                 props = []
-                for p in t.parameters:
+                param_items = t.parameters.items() if isinstance(t.parameters, dict) else [(p.name, p) for p in t.parameters]
+                for p_name, p in param_items:
                     req_str = " (required)" if p.required else " (optional)"
-                    props.append(f"    - {p.name} [{p.type}]{req_str}: {p.description}")
+                    p_type = p.type.value if hasattr(p.type, "value") else str(p.type)
+                    props.append(f"    - {p_name} [{p_type}]{req_str}: {p.description}")
                 props_str = "\n".join(props) if props else "    (No parameters required)"
                 tool_descriptions.append(f"• Tool `{t.name}`: {t.description}\n{props_str}")
 

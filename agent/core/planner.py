@@ -198,11 +198,16 @@ class Planner:
             " and ", " then ", "after that", "compare", "which is larger",
             "which is greater", "difference between", "larger", "smaller",
             "if ", "first", "second", "multiple", "steps", "find and",
+            "research", "latest", "find three", "compare three", "read this webpage",
+            "summarize this page",
         ]
         has_complex_keyword = any(ind in text for ind in complex_indicators)
 
-        # Count operator or calculation occurrences
-        calc_keywords = ["calculate", "compute", "+", "-", "*", "/", "sqrt", "time in", "analyze"]
+        # Count operator, calculation, or web occurrences
+        calc_keywords = [
+            "calculate", "compute", "+", "-", "*", "/", "sqrt", "time in", "analyze",
+            "search", "web", "http://", "https://", "price", "pricing", "framework", "python 3.13"
+        ]
         keyword_hits = sum(1 for kw in calc_keywords if kw in text)
 
         return has_complex_keyword or keyword_hits >= 2
@@ -220,6 +225,48 @@ class Planner:
     def create_plan(self, goal: str) -> Plan:
         """Generate structured plan for a user goal."""
         text = goal.lower()
+
+        # Phase 5: Tabular Data Analysis & Python/Pandas chart generation (e.g. "Analyze sales.csv", "Plot monthly revenue")
+        if any(ext in text for ext in [".csv", ".xlsx", ".tsv", "dataset", "dataframe", "sales.csv"]) or (
+            ("analyze" in text or "chart" in text or "plot" in text or "revenue" in text) and ("file" in text or "data" in text or "csv" in text)
+        ):
+            steps = [
+                PlanStep(id=1, description="Inspect dataset schema, columns, and structure", tool_name="file_info"),
+                PlanStep(id=2, description="Run sandboxed Python analysis to calculate statistics and aggregations", tool_name="python_analyze"),
+                PlanStep(id=3, description="Extract findings and generated chart artifacts"),
+                PlanStep(id=4, description="Formulate comprehensive analytical explanation with metrics"),
+            ]
+            return Plan(goal=goal, is_complex=True, steps=steps)
+
+        # Phase 5: Document Reading & Extraction (e.g. "Read report.pdf and summarize", "Read docx")
+        if any(ext in text for ext in [".pdf", ".docx", ".txt", ".md", ".json"]) and ("read" in text or "summarize" in text or "search" in text or "what" in text):
+            steps = [
+                PlanStep(id=1, description="Inspect document metadata and structure", tool_name="file_info"),
+                PlanStep(id=2, description="Read and extract relevant document content chunks", tool_name="file_read"),
+                PlanStep(id=3, description="Synthesize findings and cite document pages or sections"),
+            ]
+            return Plan(goal=goal, is_complex=True, steps=steps)
+
+        # Web Research / Multi-Source comparison (e.g., "compare three AI agent frameworks", "find three python courses")
+        if ("compare" in text or "research" in text or "find" in text or "latest" in text) and (
+            "agent" in text or "framework" in text or "course" in text or "pricing" in text or "price" in text or "python" in text or "web" in text
+        ):
+            steps = [
+                PlanStep(id=1, description="Search the web for authoritative sources and documentation", tool_name="web_search"),
+                PlanStep(id=2, description="Open and read primary source content", tool_name="open_url"),
+                PlanStep(id=3, description="Extract and compare specifications, pricing, and key findings"),
+                PlanStep(id=4, description="Synthesize comprehensive report with source citations"),
+            ]
+            return Plan(goal=goal, is_complex=True, steps=steps)
+
+        # Webpage Reading / URL analysis (e.g. "Read this webpage and summarize it: https://...")
+        if "http://" in text or "https://" in text or "read this webpage" in text or "summarize" in text:
+            steps = [
+                PlanStep(id=1, description="Validate URL and open public webpage", tool_name="open_url"),
+                PlanStep(id=2, description="Extract and clean text content from webpage", tool_name="extract_page"),
+                PlanStep(id=3, description="Synthesize clean summary and cite source URL"),
+            ]
+            return Plan(goal=goal, is_complex=True, steps=steps)
 
         # Check if it's a comparison / multi-calc request (e.g. 120 * 15 and 500 / 4)
         if ("calculate" in text or "compute" in text or "*" in text or "/" in text) and (
@@ -248,6 +295,7 @@ class Planner:
             PlanStep(id=2, description="Process observations and formulate final answer"),
         ]
         return Plan(goal=goal, is_complex=True, steps=steps)
+
 
     def replan(self, plan: Plan, latest_observation: Optional[Observation], reason: str = "") -> Plan:
         """Dynamically adapt an existing plan in response to failures or new observations."""

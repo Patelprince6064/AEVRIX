@@ -3,14 +3,55 @@ from agent.tools.builtin.calculator import CalculatorTool
 from agent.tools.builtin.current_time import CurrentTimeTool
 from agent.tools.builtin.text_tools import TextStatsTool
 from agent.tools.registry import ToolRegistry
+from agent.tools.web.browser import (
+    BrowserBackTool,
+    BrowserClickTool,
+    BrowserOpenTool,
+    BrowserReadTool,
+    BrowserScrollTool,
+)
+from agent.tools.web.extract import ExtractPageTool
+from agent.tools.web.open_url import OpenURLTool
+from agent.tools.web.search import WebSearchTool
+
+
+from agent.tools.files import (
+    FileDeleteTool,
+    FileInfoTool,
+    FileListTool,
+    FileReadTool,
+    FileSearchTool,
+)
+from agent.tools.python import PythonAnalyzeTool, PythonExecuteTool
 
 
 def create_default_tool_registry() -> ToolRegistry:
-    """Instantiate and register all standard Phase 2 built-in tools."""
+    """Instantiate and register all standard Phase 2, 3, 4, and 5 tools."""
     registry = ToolRegistry()
+    # Phase 2 computation & utilities
     registry.register(CalculatorTool())
     registry.register(CurrentTimeTool())
     registry.register(TextStatsTool())
+
+    # Phase 4 Web & Browser tools
+    registry.register(WebSearchTool())
+    registry.register(OpenURLTool())
+    registry.register(ExtractPageTool())
+    registry.register(BrowserOpenTool())
+    registry.register(BrowserReadTool())
+    registry.register(BrowserScrollTool())
+    registry.register(BrowserBackTool())
+    registry.register(BrowserClickTool())
+
+    # Phase 5 Files, Documents, & Sandboxed Python tools
+    registry.register(FileListTool())
+    registry.register(FileInfoTool())
+    registry.register(FileReadTool())
+    registry.register(FileSearchTool())
+    registry.register(FileDeleteTool())
+    registry.register(PythonAnalyzeTool())
+    registry.register(PythonExecuteTool())
+
     return registry
 
 
@@ -18,5 +59,21 @@ __all__ = [
     "CalculatorTool",
     "CurrentTimeTool",
     "TextStatsTool",
+    "WebSearchTool",
+    "OpenURLTool",
+    "ExtractPageTool",
+    "BrowserOpenTool",
+    "BrowserReadTool",
+    "BrowserScrollTool",
+    "BrowserBackTool",
+    "BrowserClickTool",
+    "FileListTool",
+    "FileInfoTool",
+    "FileReadTool",
+    "FileSearchTool",
+    "FileDeleteTool",
+    "PythonAnalyzeTool",
+    "PythonExecuteTool",
     "create_default_tool_registry",
 ]
+

@@ -1,5 +1,67 @@
 import React, { useState } from 'react';
-import { Terminal, Check, AlertTriangle, ChevronDown, ChevronRight, Clock } from 'lucide-react';
+import {
+  Terminal,
+  Check,
+  AlertTriangle,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  Globe,
+  Search,
+  Compass,
+  FileText,
+  MousePointer,
+  ArrowLeft,
+  MoveVertical,
+  Calculator,
+  Eye,
+  FileCode,
+  Table,
+  Trash2,
+  Play,
+  BarChart,
+} from 'lucide-react';
+
+function getToolIcon(name) {
+  switch (name) {
+    case 'web_search':
+      return <Search className="w-3.5 h-3.5 text-blue-400" />;
+    case 'open_url':
+      return <Globe className="w-3.5 h-3.5 text-emerald-400" />;
+    case 'extract_page':
+      return <FileText className="w-3.5 h-3.5 text-amber-400" />;
+    case 'browser_open':
+      return <Compass className="w-3.5 h-3.5 text-cyan-400" />;
+    case 'browser_read':
+      return <Eye className="w-3.5 h-3.5 text-purple-400" />;
+    case 'browser_scroll':
+      return <MoveVertical className="w-3.5 h-3.5 text-indigo-400" />;
+    case 'browser_back':
+      return <ArrowLeft className="w-3.5 h-3.5 text-yellow-400" />;
+    case 'browser_click':
+      return <MousePointer className="w-3.5 h-3.5 text-rose-400" />;
+    case 'file_list':
+    case 'file_info':
+    case 'file_read':
+      return <FileText className="w-3.5 h-3.5 text-emerald-400" />;
+    case 'file_search':
+      return <Search className="w-3.5 h-3.5 text-teal-400" />;
+    case 'file_delete':
+      return <Trash2 className="w-3.5 h-3.5 text-rose-400" />;
+    case 'python_analyze':
+      return <BarChart className="w-3.5 h-3.5 text-amber-400" />;
+    case 'python_execute':
+      return <Play className="w-3.5 h-3.5 text-indigo-400" />;
+    case 'calculator':
+      return <Calculator className="w-3.5 h-3.5 text-white" />;
+    case 'current_time':
+      return <Clock className="w-3.5 h-3.5 text-white" />;
+    case 'text_stats':
+      return <FileText className="w-3.5 h-3.5 text-white" />;
+    default:
+      return <Terminal className="w-3.5 h-3.5 text-white" />;
+  }
+}
 
 export function ToolCall({ toolCall, toolResult, status = 'completed', error }) {
   const [isExpanded, setIsExpanded] = useState(true);
@@ -26,7 +88,7 @@ export function ToolCall({ toolCall, toolResult, status = 'completed', error }) 
           </button>
 
           <div className="flex items-center gap-2">
-            <Terminal className="w-3.5 h-3.5 text-white" />
+            {getToolIcon(toolName)}
             <span className="font-bold text-white uppercase tracking-wider text-[11px]">
               TOOL: {toolName}
             </span>
@@ -90,6 +152,39 @@ export function ToolCall({ toolCall, toolResult, status = 'completed', error }) 
                   {typeof output === 'object' ? JSON.stringify(output, null, 2) : String(output)}
                 </pre>
               </div>
+
+              {/* Generated Image/Chart Artifacts */}
+              {output?.artifacts && Array.isArray(output.artifacts) && output.artifacts.length > 0 && (
+                <div className="mt-3 space-y-2">
+                  <div className="text-[9px] uppercase tracking-widest text-emerald-400">
+                    // GENERATED ARTIFACTS
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {output.artifacts.map((art) => (
+                      <div key={art.id} className="p-2 bg-zinc-950 border border-zinc-800 rounded-lg">
+                        <div className="text-xs text-zinc-300 font-mono mb-1 truncate">{art.filename}</div>
+                        {art.mime_type?.startsWith('image/') && (
+                          <img
+                            src={`http://127.0.0.1:8000/api/files/generated/${art.id}/download`}
+                            alt={art.filename}
+                            className="rounded border border-zinc-800 max-h-48 w-auto mx-auto object-contain"
+                          />
+                        )}
+                        <div className="mt-2 text-right">
+                          <a
+                            href={`http://127.0.0.1:8000/api/files/generated/${art.id}/download`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[10px] text-indigo-400 hover:text-indigo-300 underline font-mono"
+                          >
+                            Download {art.filename}
+                          </a>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
