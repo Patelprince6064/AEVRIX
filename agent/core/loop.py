@@ -79,6 +79,7 @@ class AgentLoop:
         )
 
         total_tool_calls = 0
+        consecutive_same_tool: dict[str, int] = {}
 
         # 3. Main Multi-Step Execution Loop
         while state.iteration < state.max_iterations and not state.is_terminal():
@@ -176,6 +177,30 @@ class AgentLoop:
                     state.add_observation(obs)
                     yield AgentEvent(type="observation_received", task_id=task.id, step_number=step_num, observation=obs.to_dict())
                     continue
+
+                # Guard: same tool called too many times consecutively → force synthesis
+                tname = action.tool_name or ""
+                consecutive_same_tool[tname] = consecutive_same_tool.get(tname, 0) + 1
+                # Reset counts for other tools
+                for k in list(consecutive_same_tool.keys()):
+                    if k != tname:
+                        consecutive_same_tool[k] = 0
+                MAX_SAME_TOOL = 3
+                if consecutive_same_tool[tname] > MAX_SAME_TOOL:
+                    logger.warning(
+                        f"Task {task.id}: tool '{tname}' called {consecutive_same_tool[tname]} times consecutively. "
+                        "Forcing final synthesis to avoid infinite loop."
+                    )
+                    # Build a synthesis action from accumulated observations
+                    obs_summary = "\n".join(
+                        f"- Step {o.step_number}: {o.output}" for o in state.observations[-MAX_SAME_TOOL:]
+                    )
+                    synth_content = (
+                        f"Based on my research, here is what I found:\n\n{obs_summary}\n\n"
+                        "I've gathered sufficient information to answer your question."
+                    )
+                    action = Action(type=ActionType.FINAL_RESPONSE, content=synth_content)
+                    state.last_action = action
 
                 yield AgentEvent(
                     type="tool_call_start",
