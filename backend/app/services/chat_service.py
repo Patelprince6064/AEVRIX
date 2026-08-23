@@ -27,6 +27,7 @@ from backend.app.db.repositories.tool_execution_repo import ToolExecutionReposit
 from backend.app.db.repositories.web_source_repo import WebSourceRepository
 from backend.app.schemas.chat import ChatMessageCreate
 from backend.app.services.conversation_service import ConversationNotFoundError
+from backend.app.memory.service import MemoryService
 
 # In-memory registry for active task cancellation signals
 ACTIVE_TASK_CANCELLATIONS: Dict[str, asyncio.Event] = {}
