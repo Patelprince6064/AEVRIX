@@ -1,8 +1,10 @@
 """Application configuration via pydantic-settings."""
 import json
+import os
 from functools import lru_cache
-from typing import List, Union
+from typing import List, Optional, Union
 from pydantic import field_validator
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,10 +20,10 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "sqlite+aiosqlite:///./nova.db"
 
     # LLM Settings
-    LLM_PROVIDER: str = "mock"  # 'openai' | 'mock'
+    LLM_PROVIDER: str = "openai"  # 'openai' | 'mock'
     LLM_API_KEY: str = ""
-    LLM_MODEL: str = "gpt-4o-mini"
-    LLM_BASE_URL: str | None = None
+    LLM_MODEL: str = "openai/gpt-oss-20b"
+    LLM_BASE_URL: str | None = "https://api.groq.com/openai/v1"
 
     # Phase 2 & 3: Safety Limits & Execution Controls
     MAX_TOOL_CALLS_PER_TURN: int = 10
@@ -63,12 +65,30 @@ class Settings(BaseSettings):
     MAX_DOCUMENT_CHARS: int = 30000
     MAX_FILE_SEARCH_RESULTS: int = 10
 
+    # Phase 6: Persistent Memory, Knowledge Retrieval & Personalization
+    MEMORY_ENABLED: bool = True
+    MEMORY_BACKEND: str = "sqlite"  # 'sqlite' | 'pgvector'
+    MEMORY_PERSIST_PATH: str = "data/memory"
+    MAX_MEMORIES_PER_RECALL: int = 8
+    MAX_MEMORY_TOKENS: int = 2000
+    MEMORY_MIN_IMPORTANCE: float = 0.60
+    MEMORY_MIN_CONFIDENCE: float = 0.70
+    MEMORY_DEFAULT_EXPIRATION_DAYS: Optional[int] = None
+    EMBEDDING_PROVIDER: str = "fastembed"  # 'fastembed' | 'openai' | 'mock'
+    EMBEDDING_MODEL: str = "BAAI/bge-small-en-v1.5"
+    EMBEDDING_DIMENSIONS: int = 384
+    MAX_DOCUMENT_CHUNKS: int = 8
+    MAX_KNOWLEDGE_TOKENS: int = 6000
+    DOCUMENT_CHUNK_SIZE: int = 800
+    DOCUMENT_CHUNK_OVERLAP: int = 100
+
     # CORS
     CORS_ORIGINS: Union[str, List[str]] = [
         "http://localhost:5173",
         "http://127.0.0.1:5173",
         "http://localhost:3000",
     ]
+
 
     @field_validator("CORS_ORIGINS", mode="after")
     @classmethod
@@ -83,7 +103,7 @@ class Settings(BaseSettings):
         return v
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(".env", "../.env", "../../.env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )

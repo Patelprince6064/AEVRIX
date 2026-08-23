@@ -122,11 +122,35 @@ class AgentLoop:
                 if current_plan_step and current_plan_step.status == StepStatus.PENDING:
                     current_plan_step.mark_in_progress()
 
-            # 4. Action Selection
+            # 4. Memory Retrieval & Action Selection
+            memory_context = ""
+            if context.memory_service:
+                try:
+                    memory_context = await context.memory_service.retrieve_for_context(
+                        user_id=context.user_id,
+                        query=task.user_goal,
+                        project_id=context.project_id,
+                        conversation_id=context.conversation_id,
+                    )
+                except Exception as e:
+                    logger.warning(f"Memory retrieval failed (non-fatal): {e}")
+            elif context.memory_manager:
+                try:
+                    recalled = await context.memory_manager.recall(
+                        query=task.user_goal,
+                        user_id=context.user_id,
+                        project_id=context.project_id,
+                        conversation_id=context.conversation_id,
+                    )
+                    memory_context = await context.memory_manager.format_context_block(recalled)
+                except Exception as e:
+                    logger.warning(f"MemoryManager recall failed (non-fatal): {e}")
+
             action = await self.action_selector.select_action(
                 state=state,
                 context=context,
                 conversation_history=conversation_history,
+                memory_context=memory_context,
             )
             state.last_action = action
 
@@ -214,6 +238,19 @@ class AgentLoop:
                 if action.content:
                     yield AgentEvent(type="chunk", task_id=task.id, content=action.content)
 
+                # Post-response memory extraction
+                if context.memory_service and action.content:
+                    try:
+                        turn_text = f"User: {task.user_goal}\nNOVA: {action.content}"
+                        await context.memory_service.extract_and_store(
+                            user_id=context.user_id,
+                            conversation_turn=turn_text,
+                            project_id=context.project_id,
+                            conversation_id=context.conversation_id,
+                        )
+                    except Exception as e:
+                        logger.warning(f"Post-turn memory extraction failed: {e}")
+
                 yield AgentEvent(
                     type="agent_completed",
                     task_id=task.id,
@@ -222,6 +259,7 @@ class AgentLoop:
                 )
                 yield AgentEvent(type="message_complete", task_id=task.id)
                 return
+
 
             elif action.type == ActionType.REPLAN or (not observation.success and context.config.enable_replanning):
                 state.consecutive_retries += 1

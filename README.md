@@ -1,4 +1,4 @@
-# NOVA Agent — Phase 1: Foundation & AI Chat Platform
+# NOVA Agent — Phase 6: Persistent Memory, Knowledge Retrieval & Personalization
 
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-18+-61DAFB?logo=react&logoColor=black)](https://reactjs.org/)
@@ -193,6 +193,15 @@ Configure your environment in `.env`:
 | `MAX_BROWSER_ACTIONS` | `30` | Safety limit of browser actions per task |
 | `WEB_CACHE_TTL_SECONDS` | `300.0` | In-memory TTL cache duration for web data |
 
+| `MEMORY_ENABLED` | `true` | Enable/disable persistent memory system globally |
+| `MEMORY_BACKEND` | `sqlite` | Vector backend: `sqlite` (dev) or `pgvector` (production) |
+| `MAX_MEMORIES_PER_RECALL` | `8` | Maximum memory entries injected per context window |
+| `MEMORY_MIN_IMPORTANCE` | `0.60` | Minimum importance score required to store a memory |
+| `EMBEDDING_PROVIDER` | `mock` | Embedding backend: `mock` (tests) or `fastembed` (local) |
+| `EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` | FastEmbed ONNX model used for vector embeddings |
+| `EMBEDDING_DIMENSIONS` | `384` | Vector dimensions (must match the chosen model) |
+| `MAX_DOCUMENT_CHUNKS` | `8` | Maximum knowledge base chunks recalled per query |
+
 > [!TIP]
 > With `LLM_PROVIDER=mock`, you can immediately run and test the complete application without providing an external API key.
 
@@ -213,6 +222,14 @@ Configure your environment in `.env`:
 | `POST` | `/api/agent/{task_id}/cancel` | Cancel in-flight autonomous agent task |
 | `GET` | `/api/agent/{task_id}` | Get full task details, plan, and observations |
 | `GET` | `/api/agent/{task_id}/steps` | Get ordered execution steps for a task |
+| `GET` | `/api/memory` | List stored memories (filter by type, status) |
+| `POST` | `/api/memory` | Manually create a new memory entry |
+| `GET` | `/api/memory/search` | Hybrid semantic+keyword memory search |
+| `GET` | `/api/memory/{id}` | Get a single memory entry by ID |
+| `PATCH` | `/api/memory/{id}` | Update memory content or importance |
+| `DELETE` | `/api/memory/{id}` | Soft-delete a memory entry |
+| `GET` | `/api/settings/memory` | Get current memory settings for user |
+| `PATCH` | `/api/settings/memory` | Update memory settings (enable/disable, thresholds) |
 
 ---
 
@@ -233,7 +250,7 @@ python -m pytest tests/ -v
 - [x] **Phase 3**: Autonomous Agent Loop, Multi-Step Planning & Dynamic Replanning.
 - [x] **Phase 4**: Web Search & Headless Browser Automation (Live web grounding, SSRF protection, citations, browser sessions).
 - [x] **Phase 5**: Files, Documents, Python & Sandboxed Code Execution (Multi-format extraction, static AST policy, sterile runner, chart artifacts, 316 tests).
-- [ ] **Phase 6**: Vector Database & Long-Term Semantic Memory
+- [x] **Phase 6**: Persistent Memory, Knowledge Retrieval & Personalization (Hybrid vector+keyword retrieval, secret detection, 35 memory tests).
 - [ ] **Phase 7**: Self-Critique, Reflection & Output Evaluation
 - [ ] **Phase 8**: Dynamic Skills Framework
 - [ ] **Phase 9**: Subagents & Hierarchical Task Delegation

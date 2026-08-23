@@ -414,3 +414,184 @@ class GeneratedFileDB(Base):
     execution = relationship("CodeExecutionDB", back_populates="generated_files")
 
 
+# ─── Phase 6: Persistent Memory, Knowledge Retrieval & Personalization ────────
+
+class MemoryDB(Base):
+    """Persisted memory entry record."""
+
+    __tablename__ = "memories"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    user_id = Column(String(100), nullable=False, default="default_user", index=True)
+    project_id = Column(String(100), nullable=True, index=True)
+    conversation_id = Column(
+        String(36),
+        ForeignKey("conversations.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    memory_type = Column(String(50), nullable=False, default="semantic")  # 'working', 'episodic', 'semantic', 'preference', 'project', 'knowledge'
+    content = Column(Text, nullable=False)
+    summary = Column(Text, nullable=True)
+    importance = Column(Float, nullable=False, default=0.5)
+    confidence = Column(Float, nullable=False, default=0.8)
+    status = Column(String(50), nullable=False, default="active")  # 'active', 'archived', 'deleted', 'expired'
+    meta_info = Column(Text, nullable=True, default="{}")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+    last_accessed_at = Column(DateTime(timezone=True), nullable=True)
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+
+    # Relationships
+    sources = relationship(
+        "MemorySourceDB",
+        back_populates="memory",
+        cascade="all, delete-orphan",
+        order_by="MemorySourceDB.created_at",
+        lazy="selectin",
+    )
+    embedding = relationship(
+        "MemoryEmbeddingDB",
+        back_populates="memory",
+        uselist=False,
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+
+    __table_args__ = (
+        Index("idx_memory_user_status", "user_id", "status"),
+        Index("idx_memory_user_type", "user_id", "memory_type"),
+        Index("idx_memory_user_project", "user_id", "project_id"),
+    )
+
+
+class MemorySourceDB(Base):
+    """Provenance tracking for where a memory originated."""
+
+    __tablename__ = "memory_sources"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    memory_id = Column(
+        String(36),
+        ForeignKey("memories.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    source_type = Column(String(50), nullable=False, default="agent_generated")  # 'conversation', 'message', 'document', 'web_source', 'user_explicit', 'agent_generated'
+    source_id = Column(String(100), nullable=True)
+    source_text = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    # Relationships
+    memory = relationship("MemoryDB", back_populates="sources")
+
+
+class MemoryEmbeddingDB(Base):
+    """Vector embedding for a memory entry."""
+
+    __tablename__ = "memory_embeddings"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    memory_id = Column(
+        String(36),
+        ForeignKey("memories.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+    embedding = Column(Text, nullable=False)  # JSON-serialized list of floats
+    model = Column(String(100), nullable=False, default="mock-embedding-v1")
+    embedding_status = Column(String(50), nullable=False, default="ready")  # 'ready', 'pending', 'failed'
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    # Relationships
+    memory = relationship("MemoryDB", back_populates="embedding")
+
+
+class DocumentChunkDB(Base):
+    """Persisted chunk of an uploaded file or document for knowledge retrieval."""
+
+    __tablename__ = "document_chunks"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    file_id = Column(
+        String(36),
+        ForeignKey("files.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    page_number = Column(Integer, nullable=True)
+    chunk_index = Column(Integer, nullable=False, default=0)
+    content = Column(Text, nullable=False)
+    content_hash = Column(String(64), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    # Relationships
+    embedding = relationship(
+        "DocumentEmbeddingDB",
+        back_populates="chunk",
+        uselist=False,
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+
+    __table_args__ = (
+        Index("idx_chunk_file_index", "file_id", "chunk_index"),
+    )
+
+
+class DocumentEmbeddingDB(Base):
+    """Vector embedding for a document chunk."""
+
+    __tablename__ = "document_embeddings"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    chunk_id = Column(
+        String(36),
+        ForeignKey("document_chunks.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+    embedding = Column(Text, nullable=False)  # JSON-serialized list of floats
+    model = Column(String(100), nullable=False, default="mock-embedding-v1")
+    embedding_status = Column(String(50), nullable=False, default="ready")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    # Relationships
+    chunk = relationship("DocumentChunkDB", back_populates="embedding")
+
+
+class ConversationSummaryDB(Base):
+    """Compressed conversation summary for long-term context reduction."""
+
+    __tablename__ = "conversation_summaries"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    conversation_id = Column(
+        String(36),
+        ForeignKey("conversations.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+    summary = Column(Text, nullable=False, default="")
+    message_count = Column(Integer, nullable=False, default=0)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+
+class MemorySettingsDB(Base):
+    """User-controlled memory configuration settings."""
+
+    __tablename__ = "memory_settings"
+
+    user_id = Column(String(100), primary_key=True, default="default_user")
+    enabled = Column(Boolean, nullable=False, default=True)
+    min_importance = Column(Float, nullable=False, default=0.60)
+    min_confidence = Column(Float, nullable=False, default=0.70)
+    max_memories = Column(Integer, nullable=False, default=8)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+
+

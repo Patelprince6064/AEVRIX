@@ -18,3 +18,5 @@ pandas>=2.2.0
 numpy>=1.26.0
 matplotlib>=3.8.0
 filetype>=1.2.0
+fastembed>=0.3.0
+pgvector>=0.3.0

@@ -22,11 +22,18 @@ from agent.tools.files import (
     FileReadTool,
     FileSearchTool,
 )
+from agent.tools.memory import (
+    MemoryCreateTool,
+    MemoryDeleteTool,
+    MemoryListTool,
+    MemorySearchTool,
+    MemoryUpdateTool,
+)
 from agent.tools.python import PythonAnalyzeTool, PythonExecuteTool
 
 
 def create_default_tool_registry() -> ToolRegistry:
-    """Instantiate and register all standard Phase 2, 3, 4, and 5 tools."""
+    """Instantiate and register all standard Phase 2, 3, 4, 5, and 6 tools."""
     registry = ToolRegistry()
     # Phase 2 computation & utilities
     registry.register(CalculatorTool())
@@ -52,6 +59,13 @@ def create_default_tool_registry() -> ToolRegistry:
     registry.register(PythonAnalyzeTool())
     registry.register(PythonExecuteTool())
 
+    # Phase 6 Memory & Knowledge tools
+    registry.register(MemorySearchTool())
+    registry.register(MemoryCreateTool())
+    registry.register(MemoryUpdateTool())
+    registry.register(MemoryDeleteTool())
+    registry.register(MemoryListTool())
+
     return registry
 
 
@@ -74,6 +88,12 @@ __all__ = [
     "FileDeleteTool",
     "PythonAnalyzeTool",
     "PythonExecuteTool",
+    "MemorySearchTool",
+    "MemoryCreateTool",
+    "MemoryUpdateTool",
+    "MemoryDeleteTool",
+    "MemoryListTool",
     "create_default_tool_registry",
 ]
+
 

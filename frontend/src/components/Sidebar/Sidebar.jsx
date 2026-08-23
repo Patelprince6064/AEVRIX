@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { Search, X, Terminal, ArrowUpRight } from 'lucide-react';
+import { Search, X, Terminal, ArrowUpRight, BrainCircuit } from 'lucide-react';
 import { NewChatButton } from './NewChatButton';
 import { ConversationItem } from './ConversationItem';
 import { useConversations } from '../../hooks/useConversations';
 import { groupConversationsByDate } from '../../utils/date';
 import { Modal } from '../common/Modal';
 
-export function Sidebar({ isOpen, onClose }) {
+export function Sidebar({ isOpen, onClose, onNavigateMemory }) {
   const {
     conversations,
     allConversations,
@@ -148,7 +148,20 @@ export function Sidebar({ isOpen, onClose }) {
             <span className="w-1.5 h-1.5 bg-white"></span>
             <span className="uppercase tracking-widest text-white">System 01</span>
           </div>
-          <span className="tracking-widest uppercase text-gray-600">MIT LICENSE</span>
+          <div className="flex items-center gap-3">
+            {onNavigateMemory && (
+              <button
+                onClick={onNavigateMemory}
+                title="Memory Archive"
+                id="sidebar-memory-link"
+                className="flex items-center gap-1 text-gray-500 hover:text-white transition-colors uppercase tracking-widest"
+              >
+                <BrainCircuit className="w-3.5 h-3.5" />
+                <span>Memory</span>
+              </button>
+            )}
+            <span className="tracking-widest uppercase text-gray-600">MIT LICENSE</span>
+          </div>
         </div>
       </aside>
 

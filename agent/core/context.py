@@ -33,6 +33,10 @@ class AgentContext:
     provider: LLMProvider
     config: AgentConfig = field(default_factory=AgentConfig)
     conversation_id: Optional[str] = None
+    user_id: str = "default_user"
+    project_id: Optional[str] = None
+    memory_service: Optional[Any] = None
+    memory_manager: Optional[Any] = None
     cancellation_event: asyncio.Event = field(default_factory=asyncio.Event)
     extra: Dict[str, Any] = field(default_factory=dict)
 
@@ -42,3 +46,4 @@ class AgentContext:
 
     def cancel(self) -> None:
         self.cancellation_event.set()
+

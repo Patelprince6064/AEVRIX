@@ -106,7 +106,7 @@ class ChatService:
         self.task_repo = AgentTaskRepository(session)
         self.web_repo = WebSourceRepository(session)
         self.agent = agent or get_nova_agent()
-
+        self.memory_service = MemoryService(session)
 
     async def _get_conversation_or_raise(self, conversation_id: str) -> Conversation:
         conversation = await self.conv_repo.get_by_id(conversation_id, load_messages=True)
@@ -155,6 +155,7 @@ class ChatService:
         tool_ctx = ToolContext(
             conversation_id=conversation.id,
             message_id=user_msg.id,
+            memory_service=self.memory_service,
         )
 
         logger.info(f"Agent request started for conv_id={conversation.id}")
@@ -168,9 +169,21 @@ class ChatService:
             content=response_msg.content,
         )
 
+        # 5. Extract and store memories from turn
+        try:
+            turn_text = f"User: {data.message.strip()}\nNOVA: {response_msg.content}"
+            await self.memory_service.extract_and_store(
+                user_id="default_user",
+                conversation_turn=turn_text,
+                conversation_id=conversation.id,
+            )
+        except Exception as e:
+            logger.warning(f"Memory extraction failed (non-fatal): {e}")
+
         elapsed = time.perf_counter() - start_time
         logger.info(f"Chat execution completed in {elapsed:.3f}s for conv_id={conversation.id}")
         return user_msg, assistant_msg
+
 
     async def stream_chat_response(
         self, data: ChatMessageCreate
@@ -233,13 +246,18 @@ class ChatService:
                 provider=self.agent.provider,
                 config=self.agent.config,
                 conversation_id=conversation.id,
+                user_id="default_user",
+                memory_service=self.memory_service,
                 cancellation_event=cancel_event,
             )
 
             tool_ctx = ToolContext(
                 conversation_id=conversation.id,
                 message_id=user_msg.id,
+                user_id="default_user",
+                memory_service=self.memory_service,
             )
+
 
             # 3. Stream from NovaAgent Loop
             accumulated_chunks: list[str] = []

@@ -6,6 +6,7 @@ from backend.app.api.routes.chat import router as chat_router
 from backend.app.api.routes.conversations import router as conversations_router
 from backend.app.api.routes.files import router as files_router
 from backend.app.api.routes.health import router as health_router
+from backend.app.api.routes.memory import router as memory_router
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(health_router)
@@ -13,5 +14,6 @@ api_router.include_router(conversations_router)
 api_router.include_router(chat_router)
 api_router.include_router(agent_router)
 api_router.include_router(files_router)
+api_router.include_router(memory_router)
 
 __all__ = ["api_router"]

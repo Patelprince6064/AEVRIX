@@ -27,6 +27,7 @@ class ActionSelector:
         context: AgentContext,
         tools: Optional[List[ToolSchema]] = None,
         conversation_history: Optional[List[Any]] = None,
+        memory_context: str = "",
     ) -> Action:
         """Query LLM provider with structured context to determine next normalized Action."""
         schemas = tools if tools is not None else context.registry.get_schemas()
@@ -36,7 +37,9 @@ class ActionSelector:
             state=state,
             conversation_history=conversation_history,
             tools=schemas,
+            memory_context=memory_context,
         )
+
 
         try:
             response = await context.provider.generate(

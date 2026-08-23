@@ -3,7 +3,7 @@ import { Sidebar } from '../components/Sidebar/Sidebar';
 import { ChatWindow } from '../components/Chat/ChatWindow';
 import { useConversations } from '../hooks/useConversations';
 
-export function ChatPage() {
+export function ChatPage({ onNavigateMemory }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const { createNewChat } = useConversations();
 
@@ -23,6 +23,7 @@ export function ChatPage() {
       <Sidebar
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
+        onNavigateMemory={onNavigateMemory}
       />
       <ChatWindow
         onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
