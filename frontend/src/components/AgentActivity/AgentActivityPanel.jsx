@@ -11,11 +11,15 @@ import {
   Layers,
   StopCircle,
 } from 'lucide-react';
+import { EvaluationPanel } from '../Evaluation/EvaluationPanel';
 
 export function AgentActivityPanel({
   activity,
   isStreaming = false,
   onCancelTask = null,
+  evaluation = null,
+  isEvaluating = false,
+  retryState = null,
 }) {
   const [isExpanded, setIsExpanded] = useState(true);
 
@@ -35,6 +39,7 @@ export function AgentActivityPanel({
 
   const planSteps = plan?.steps || steps || [];
   const isFinished = ['completed', 'failed', 'cancelled', 'max_iterations'].includes(status);
+  const evalData = evaluation || activity.evaluation;
 
   return (
     <div className="my-3 border border-white/[0.15] bg-black/90 text-gray-200 font-mono text-xs overflow-hidden">
@@ -80,40 +85,54 @@ export function AgentActivityPanel({
         </div>
       </div>
 
-      {/* Expanded Content */}
+      {/* Body: Goal, Steps, Observations, Evaluation */}
       {isExpanded && (
-        <div className="p-3 space-y-2.5 bg-black/60">
-          {/* Plan Steps list */}
+        <div className="p-3 space-y-3">
+          {/* Goal explanation */}
+          {plan?.goal && (
+            <div className="flex items-start gap-2 text-gray-300 pb-2 border-b border-white/[0.08]">
+              <span className="text-[10px] text-gray-400 uppercase tracking-wider shrink-0 mt-0.5">
+                Goal:
+              </span>
+              <span className="text-gray-100 font-sans font-medium text-xs">
+                {plan.goal}
+              </span>
+            </div>
+          )}
+
+          {/* Steps List */}
           {planSteps.length > 0 && (
             <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5 text-[10px] text-gray-400 uppercase tracking-widest mb-1">
-                <Layers className="w-3 h-3" />
-                <span>Planned Steps ({planSteps.filter(s => s.status === 'completed').length}/{planSteps.length})</span>
+              <div className="text-[10px] text-gray-400 uppercase tracking-widest mb-1 flex items-center gap-1">
+                <Layers className="w-3 h-3 text-gray-400" />
+                <span>Execution Steps ({planSteps.length})</span>
               </div>
 
               {planSteps.map((step, idx) => {
-                const isStepCompleted = step.status === 'completed';
-                const isStepActive = step.status === 'in_progress' || (isStreaming && step.id === currentStep && !isStepCompleted);
-                const isStepFailed = step.status === 'failed';
+                const stepNum = step.step_number || idx + 1;
+                const isStepActive = isStreaming && !isFinished && (currentStep === stepNum || (!currentStep && idx === 0));
+                const isStepCompleted = (step.status === 'completed') || (isFinished && status === 'completed') || (currentStep > stepNum);
+                const isStepFailed = step.status === 'failed' || (isFinished && status === 'failed' && currentStep === stepNum);
 
                 return (
                   <div
                     key={step.id || idx}
-                    className={`flex items-start gap-2.5 px-2.5 py-1.5 border transition-all ${
-                      isStepCompleted
-                        ? 'border-white/[0.08] bg-white/[0.02] text-gray-400'
-                        : isStepActive
-                        ? 'border-white/40 bg-white/[0.07] text-white shadow-sm'
+                    className={`flex items-start gap-2 p-2 border transition-colors ${
+                      isStepActive
+                        ? 'bg-white/[0.08] border-white/40 text-white shadow-sm'
+                        : isStepCompleted
+                        ? 'bg-black/40 border-white/[0.08] text-gray-400'
                         : isStepFailed
-                        ? 'border-red-900/60 bg-red-950/20 text-red-300'
-                        : 'border-white/[0.05] bg-transparent text-gray-400'
+                        ? 'bg-red-950/20 border-red-500/40 text-red-300'
+                        : 'bg-black/20 border-white/[0.04] text-gray-500'
                     }`}
                   >
-                    <div className="pt-0.5 shrink-0">
-                      {isStepCompleted ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-gray-300" />
-                      ) : isStepActive ? (
+                    {/* Status Icon */}
+                    <div className="mt-0.5 shrink-0">
+                      {isStepActive ? (
                         <CircleDot className="w-3.5 h-3.5 text-white animate-spin" />
+                      ) : isStepCompleted ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-green-400" />
                       ) : isStepFailed ? (
                         <XCircle className="w-3.5 h-3.5 text-red-400" />
                       ) : (
@@ -121,26 +140,24 @@ export function AgentActivityPanel({
                       )}
                     </div>
 
+                    {/* Step Content */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
-                        <span className={`text-[11px] leading-snug ${isStepActive ? 'font-medium text-white' : ''}`}>
-                          {step.id ? `${step.id}. ` : ''}{step.description}
+                        <span className={`font-semibold text-[11px] ${isStepActive ? 'text-white' : isStepCompleted ? 'text-gray-300' : 'text-gray-400'}`}>
+                          Step {stepNum}: {step.description}
                         </span>
+
                         {step.tool_name && (
-                          <span className="shrink-0 px-1.5 py-0.2 border border-white/20 text-[9px] text-gray-400 uppercase">
+                          <span className="shrink-0 px-1.5 py-0.2 border border-white/20 bg-white/5 text-[9px] text-gray-300 uppercase">
                             {step.tool_name}
                           </span>
                         )}
                       </div>
 
-                      {step.result && (
-                        <div className="mt-1 text-[10px] text-gray-400 truncate">
-                          ↳ Result: <span className="text-gray-300">{typeof step.result === 'object' ? JSON.stringify(step.result) : String(step.result)}</span>
-                        </div>
-                      )}
-                      {step.error && (
-                        <div className="mt-1 text-[10px] text-red-400">
-                          ↳ Error: {step.error}
+                      {/* Tool arguments or result snippet if any */}
+                      {step.action_arguments && (
+                        <div className="mt-1 text-[10px] text-gray-400 font-mono truncate">
+                          args: {typeof step.action_arguments === 'object' ? JSON.stringify(step.action_arguments) : step.action_arguments}
                         </div>
                       )}
                     </div>
@@ -150,43 +167,13 @@ export function AgentActivityPanel({
             </div>
           )}
 
-          {/* Observations feed if any */}
-          {observations.length > 0 && (
-            <div className="pt-2 border-t border-white/[0.08]">
-              <div className="text-[10px] text-gray-400 uppercase tracking-widest mb-1.5">
-                Recent Step Observations
-              </div>
-              <div className="space-y-1">
-                  {observations.slice(-3).map((obs, i) => {
-                    let obsSummary = 'Observation logged';
-                    if (obs.output) {
-                      if (typeof obs.output === 'object') {
-                        obsSummary = obs.output.content
-                          ? (typeof obs.output.content === 'string' ? obs.output.content.slice(0, 100) : JSON.stringify(obs.output.content).slice(0, 100))
-                          : JSON.stringify(obs.output).slice(0, 100);
-                      } else {
-                        obsSummary = String(obs.output).slice(0, 100);
-                      }
-                    } else if (obs.error) {
-                      obsSummary = typeof obs.error === 'object' ? JSON.stringify(obs.error) : String(obs.error);
-                    }
-
-                    return (
-                      <div
-                        key={obs.id || i}
-                        className="px-2 py-1 bg-white/[0.02] border border-white/[0.06] text-[10px] text-gray-400 flex items-center justify-between gap-2"
-                      >
-                        <span className="truncate">
-                          Step {obs.step_number || i + 1}: {obs.tool_name ? `[${obs.tool_name}] ` : ''}{obsSummary}
-                        </span>
-                        <span className={`shrink-0 text-[9px] uppercase ${obs.success !== false ? 'text-green-400' : 'text-red-400'}`}>
-                          {obs.success !== false ? '✓ OK' : '✗ ERR'}
-                        </span>
-                      </div>
-                    );
-                  })}
-              </div>
-            </div>
+          {/* Phase 7: Evaluation & Quality Verification Panel */}
+          {(evalData || isEvaluating || retryState || isFinished) && (
+            <EvaluationPanel
+              evaluation={evalData}
+              isEvaluating={isEvaluating}
+              retryState={retryState}
+            />
           )}
 
           {/* Error notice if failed */}

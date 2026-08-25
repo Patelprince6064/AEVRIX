@@ -2,6 +2,7 @@
 from backend.app.db.repositories.agent_task_repo import AgentTaskRepository
 from backend.app.db.repositories.conversation_repo import ConversationRepository
 from backend.app.db.repositories.document_chunk_repo import DocumentChunkRepository
+from backend.app.db.repositories.evaluation_repo import EvaluationRepository
 from backend.app.db.repositories.file_repo import FileRepository
 from backend.app.db.repositories.memory_repo import MemoryRepository
 from backend.app.db.repositories.memory_settings_repo import MemorySettingsRepository
@@ -19,4 +20,6 @@ __all__ = [
     "MemoryRepository",
     "DocumentChunkRepository",
     "MemorySettingsRepository",
+    "EvaluationRepository",
 ]
+

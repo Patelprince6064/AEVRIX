@@ -28,6 +28,7 @@ from backend.app.db.repositories.web_source_repo import WebSourceRepository
 from backend.app.schemas.chat import ChatMessageCreate
 from backend.app.services.conversation_service import ConversationNotFoundError
 from backend.app.memory.service import MemoryService
+from backend.app.evaluation.service import EvaluationService
 
 # In-memory registry for active task cancellation signals
 ACTIVE_TASK_CANCELLATIONS: Dict[str, asyncio.Event] = {}
@@ -108,6 +109,8 @@ class ChatService:
         self.web_repo = WebSourceRepository(session)
         self.agent = agent or get_nova_agent()
         self.memory_service = MemoryService(session)
+        self.evaluation_service = EvaluationService(session=session)
+
 
     async def _get_conversation_or_raise(self, conversation_id: str) -> Conversation:
         conversation = await self.conv_repo.get_by_id(conversation_id, load_messages=True)
@@ -410,7 +413,64 @@ class ChatService:
             full_response = "".join(accumulated_chunks)
             logger.info(f"Streaming Agent Loop completed ({len(full_response)} chars) for conv_id={conversation.id}")
 
-            # 4. Persist final assistant message
+            # 4. Self-Evaluation & Verification Phase
+            try:
+                yield f"data: {json.dumps({'type': 'evaluation_started', 'task_id': task.id})}\n\n"
+
+                # Extract observations for evaluation
+                task_record = await self.task_repo.get_task_by_id(task.id)
+                task_obs = [
+                    {
+                        "observation_type": obs.observation_type,
+                        "tool_name": obs.tool_name,
+                        "success": obs.success,
+                        "output": obs.output,
+                        "error": obs.error,
+                    }
+                    for obs in (task_record.observations if task_record else [])
+                ]
+
+                eval_result = await self.evaluation_service.evaluate_task(
+                    task_id=task.id,
+                    user_goal=task.user_goal,
+                    candidate_response=full_response,
+                    plan=current_plan_data,
+                    observations=task_obs,
+                )
+
+                # Emit evaluation results event
+                eval_event_data = {
+                    "type": "evaluation_complete",
+                    "task_id": task.id,
+                    "status": eval_result.status.value,
+                    "score": eval_result.score.to_dict(),
+                    "issues_count": len(eval_result.issues),
+                    "verifications_count": len(eval_result.verifications),
+                    "summary": eval_result.user_visible_explanation,
+                    "issues": [
+                        {
+                            "type": i.issue_type,
+                            "severity": i.severity,
+                            "description": i.description,
+                        }
+                        for i in eval_result.issues
+                    ],
+                    "verifications": [
+                        {
+                            "claim": v.claim,
+                            "state": v.state.value,
+                            "confidence": v.confidence,
+                            "reason": v.reason,
+                        }
+                        for v in eval_result.verifications
+                    ],
+                }
+                yield f"data: {json.dumps(eval_event_data)}\n\n"
+
+            except Exception as e:
+                logger.warning(f"Self-evaluation failed (non-fatal): {e}")
+
+            # 5. Persist final assistant message
             assistant_msg = await self.msg_repo.create(
                 conversation_id=conversation.id,
                 role="assistant",
@@ -420,8 +480,9 @@ class ChatService:
             elapsed = time.perf_counter() - start_time
             logger.info(f"Stream execution finished in {elapsed:.3f}s for conv_id={conversation.id}")
 
-            # 5. Emit done event
+            # 6. Emit done event
             yield f"data: {json.dumps({'type': 'done', 'message_id': assistant_msg.id, 'task_id': task.id, 'conversation_id': conversation.id})}\n\n"
+
 
         except ConversationNotFoundError as e:
             logger.error(f"Stream error: Conversation not found - {str(e)}")

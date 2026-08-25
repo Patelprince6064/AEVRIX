@@ -82,6 +82,17 @@ class Settings(BaseSettings):
     DOCUMENT_CHUNK_SIZE: int = 800
     DOCUMENT_CHUNK_OVERLAP: int = 100
 
+    # Phase 7: Self-Evaluation, Verification, Reflection & Quality Control
+    EVALUATION_ENABLED: bool = True
+    EVALUATION_LEVEL: str = "adaptive"  # 'low' | 'medium' | 'high' | 'adaptive'
+    EVALUATION_MODEL: str = ""  # uses LLM_MODEL if empty
+    EVALUATION_TEMPERATURE: float = 0.0
+    MAX_AGENT_RETRIES: int = 3
+    MAX_TOOL_RETRIES: int = 2
+    MAX_VERIFICATION_RETRIES: int = 2
+    MAX_REFLECTION_CYCLES: int = 3
+    MIN_QUALITY_GATE_SCORE: float = 0.65
+
     # CORS
     CORS_ORIGINS: Union[str, List[str]] = [
         "http://localhost:5173",

@@ -18,6 +18,14 @@ from backend.app.schemas.conversation import (
     MessageSchema,
 )
 
+from backend.app.schemas.evaluation import (
+    EvaluationIssueResponse,
+    EvaluationResponse,
+    ManualVerifyRequest,
+    RetryAttemptResponse,
+    VerificationResultResponse,
+)
+
 __all__ = [
     "ConversationCreate",
     "ConversationUpdate",
@@ -32,4 +40,10 @@ __all__ = [
     "AgentStepResponse",
     "AgentObservationResponse",
     "AgentCancelResponse",
+    "EvaluationResponse",
+    "EvaluationIssueResponse",
+    "VerificationResultResponse",
+    "RetryAttemptResponse",
+    "ManualVerifyRequest",
 ]
+

@@ -594,4 +594,128 @@ class MemorySettingsDB(Base):
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
 
 
+# ─── Phase 7: Self-Evaluation, Verification, Reflection & Quality Control ─────
+
+class EvaluationDB(Base):
+    """Persisted record of an agent task evaluation."""
+
+    __tablename__ = "evaluations"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    agent_task_id = Column(
+        String(36),
+        ForeignKey("agent_tasks.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    status = Column(String(50), nullable=False, default="pending")  # 'pass', 'fail', 'needs_revision', 'uncertain', 'blocked'
+    quality_score = Column(Float, nullable=False, default=0.0)
+    evaluation_type = Column(String(50), nullable=False, default="adaptive")  # 'low', 'medium', 'high', 'adaptive'
+    dimension_scores = Column(Text, nullable=True, default="{}")  # JSON-serialized dict of dimension scores
+    summary = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+
+    # Relationships
+    task = relationship("AgentTaskDB", backref="evaluations")
+    issues = relationship(
+        "EvaluationIssueDB",
+        back_populates="evaluation",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+    verifications = relationship(
+        "VerificationResultDB",
+        back_populates="evaluation",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+
+    __table_args__ = (
+        Index("idx_eval_task_created", "agent_task_id", "created_at"),
+    )
+
+
+class EvaluationIssueDB(Base):
+    """Persisted quality or verification issue found during self-evaluation."""
+
+    __tablename__ = "evaluation_issues"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    evaluation_id = Column(
+        String(36),
+        ForeignKey("evaluations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    issue_type = Column(String(50), nullable=False)  # 'missing_requirement', 'unsupported_claim', 'tool_failure', 'contradiction', etc.
+    severity = Column(String(50), nullable=False, default="medium")  # 'low', 'medium', 'high', 'critical'
+    description = Column(Text, nullable=False)
+    evidence_ref = Column(Text, nullable=True)  # Evidence ID or reference description
+    resolved = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    # Relationships
+    evaluation = relationship("EvaluationDB", back_populates="issues")
+
+    __table_args__ = (
+        Index("idx_issue_eval", "evaluation_id", "severity"),
+    )
+
+
+class VerificationResultDB(Base):
+    """Persisted claim-by-claim verification record."""
+
+    __tablename__ = "verification_results"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    evaluation_id = Column(
+        String(36),
+        ForeignKey("evaluations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    claim = Column(Text, nullable=False)
+    verification_state = Column(String(50), nullable=False, default="uncertain")  # 'verified', 'partially_verified', 'unsupported', 'contradicted', 'uncertain'
+    evidence_id = Column(String(100), nullable=True)
+    confidence = Column(Float, nullable=False, default=0.0)
+    reason = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    # Relationships
+    evaluation = relationship("EvaluationDB", back_populates="verifications")
+
+    __table_args__ = (
+        Index("idx_verif_eval", "evaluation_id", "verification_state"),
+    )
+
+
+class RetryAttemptDB(Base):
+    """Audit log of automated agent recovery and reflection retries."""
+
+    __tablename__ = "retry_attempts"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    agent_task_id = Column(
+        String(36),
+        ForeignKey("agent_tasks.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    attempt_number = Column(Integer, nullable=False)
+    failure_type = Column(String(50), nullable=False)  # 'tool_error', 'verification_failure', 'validation_error', etc.
+    recovery_action = Column(Text, nullable=False)
+    result = Column(String(50), nullable=False, default="pending")  # 'succeeded', 'failed', 'partial'
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    # Relationships
+    task = relationship("AgentTaskDB", backref="retry_attempts")
+
+    __table_args__ = (
+        Index("idx_retry_task_attempt", "agent_task_id", "attempt_number"),
+    )
+
+
+
 
