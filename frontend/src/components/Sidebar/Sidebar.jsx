@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
-import { Search, X, Terminal, ArrowUpRight, BrainCircuit } from 'lucide-react';
+import { Search, X, Terminal, ArrowUpRight, BrainCircuit, LogOut } from 'lucide-react';
 import { NewChatButton } from './NewChatButton';
 import { ConversationItem } from './ConversationItem';
 import { useConversations } from '../../hooks/useConversations';
 import { groupConversationsByDate } from '../../utils/date';
 import { Modal } from '../common/Modal';
+import { useAuth } from '../../context/AuthContext';
 
 export function Sidebar({ isOpen, onClose, onNavigateMemory }) {
+  const { user, logout } = useAuth();
   const {
     conversations,
     allConversations,
@@ -143,24 +145,41 @@ export function Sidebar({ isOpen, onClose, onNavigateMemory }) {
         </div>
 
         {/* Technical Footer */}
-        <div className="p-3 border-t border-white/[0.12] bg-[#050505] font-mono text-[10px] text-gray-400 flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 bg-white"></span>
-            <span className="uppercase tracking-widest text-white">System 01</span>
-          </div>
-          <div className="flex items-center gap-3">
-            {onNavigateMemory && (
+        <div className="p-3 border-t border-white/[0.12] bg-[#050505] font-mono text-[10px] text-gray-400">
+          <div className="flex items-center justify-between gap-1 mb-2 pb-2 border-b border-white/[0.06]">
+            <div className="flex items-center gap-1.5 overflow-hidden">
+              <div className="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0" />
+              <span className="truncate text-zinc-300 font-bold">{user?.name || 'OPERATOR'}</span>
+            </div>
+            {logout && (
               <button
-                onClick={onNavigateMemory}
-                title="Memory Archive"
-                id="sidebar-memory-link"
-                className="flex items-center gap-1 text-gray-500 hover:text-white transition-colors uppercase tracking-widest"
+                onClick={logout}
+                title="Sign Out Operator"
+                className="text-zinc-500 hover:text-red-400 transition-colors p-1"
               >
-                <BrainCircuit className="w-3.5 h-3.5" />
-                <span>Memory</span>
+                <LogOut className="w-3.5 h-3.5" />
               </button>
             )}
-            <span className="tracking-widest uppercase text-gray-600">MIT LICENSE</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 bg-white"></span>
+              <span className="uppercase tracking-widest text-white">System 01</span>
+            </div>
+            <div className="flex items-center gap-3">
+              {onNavigateMemory && (
+                <button
+                  onClick={onNavigateMemory}
+                  title="Memory Archive"
+                  id="sidebar-memory-link"
+                  className="flex items-center gap-1 text-gray-500 hover:text-white transition-colors uppercase tracking-widest"
+                >
+                  <BrainCircuit className="w-3.5 h-3.5" />
+                  <span>Memory</span>
+                </button>
+              )}
+              <span className="tracking-widest uppercase text-gray-600">MIT LICENSE</span>
+            </div>
           </div>
         </div>
       </aside>

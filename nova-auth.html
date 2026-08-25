@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nova AI — Autonomous Agent Operator Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  
+  <style>
+    /* Immediate Pure Black Protection */
+    html, body { background: #000000 !important; color: #f5f5f5; }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      position: relative;
+    }
+
+    /* Ambient Canvas Background */
+    #ambient-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Subtle Grid Overlay */
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0.035;
+      background-image: 
+        linear-gradient(rgba(255, 255, 255, 0.4) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.4) 1px, transparent 1px);
+      background-size: 48px 48px;
+    }
+
+    /* Ambient Radial Aura */
+    .aura-top {
+      position: fixed;
+      top: -20%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 800px;
+      height: 600px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(37, 99, 235, 0.12) 0%, rgba(20, 20, 30, 0.05) 55%, transparent 75%);
+      filter: blur(120px);
+      z-index: 1;
+      pointer-events: none;
+      animation: pulseAura 8s ease-in-out infinite alternate;
+    }
+
+    @keyframes pulseAura {
+      0% { transform: translateX(-50%) scale(0.9); opacity: 0.7; }
+      100% { transform: translateX(-50%) scale(1.1); opacity: 1; }
+    }
+
+    /* Noise Texture */
+    .noise {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      opacity: 0.03;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    }
+
+    /* Header */
+    .header {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 48px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(8px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: #fff;
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #ffffff, #888888, #222222);
+      padding: 1px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 16px rgba(255, 255, 255, 0.2);
+    }
+
+    .brand-icon-inner {
+      width: 100%;
+      height: 100%;
+      background: #000;
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-name {
+      font-family: 'Instrument Serif', serif;
+      font-style: italic;
+      font-size: 26px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      background: #ffffff;
+      color: #000000;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 2px;
+      margin-left: 4px;
+    }
+
+    .telemetry {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #a1a1aa;
+      background: rgba(18, 18, 20, 0.6);
+      padding: 6px 14px;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 8px #34d399;
+      animation: blinkDot 2s infinite ease-in-out;
+    }
+
+    @keyframes blinkDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    /* Main Content */
+    .main {
+      position: relative;
+      z-index: 10;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 450px;
+      background: rgba(10, 10, 14, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      padding: 36px 32px;
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
+      box-shadow: 
+        0 24px 60px -15px rgba(0, 0, 0, 0.9),
+        inset 0 1px 0 rgba(255, 255, 255, 0.15);
+      animation: cardAppear 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    @keyframes cardAppear {
+      0% { opacity: 0; transform: scale(0.95) translateY(10px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      background: linear-gradient(90deg, #27272a, #18181b, #09090b);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 9999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: #d4d4d8;
+      margin-bottom: 18px;
+    }
+
+    .title {
+      font-size: 26px;
+      font-weight: 500;
+      letter-spacing: -0.03em;
+      color: #ffffff;
+      margin-bottom: 6px;
+    }
+
+    .title em {
+      font-family: 'Instrument Serif', serif;
+      font-style: italic;
+      font-weight: 400;
+      font-size: 1.12em;
+      color: #a1a1aa;
+    }
+
+    .subtitle {
+      font-size: 13.5px;
+      color: #71717a;
+      line-height: 1.5;
+      margin-bottom: 22px;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      background: rgba(0, 0, 0, 0.6);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      margin-bottom: 22px;
+    }
+
+    .tab-btn {
+      height: 36px;
+      background: transparent;
+      border: 0;
+      color: #71717a;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: 7px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.25s ease;
+      font-family: inherit;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(105deg, #1f1f23, #27272a, #3f3f46);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+      font-weight: 600;
+    }
+
+    /* Form Fields */
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .form-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: #a1a1aa;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .form-label a {
+      color: #71717a;
+      text-decoration: none;
+      font-family: 'Inter', sans-serif;
+      text-transform: none;
+      font-size: 11.5px;
+      transition: color 0.2s;
+    }
+
+    .form-label a:hover {
+      color: #ffffff;
+    }
+
+    .input-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-box svg {
+      position: absolute;
+      left: 12px;
+      width: 16px;
+      height: 16px;
+      color: #71717a;
+      pointer-events: none;
+    }
+
+    .input-field {
+      width: 100%;
+      height: 42px;
+      padding: 0 12px 0 38px;
+      background: rgba(14, 14, 18, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      color: #ffffff;
+      font-size: 13.5px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.25s, box-shadow 0.25s, background 0.25s;
+    }
+
+    .input-field:focus {
+      border-color: rgba(255, 255, 255, 0.6);
+      background: rgba(20, 20, 26, 0.9);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.3), 0 0 16px rgba(255, 255, 255, 0.08);
+    }
+
+    .input-field::placeholder {
+      color: #52525b;
+    }
+
+    .toggle-eye {
+      position: absolute;
+      right: 10px;
+      background: transparent;
+      border: 0;
+      color: #71717a;
+      cursor: pointer;
+      padding: 4px;
+      display: flex;
+      align-items: center;
+    }
+
+    .toggle-eye:hover {
+      color: #ffffff;
+    }
+
+    /* Strength Bar */
+    .strength-meter {
+      height: 3px;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 9999px;
+      overflow: hidden;
+      margin-top: 6px;
+      display: none;
+    }
+
+    .strength-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 0.3s ease, background-color 0.3s ease;
+    }
+
+    /* Checkbox */
+    .remember-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 20px;
+      font-size: 12px;
+      color: #a1a1aa;
+      cursor: pointer;
+    }
+
+    .remember-row input {
+      accent-color: #ffffff;
+      cursor: pointer;
+    }
+
+    /* Main CTA Button */
+    .btn-submit {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      height: 44px;
+      background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 50%, #d4d4d8 100%);
+      color: #000000;
+      border: 1px solid #ffffff;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.35s ease;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    }
+
+    .btn-submit::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.6) 48%, transparent 76%);
+      transform: translateX(-130%);
+      transition: transform 0.65s ease;
+      pointer-events: none;
+    }
+
+    .btn-submit:hover::after {
+      transform: translateX(130%);
+    }
+
+    .btn-submit:hover {
+      box-shadow: 
+        inset 0 1px 0 #ffffff,
+        0 0 24px rgba(255, 255, 255, 0.35),
+        0 4px 16px rgba(255, 255, 255, 0.15);
+      transform: translateY(-1px);
+    }
+
+    /* Divider */
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 22px 0;
+      color: #52525b;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+    }
+
+    .divider::before, .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    /* Secondary buttons */
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-sec {
+      height: 38px;
+      background: rgba(20, 20, 24, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 7px;
+      color: #d4d4d8;
+      font-size: 12px;
+      font-family: 'JetBrains Mono', monospace;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.25s ease;
+    }
+
+    .btn-sec:hover {
+      background: rgba(30, 30, 38, 0.8);
+      border-color: rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.06);
+    }
+
+    /* Alert Banner */
+    .alert-banner {
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      margin-bottom: 16px;
+      display: none;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .alert-banner.error {
+      display: flex;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
+
+    .alert-banner.success {
+      display: flex;
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      color: #86efac;
+    }
+
+    /* Footer */
+    .footer {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 48px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: #52525b;
+    }
+
+    .footer a {
+      color: #71717a;
+      text-decoration: none;
+      margin-left: 20px;
+    }
+
+    .footer a:hover {
+      color: #ffffff;
+    }
+
+    @media (max-width: 640px) {
+      .header, .footer { padding: 18px 20px; }
+      .telemetry { display: none; }
+      .footer { flex-direction: column; gap: 10px; text-align: center; }
+      .footer a { margin: 0 8px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Canvas Particles -->
+  <canvas id="ambient-canvas"></canvas>
+  <div class="bg-grid"></div>
+  <div class="aura-top"></div>
+  <div class="noise"></div>
+
+  <!-- Header -->
+  <header class="header">
+    <a href="#" class="brand">
+      <div class="brand-icon">
+        <div class="brand-icon-inner">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+        </div>
+      </div>
+      <div>
+        <span class="brand-name">Nova</span>
+        <span class="brand-tag">Core</span>
+      </div>
+    </a>
+
+    <div class="telemetry">
+      <span class="status-dot"></span>
+      <span>SYSTEM 01 ONLINE</span>
+      <span style="color:#3f3f46">|</span>
+      <span>READY</span>
+    </div>
+  </header>
+
+  <!-- Auth Card -->
+  <main class="main">
+    <div class="card">
+      <div class="badge" id="badge-label">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+          <line x1="8" y1="21" x2="16" y2="21"></line>
+          <line x1="12" y1="17" x2="12" y2="21"></line>
+        </svg>
+        <span>Access Protocol</span>
+      </div>
+
+      <h1 class="title" id="form-title">Access <em>Neural Console</em></h1>
+      <p class="subtitle" id="form-sub">Authenticate to dispatch agent workflows, manage tool policies, and inspect memory records.</p>
+
+      <!-- Mode Switcher -->
+      <div class="tabs">
+        <button type="button" class="tab-btn active" id="tab-login" onclick="setMode('login')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          Sign In
+        </button>
+        <button type="button" class="tab-btn" id="tab-register" onclick="setMode('register')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="8.5" cy="7" r="4"></circle>
+            <line x1="20" y1="8" x2="20" y2="14"></line>
+            <line x1="23" y1="11" x2="17" y2="11"></line>
+          </svg>
+          Register Node
+        </button>
+      </div>
+
+      <!-- Alert -->
+      <div class="alert-banner" id="alert-banner"></div>
+
+      <!-- Form -->
+      <form id="auth-form" onsubmit="handleFormSubmit(event)">
+        <!-- Name (Register only) -->
+        <div class="form-group" id="group-name" style="display: none;">
+          <label class="form-label" for="user-name">Operator Identity</label>
+          <div class="input-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <input type="text" id="user-name" class="input-field" placeholder="Lead Architect / Dr. Vance">
+          </div>
+        </div>
+
+        <!-- Email -->
+        <div class="form-group">
+          <label class="form-label" for="user-email">Work Email</label>
+          <div class="input-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+              <polyline points="22,6 12,13 2,6"></polyline>
+            </svg>
+            <input type="email" id="user-email" class="input-field" required placeholder="operator@nova.ai">
+          </div>
+        </div>
+
+        <!-- Password -->
+        <div class="form-group">
+          <div class="form-label">
+            <span>Security Key / Passphrase</span>
+            <a href="#" id="forgot-link" onclick="alert('Password recovery token dispatched.'); return false;">Forgot?</a>
+          </div>
+          <div class="input-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            <input type="password" id="user-pass" class="input-field" required placeholder="••••••••••••" oninput="checkStrength(this.value)">
+            <button type="button" class="toggle-eye" onclick="togglePassVisibility()" aria-label="Toggle password">
+              <svg id="eye-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            </button>
+          </div>
+          <div class="strength-meter" id="strength-meter">
+            <div class="strength-fill" id="strength-fill"></div>
+          </div>
+        </div>
+
+        <div class="remember-row" id="remember-row">
+          <input type="checkbox" id="remember-box" checked>
+          <label for="remember-box">Persist authorization token for 30 days</label>
+        </div>
+
+        <button type="submit" class="btn-submit" id="btn-submit">
+          <span>Authenticate Console</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+            <polyline points="12 5 19 12 12 19"></polyline>
+          </svg>
+        </button>
+      </form>
+
+      <div class="divider">or quick bypass</div>
+
+      <div class="btn-grid">
+        <button type="button" class="btn-sec" onclick="guestBypass()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="4 17 10 11 4 5"></polyline>
+            <line x1="12" y1="19" x2="20" y2="19"></line>
+          </svg>
+          Guest Mode
+        </button>
+        <button type="button" class="btn-sec" onclick="ssoBypass()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"></path>
+          </svg>
+          GitHub SSO
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <span>NOVA AUTONOMOUS SYSTEM &bull; v2.4.0</span>
+    <div>
+      <a href="#security">ZERO-KNOWLEDGE SECURITY</a>
+      <a href="#governance">AGENT GOVERNANCE</a>
+    </div>
+  </footer>
+
+  <script>
+    var currentMode = 'login';
+
+    function setMode(mode) {
+      currentMode = mode;
+      var tabLogin = document.getElementById('tab-login');
+      var tabRegister = document.getElementById('tab-register');
+      var nameGroup = document.getElementById('group-name');
+      var title = document.getElementById('form-title');
+      var sub = document.getElementById('form-sub');
+      var submitBtn = document.getElementById('btn-submit');
+      var badge = document.getElementById('badge-label');
+      var strength = document.getElementById('strength-meter');
+      var rememberRow = document.getElementById('remember-row');
+      var alert = document.getElementById('alert-banner');
+      alert.style.display = 'none';
+
+      if (mode === 'login') {
+        tabLogin.classList.add('active');
+        tabRegister.classList.remove('active');
+        nameGroup.style.display = 'none';
+        rememberRow.style.display = 'flex';
+        strength.style.display = 'none';
+        title.innerHTML = 'Access <em>Neural Console</em>';
+        sub.innerText = 'Authenticate to dispatch agent workflows, manage tool policies, and inspect memory records.';
+        submitBtn.innerHTML = '<span>Authenticate Console</span> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>';
+        badge.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg><span>Access Protocol</span>';
+      } else {
+        tabRegister.classList.add('active');
+        tabLogin.classList.remove('active');
+        nameGroup.style.display = 'flex';
+        rememberRow.style.display = 'none';
+        strength.style.display = 'block';
+        title.innerHTML = 'Deploy <em>Operator Node</em>';
+        sub.innerText = 'Provision your cryptographic credentials to orchestrate autonomous multi-tool executions.';
+        submitBtn.innerHTML = '<span>Initialize Node</span> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>';
+        badge.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg><span>Node Provisioning</span>';
+      }
+    }
+
+    function togglePassVisibility() {
+      var input = document.getElementById('user-pass');
+      var eye = document.getElementById('eye-svg');
+      if (input.type === 'password') {
+        input.type = 'text';
+        eye.innerHTML = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line>';
+      } else {
+        input.type = 'password';
+        eye.innerHTML = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>';
+      }
+    }
+
+    function checkStrength(pass) {
+      if (currentMode !== 'register') return;
+      var fill = document.getElementById('strength-fill');
+      var score = 0;
+      if (pass.length >= 6) score += 30;
+      if (/[A-Z]/.test(pass)) score += 25;
+      if (/[0-9]/.test(pass)) score += 25;
+      if (/[^A-Za-z0-9]/.test(pass)) score += 20;
+
+      fill.style.width = score + '%';
+      if (score <= 30) {
+        fill.style.backgroundColor = '#ef4444';
+      } else if (score <= 60) {
+        fill.style.backgroundColor = '#f59e0b';
+      } else {
+        fill.style.backgroundColor = '#10b981';
+      }
+    }
+
+    function handleFormSubmit(e) {
+      e.preventDefault();
+      var email = document.getElementById('user-email').value;
+      var alert = document.getElementById('alert-banner');
+      var btn = document.getElementById('btn-submit');
+
+      btn.style.opacity = '0.7';
+      btn.innerHTML = '<span>Synchronizing Neural Core...</span>';
+
+      setTimeout(function() {
+        btn.style.opacity = '1';
+        btn.innerHTML = '<span>Authenticated</span>';
+        alert.className = 'alert-banner success';
+        alert.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg> Access approved for ' + email + '. Redirecting to workspace...';
+        alert.style.display = 'flex';
+      }, 700);
+    }
+
+    function guestBypass() {
+      var alert = document.getElementById('alert-banner');
+      alert.className = 'alert-banner success';
+      alert.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg> Initializing ephemeral Guest Operator session...';
+      alert.style.display = 'flex';
+    }
+
+    function ssoBypass() {
+      var alert = document.getElementById('alert-banner');
+      alert.className = 'alert-banner success';
+      alert.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg> Establishing cryptographic SSO handshake...';
+      alert.style.display = 'flex';
+    }
+
+    /* Ambient Constellation Animation */
+    (function initCanvas() {
+      var canvas = document.getElementById('ambient-canvas');
+      var ctx = canvas.getContext('2d');
+      var width, height;
+      var particles = [];
+      var numParticles = 45;
+
+      function resize() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      }
+
+      window.addEventListener('resize', resize);
+      resize();
+
+      for (var i = 0; i < numParticles; i++) {
+        particles.push({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          vx: (Math.random() - 0.5) * 0.35,
+          vy: (Math.random() - 0.5) * 0.35,
+          radius: Math.random() * 1.5 + 0.5,
+          alpha: Math.random() * 0.4 + 0.1
+        });
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, width, height);
+
+        for (var i = 0; i < particles.length; i++) {
+          var p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+
+          if (p.x < 0) p.x = width;
+          if (p.x > width) p.x = 0;
+          if (p.y < 0) p.y = height;
+          if (p.y > height) p.y = 0;
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 255, 255, ' + p.alpha + ')';
+          ctx.fill();
+
+          for (var j = i + 1; j < particles.length; j++) {
+            var p2 = particles[j];
+            var dist = Math.hypot(p.x - p2.x, p.y - p2.y);
+            if (dist < 120) {
+              ctx.beginPath();
+              ctx.moveTo(p.x, p.y);
+              ctx.lineTo(p2.x, p2.y);
+              ctx.strokeStyle = 'rgba(255, 255, 255, ' + (0.07 * (1 - dist / 120)) + ')';
+              ctx.lineWidth = 0.6;
+              ctx.stroke();
+            }
+          }
+        }
+
+        requestAnimationFrame(render);
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>
