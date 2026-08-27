@@ -58,6 +58,7 @@ async def create_task(
     orchestrator = Orchestrator()
 
     async def _event_stream():
+        subtask_ids = {}
         try:
             async for event in orchestrator.execute(
                 user_goal=data.message.strip(),
@@ -71,20 +72,37 @@ async def create_task(
                     graph_data = event.data.get("graph", {})
                     nodes = graph_data.get("nodes", {})
                     for node_id, node_data in nodes.items():
-                        await repo.create_subtask(
+                        subtask = await repo.create_subtask(
                             orchestrated_task_id=task_record.id,
                             agent_type=node_data.get("agent_type", "general"),
                             task_description=node_data.get("task_description", ""),
                             priority=node_data.get("priority", "normal"),
                         )
+                        subtask_ids[node_id] = subtask.id
                     await repo.update_task_status(task_record.id, status="running")
 
                 elif event.type == "task_completed":
-                    result_data = event.data
+                    task_node_id = event.data.get("task_id", "")
+                    if task_node_id in subtask_ids:
+                        await repo.update_subtask_status(
+                            subtask_ids[task_node_id],
+                            status="completed",
+                        )
+
+                elif event.type == "task_failed":
+                    task_node_id = event.data.get("task_id", "")
+                    if task_node_id in subtask_ids:
+                        await repo.update_subtask_status(
+                            subtask_ids[task_node_id],
+                            status="failed",
+                            error=event.data.get("error", "Unknown error"),
+                        )
+
+                elif event.type == "orchestration_completed":
                     await repo.update_task_status(
                         task_record.id,
                         status="completed",
-                        result_json=json.dumps(result_data),
+                        result_json=json.dumps(event.data),
                     )
 
                 elif event.type == "orchestration_failed":
@@ -115,12 +133,44 @@ async def create_task(
         )
 
     results = []
+    subtask_ids = {}
     async for event in orchestrator.execute(
         user_goal=data.message.strip(),
         conversation_id=data.conversation_id,
         user_id="default_user",
     ):
-        results.append(event.to_dict())
+        evt_dict = event.to_dict()
+        results.append(evt_dict)
+
+        if event.type == "planning_completed":
+            graph_data = event.data.get("graph", {})
+            nodes = graph_data.get("nodes", {})
+            for node_id, node_data in nodes.items():
+                subtask = await repo.create_subtask(
+                    orchestrated_task_id=task_record.id,
+                    agent_type=node_data.get("agent_type", "general"),
+                    task_description=node_data.get("task_description", ""),
+                    priority=node_data.get("priority", "normal"),
+                )
+                subtask_ids[node_id] = subtask.id
+            await repo.update_task_status(task_record.id, status="running")
+
+        elif event.type == "task_completed":
+            task_node_id = event.data.get("task_id", "")
+            if task_node_id in subtask_ids:
+                await repo.update_subtask_status(
+                    subtask_ids[task_node_id],
+                    status="completed",
+                )
+
+        elif event.type == "task_failed":
+            task_node_id = event.data.get("task_id", "")
+            if task_node_id in subtask_ids:
+                await repo.update_subtask_status(
+                    subtask_ids[task_node_id],
+                    status="failed",
+                    error=event.data.get("error", "Unknown error"),
+                )
 
     final = results[-1] if results else {}
     await repo.update_task_status(
