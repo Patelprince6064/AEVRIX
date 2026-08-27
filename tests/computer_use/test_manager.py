@@ -132,7 +132,8 @@ class TestActionExecution:
     def setup_method(self):
         self.manager = ComputerUseManager()
 
-    def test_execute_action(self):
+    @pytest.mark.asyncio
+    async def test_execute_action(self):
         session = self.manager.create_session(user_id="test_user")
         sid = session["session_id"]
         self.manager.start_session(sid)
@@ -140,13 +141,12 @@ class TestActionExecution:
             action_type="navigate",
             parameters={"url": "https://example.com"},
         )
-        result = asyncio.get_event_loop().run_until_complete(
-            self.manager.execute_action(sid, action)
-        )
+        result = await self.manager.execute_action(sid, action)
         assert result is not None
         assert result.get("success") is True
 
-    def test_execute_click_action(self):
+    @pytest.mark.asyncio
+    async def test_execute_click_action(self):
         session = self.manager.create_session(user_id="test_user")
         sid = session["session_id"]
         self.manager.start_session(sid)
@@ -154,13 +154,12 @@ class TestActionExecution:
             action_type="click",
             target="Submit button",
         )
-        result = asyncio.get_event_loop().run_until_complete(
-            self.manager.execute_action(sid, action)
-        )
+        result = await self.manager.execute_action(sid, action)
         assert result is not None
         assert result.get("success") is True
 
-    def test_execute_type_action(self):
+    @pytest.mark.asyncio
+    async def test_execute_type_action(self):
         session = self.manager.create_session(user_id="test_user")
         sid = session["session_id"]
         self.manager.start_session(sid)
@@ -169,28 +168,24 @@ class TestActionExecution:
             target="search box",
             parameters={"text": "hello world"},
         )
-        result = asyncio.get_event_loop().run_until_complete(
-            self.manager.execute_action(sid, action)
-        )
+        result = await self.manager.execute_action(sid, action)
         assert result is not None
         assert result.get("success") is True
 
-    def test_execute_screenshot_action(self):
+    @pytest.mark.asyncio
+    async def test_execute_screenshot_action(self):
         session = self.manager.create_session(user_id="test_user")
         sid = session["session_id"]
         self.manager.start_session(sid)
         action = ComputerAction(action_type="screenshot")
-        result = asyncio.get_event_loop().run_until_complete(
-            self.manager.execute_action(sid, action)
-        )
+        result = await self.manager.execute_action(sid, action)
         assert result is not None
         assert result.get("success") is True
 
-    def test_execute_on_invalid_session(self):
+    @pytest.mark.asyncio
+    async def test_execute_on_invalid_session(self):
         action = ComputerAction(action_type="click")
-        result = asyncio.get_event_loop().run_until_complete(
-            self.manager.execute_action("nonexistent", action)
-        )
+        result = await self.manager.execute_action("nonexistent", action)
         assert result.get("success") is False
 
 
@@ -200,14 +195,13 @@ class TestActionHistory:
     def setup_method(self):
         self.manager = ComputerUseManager()
 
-    def test_action_history(self):
+    @pytest.mark.asyncio
+    async def test_action_history(self):
         session = self.manager.create_session(user_id="test_user")
         sid = session["session_id"]
         self.manager.start_session(sid)
         for i in range(3):
             action = ComputerAction(action_type="click", target=f"button_{i}")
-            asyncio.get_event_loop().run_until_complete(
-                self.manager.execute_action(sid, action)
-            )
+            await self.manager.execute_action(sid, action)
         history = self.manager.get_action_history(sid)
         assert len(history) >= 3
