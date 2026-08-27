@@ -1,25 +1,24 @@
 from typing import Dict, List, Optional, Tuple
 
-from backend.agents.base import BaseAgent
-from backend.agents.config import AGENT_CONFIGS
-from backend.agents.general_agent import GeneralAgent
-from backend.agents.research_agent import ResearchAgent
-from backend.agents.coding_agent import CodingAgent
-from backend.agents.data_agent import DataAnalysisAgent
-from backend.agents.file_agent import FileAgent
-from backend.agents.browser_agent import BrowserAgent
-from backend.agents.writing_agent import WritingAgent
-from backend.agents.planning_agent import PlanningAgent
-from backend.agents.verification_agent import VerificationAgent
+from backend.app.agents.base import BaseAgent
+from backend.app.agents.general_agent import GeneralAgent
+from backend.app.agents.research_agent import ResearchAgent
+from backend.app.agents.coding_agent import CodingAgent
+from backend.app.agents.data_agent import DataAnalysisAgent
+from backend.app.agents.file_agent import FileAgent
+from backend.app.agents.browser_agent import BrowserAgent
+from backend.app.agents.writing_agent import WritingAgent
+from backend.app.agents.planning_agent import PlanningAgent
+from backend.app.agents.verification_agent import VerificationAgent
 from backend.app.core.logging import logger
 
 
 class AgentRegistry:
-    def __init__(self):
+    def __init__(self) -> None:
         self._agents: Dict[str, BaseAgent] = {}
         self._register_defaults()
 
-    def _register_defaults(self):
+    def _register_defaults(self) -> None:
         agent_classes = {
             "general": GeneralAgent,
             "research": ResearchAgent,
@@ -40,9 +39,7 @@ class AgentRegistry:
                 logger.error("Failed to register agent %s: %s", agent_id, e)
 
     def register_agent(self, agent: BaseAgent) -> None:
-        agent_id = agent.name.lower().replace("agent", "").rstrip("-")
-        if not agent_id:
-            agent_id = agent.__class__.__name__.lower().replace("agent", "").rstrip("-")
+        agent_id = agent.agent_id or agent.name.lower().replace("agent", "").rstrip("-")
         if agent_id in self._agents:
             raise ValueError(f"Agent with ID '{agent_id}' already exists.")
         self._agents[agent_id] = agent
@@ -55,7 +52,7 @@ class AgentRegistry:
         return list(self._agents.values())
 
     def list_enabled_agents(self) -> List[BaseAgent]:
-        return [a for a in self._agents.values() if getattr(a, "enabled", True)]
+        return [a for a in self._agents.values() if a.enabled]
 
     def find_capable_agents(self, task_description: str) -> List[Tuple[BaseAgent, float]]:
         results: List[Tuple[BaseAgent, float]] = []
@@ -95,14 +92,13 @@ class AgentRegistry:
         agent = self._agents.get(agent_id)
         if agent is None:
             return []
-        caps = agent.get_capabilities()
-        return [c.value if hasattr(c, "value") else str(c) for c in caps]
+        return list(agent.capabilities)
 
     def get_agent_tools(self, agent_id: str) -> List[str]:
         agent = self._agents.get(agent_id)
         if agent is None:
             return []
-        return agent.get_tools()
+        return list(agent.allowed_tools)
 
     def has_agent(self, agent_id: str) -> bool:
         return agent_id in self._agents

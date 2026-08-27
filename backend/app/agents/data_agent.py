@@ -1,7 +1,7 @@
 from typing import Any, Dict, List, Optional
 
-from backend.agents.base import AgentCapability, AgentResult, BaseAgent
-from backend.agents.config import AGENT_CONFIGS
+from backend.app.agents.base import AgentCapability, AgentResult, BaseAgent
+from backend.app.agents.config import DATA_AGENT_CONFIG, AgentConfig
 from backend.app.core.logging import logger
 
 _DATA_KEYWORDS = {
@@ -13,29 +13,36 @@ _DATA_KEYWORDS = {
 
 class DataAnalysisAgent(BaseAgent):
     def __init__(self) -> None:
-        super().__init__()
-        cfg = AGENT_CONFIGS[self.name]
-        self.capabilities = [AgentCapability(c) for c in cfg["capabilities"]]
-        self.tools = cfg["tools"]
+        cfg: AgentConfig = DATA_AGENT_CONFIG
+        super().__init__(
+            agent_id="data_analysis",
+            name=cfg.name,
+            description="Handles data analysis, CSV processing, statistics, and visualization.",
+            capabilities=cfg.capabilities,
+            allowed_tools=cfg.tools,
+            max_timeout=cfg.timeout_seconds,
+            max_retries=3,
+        )
+        self._config = cfg
 
-    def can_handle(self, task: str) -> float:
-        tokens = set(task.lower().split())
+    def can_handle(self, task_description: str) -> float:
+        tokens = set(task_description.lower().split())
         overlap = tokens & _DATA_KEYWORDS
         if overlap:
             return min(0.9, 0.5 + 0.1 * len(overlap))
         return 0.1
 
-    def execute(self, task: str, context: Optional[Dict[str, Any]] = None) -> AgentResult:
+    async def execute(self, task_context: Dict[str, Any]) -> AgentResult:
+        task = task_context.get("task", "")
         logger.info(f"DataAnalysisAgent executing: {task[:80]}")
         return AgentResult(
             status="completed",
             summary=f"DataAnalysisAgent completed analysis: {task[:200]}",
             data={"task": task, "agent": self.name, "capability": "data_analysis"},
-            tools_used=["python_execute", "python_analyze"],
         )
 
-    def get_capabilities(self) -> List[AgentCapability]:
-        return self.capabilities
+    def validate_input(self, task_context: Dict[str, Any]) -> bool:
+        return "task" in task_context and isinstance(task_context["task"], str)
 
-    def get_tools(self) -> List[str]:
-        return self.tools
+    def validate_output(self, result: AgentResult) -> bool:
+        return result.status in ("completed", "failed", "cancelled")
