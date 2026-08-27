@@ -25,10 +25,15 @@ class TaskScheduler:
         self.max_task_duration = max_task_duration
         self._running_tasks: Dict[str, asyncio.Task] = {}
         self._task_start_times: Dict[str, datetime] = {}
+        self._queued_nodes: Dict[str, TaskNode] = {}
     
     def can_start_new(self) -> bool:
         """Check if we can start another concurrent task."""
-        return len(self._running_tasks) < self.max_concurrent
+        queued_count = sum(
+            1 for n in self._queued_nodes.values()
+            if n.status == TaskStatus.QUEUED
+        )
+        return (len(self._running_tasks) + queued_count) < self.max_concurrent
     
     def schedule_ready_tasks(self, graph: TaskGraph) -> List[TaskNode]:
         """Find and mark ready tasks for execution."""
@@ -40,6 +45,7 @@ class TaskScheduler:
             if len(schedulable) >= self.max_parallel_subtasks:
                 break
             node.status = TaskStatus.QUEUED
+            self._queued_nodes[node.task_id] = node
             schedulable.append(node)
         return schedulable
     
@@ -52,6 +58,7 @@ class TaskScheduler:
         """Remove a completed task from running registry."""
         self._running_tasks.pop(task_id, None)
         self._task_start_times.pop(task_id, None)
+        self._queued_nodes.pop(task_id, None)
     
     def cancel_task(self, task_id: str) -> bool:
         """Cancel a running async task."""
@@ -60,6 +67,7 @@ class TaskScheduler:
             at.cancel()
             self.unregister_running(task_id)
             return True
+        self._queued_nodes.pop(task_id, None)
         return False
     
     def cancel_all(self) -> int:
