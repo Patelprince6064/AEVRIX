@@ -1181,3 +1181,142 @@ class WorkflowAuditLogDB(Base):
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     workflow = relationship("WorkflowDB", back_populates="audit_logs")
+
+
+# ─── Phase 10: Computer Use Models ──────────────────────────────────────────
+
+
+class ComputerSessionDB(Base):
+    """Computer-use session tracking."""
+
+    __tablename__ = "computer_sessions"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    user_id = Column(String(100), nullable=False, index=True)
+    task_id = Column(String(36), nullable=True, index=True)
+    workflow_id = Column(String(36), nullable=True, index=True)
+    environment_id = Column(String(36), nullable=True)
+    status = Column(String(50), nullable=False, default="created")
+    current_url = Column(Text, nullable=True, default="")
+    active_application = Column(String(200), nullable=True, default="")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    last_activity_at = Column(DateTime(timezone=True), nullable=True)
+    ended_at = Column(DateTime(timezone=True), nullable=True)
+
+    actions = relationship(
+        "ComputerActionDB",
+        back_populates="session",
+        cascade="all, delete-orphan",
+        order_by="ComputerActionDB.created_at",
+        lazy="selectin",
+    )
+    observations = relationship(
+        "ComputerObservationDB",
+        back_populates="session",
+        cascade="all, delete-orphan",
+        order_by="ComputerObservationDB.created_at",
+        lazy="selectin",
+    )
+    checkpoints = relationship(
+        "ComputerCheckpointDB",
+        back_populates="session",
+        cascade="all, delete-orphan",
+        order_by="ComputerCheckpointDB.created_at",
+        lazy="selectin",
+    )
+    approvals = relationship(
+        "ComputerApprovalDB",
+        back_populates="session",
+        cascade="all, delete-orphan",
+        order_by="ComputerApprovalDB.created_at",
+        lazy="selectin",
+    )
+
+    __table_args__ = (
+        Index("idx_compsess_user_status", "user_id", "status"),
+    )
+
+
+class ComputerActionDB(Base):
+    """Computer-use action record."""
+
+    __tablename__ = "computer_actions"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    session_id = Column(
+        String(36), ForeignKey("computer_sessions.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    task_id = Column(String(36), nullable=True)
+    action_type = Column(String(50), nullable=False)
+    target_reference = Column(Text, nullable=True, default="")
+    parameters_json = Column(Text, nullable=True, default="{}")
+    status = Column(String(50), nullable=False, default="pending")
+    risk_level = Column(String(20), nullable=False, default="read_only")
+    result_json = Column(Text, nullable=True, default="{}")
+    error = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+
+    session = relationship("ComputerSessionDB", back_populates="actions")
+
+    __table_args__ = (
+        Index("idx_compaction_session_type", "session_id", "action_type"),
+    )
+
+
+class ComputerObservationDB(Base):
+    """Computer-use observation record."""
+
+    __tablename__ = "computer_observations"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    session_id = Column(
+        String(36), ForeignKey("computer_sessions.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    observation_type = Column(String(50), nullable=False)
+    reference = Column(Text, nullable=True, default="")
+    data_json = Column(Text, nullable=True, default="{}")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    session = relationship("ComputerSessionDB", back_populates="observations")
+
+
+class ComputerCheckpointDB(Base):
+    """Computer-use session checkpoint for recovery."""
+
+    __tablename__ = "computer_checkpoints"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    session_id = Column(
+        String(36), ForeignKey("computer_sessions.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    execution_id = Column(String(36), nullable=True)
+    state_json = Column(Text, nullable=False, default="{}")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    session = relationship("ComputerSessionDB", back_populates="checkpoints")
+
+
+class ComputerApprovalDB(Base):
+    """Computer-use action approval record."""
+
+    __tablename__ = "computer_approvals"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    session_id = Column(
+        String(36), ForeignKey("computer_sessions.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    action_id = Column(String(36), nullable=True)
+    status = Column(String(50), nullable=False, default="pending")
+    action_type = Column(String(50), nullable=True)
+    description = Column(Text, nullable=True, default="")
+    risk_level = Column(String(20), nullable=False, default="medium")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
+
+    session = relationship("ComputerSessionDB", back_populates="approvals")

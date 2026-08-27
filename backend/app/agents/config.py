@@ -86,6 +86,21 @@ VERIFICATION_AGENT_CONFIG = AgentConfig(
     tools=["file_read", "python_analyze", "calculator", "memory_search"],
 )
 
+COMPUTER_USE_AGENT_CONFIG = AgentConfig(
+    name="ComputerUseAgent",
+    capabilities=["computer_use", "browser_automation", "ui_interaction", "form_interaction"],
+    tools=[
+        "computer_session_create", "computer_session_start", "computer_session_pause",
+        "computer_session_resume", "computer_session_cancel", "computer_session_status",
+        "computer_action_execute", "computer_action_history", "computer_screenshots",
+        "browser_open", "browser_read", "browser_scroll", "browser_back", "browser_click",
+        "web_search", "open_url", "extract_page",
+    ],
+    enabled=True,
+    max_steps=30,
+    timeout_seconds=300.0,
+)
+
 DEFAULT_AGENT_CONFIGS: Dict[str, AgentConfig] = {
     "general": GENERAL_AGENT_CONFIG,
     "research": RESEARCH_AGENT_CONFIG,
@@ -96,6 +111,7 @@ DEFAULT_AGENT_CONFIGS: Dict[str, AgentConfig] = {
     "writing": WRITING_AGENT_CONFIG,
     "planning": PLANNING_AGENT_CONFIG,
     "verification": VERIFICATION_AGENT_CONFIG,
+    "computer_use": COMPUTER_USE_AGENT_CONFIG,
 }
 
 ALL_AVAILABLE_TOOLS: List[str] = list({

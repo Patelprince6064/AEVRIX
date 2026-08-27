@@ -129,6 +129,21 @@ class Settings(BaseSettings):
     APPROVAL_EXPIRY_WORKFLOW: float = 86400.0   # 24 hours for workflow approvals
     MISSED_SCHEDULE_POLICY: str = "skip"        # 'skip' | 'catch_up' | 'run_once'
 
+    # Phase 10: Computer Use, Browser Automation & Desktop Interaction
+    ENABLE_COMPUTER_USE: bool = True
+    MAX_COMPUTER_ACTIONS_PER_SESSION: int = 100
+    MAX_COMPUTER_SESSION_DURATION: float = 3600.0
+    MAX_COMPUTER_TABS: int = 10
+    MAX_COMPUTER_DOWNLOADS: int = 20
+    MAX_COMPUTER_UPLOADS: int = 10
+    MAX_COMPUTER_NAVIGATIONS: int = 50
+    MAX_COMPUTER_SCREENSHOTS: int = 50
+    MAX_CONCURRENT_COMPUTER_SESSIONS: int = 3
+    COMPUTER_USE_DRY_RUN: bool = False
+    COMPUTER_APPROVAL_EXPIRY: float = 300.0
+    COMPUTER_USE_ALLOWED_DOMAINS: List[str] = []
+    COMPUTER_USE_BLOCKED_DOMAINS: List[str] = []
+
     # CORS
     CORS_ORIGINS: Union[str, List[str]] = [
         "http://localhost:5173",
