@@ -81,6 +81,108 @@ export const api = {
 
   getTaskSteps: async (taskId) => request(`/agent/${taskId}/steps`),
 
+  // Multi-Agent Orchestration API
+  createOrchestratedTask: async (message, conversationId = null) =>
+    request('/tasks', {
+      method: 'POST',
+      body: JSON.stringify({ message, conversation_id: conversationId }),
+    }),
+
+  getOrchestratedTask: async (taskId) => request(`/tasks/${taskId}`),
+
+  getOrchestratedTaskStatus: async (taskId) => request(`/tasks/${taskId}/status`),
+
+  getOrchestratedTaskAgents: async (taskId) => request(`/tasks/${taskId}/agents`),
+
+  getOrchestratedTaskTree: async (taskId) => request(`/tasks/${taskId}/tree`),
+
+  getOrchestratedTaskResults: async (taskId) => request(`/tasks/${taskId}/results`),
+
+  getOrchestratedTaskTimeline: async (taskId) => request(`/tasks/${taskId}/timeline`),
+
+  cancelOrchestratedTask: async (taskId) =>
+    request(`/tasks/${taskId}/cancel`, { method: 'POST' }),
+
+  getTaskApprovals: async (taskId) => request(`/tasks/${taskId}/approvals`),
+
+  approveAction: async (approvalId) =>
+    request(`/tasks/approvals/${approvalId}/approve`, { method: 'POST' }),
+
+  rejectAction: async (approvalId) =>
+    request(`/tasks/approvals/${approvalId}/reject`, { method: 'POST' }),
+
+  streamOrchestration: async ({
+    message,
+    conversationId,
+    onEvent,
+    onDone,
+    onError,
+    signal,
+  }) => {
+    try {
+      const response = await fetch(`${API_BASE}/tasks?stream=true`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'text/event-stream',
+        },
+        body: JSON.stringify({
+          message,
+          conversation_id: conversationId,
+        }),
+        signal,
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => null);
+        const errorInfo = errorData?.error || {};
+        throw new ApiError(
+          errorInfo.message || `Orchestration request failed (${response.status})`,
+          response.status,
+          errorInfo.code
+        );
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed || !trimmed.startsWith('data:')) continue;
+
+          const jsonStr = trimmed.replace(/^data:\s*/, '');
+          try {
+            const parsed = JSON.parse(jsonStr);
+            if (parsed.type === 'orchestration_completed') {
+              onDone?.(parsed);
+            } else if (parsed.type === 'error') {
+              onError?.(new ApiError(parsed.error || 'Orchestration error', 500, 'ORCHESTRATION_ERROR'));
+            } else {
+              onEvent?.(parsed);
+            }
+          } catch (err) {
+            console.warn('Failed to parse orchestration SSE line:', line, err);
+          }
+        }
+      }
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        console.log('Orchestration stream aborted by user');
+        return;
+      }
+      onError?.(err instanceof ApiError ? err : new ApiError(err.message || 'Connection failed', 0, 'NETWORK_ERROR'));
+    }
+  },
+
   // Chat Streaming via Server-Sent Events (SSE) supporting Planning & Tool Events
   streamChat: async ({
     conversationId,
@@ -157,7 +259,24 @@ export const api = {
               parsed.type === 'retry_start' ||
               parsed.type === 'agent_completed' ||
               parsed.type === 'agent_failed' ||
-              parsed.type === 'agent_cancelled'
+              parsed.type === 'agent_cancelled' ||
+              parsed.type === 'orchestration_started' ||
+              parsed.type === 'orchestration_completed' ||
+              parsed.type === 'orchestration_cancelled' ||
+              parsed.type === 'orchestration_failed' ||
+              parsed.type === 'task_started' ||
+              parsed.type === 'task_completed' ||
+              parsed.type === 'task_failed' ||
+              parsed.type === 'task_cancelled' ||
+              parsed.type === 'task_retrying' ||
+              parsed.type === 'task_timeout' ||
+              parsed.type === 'subtask_started' ||
+              parsed.type === 'subtask_completed' ||
+              parsed.type === 'subtask_failed' ||
+              parsed.type === 'aggregation_started' ||
+              parsed.type === 'conflicts_detected' ||
+              parsed.type === 'planning_started' ||
+              parsed.type === 'execution_started'
             ) {
               onAgentEvent?.(parsed);
             } else if (parsed.type === 'done') {

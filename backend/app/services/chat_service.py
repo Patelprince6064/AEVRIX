@@ -29,6 +29,8 @@ from backend.app.schemas.chat import ChatMessageCreate
 from backend.app.services.conversation_service import ConversationNotFoundError
 from backend.app.memory.service import MemoryService
 from backend.app.evaluation.service import EvaluationService
+from backend.app.orchestration.orchestrator import Orchestrator, OrchestratorEvent
+from backend.app.agents.registry import AgentRegistry
 
 # In-memory registry for active task cancellation signals
 ACTIVE_TASK_CANCELLATIONS: Dict[str, asyncio.Event] = {}
@@ -215,6 +217,35 @@ class ChatService:
 
             # Emit initial user message saved event
             yield f"data: {json.dumps({'type': 'user_message', 'message_id': user_msg.id, 'conversation_id': conversation.id})}\n\n"
+
+            # 1b. Check if multi-agent orchestration is needed
+            settings = get_settings()
+            if settings.ENABLE_MULTI_AGENT:
+                try:
+                    orchestrator = Orchestrator()
+                    if orchestrator.needs_orchestration(data.message.strip()):
+                        logger.info(f"Routing to multi-agent orchestration for conv_id={conversation.id}")
+                        async for orch_event in orchestrator.execute(
+                            user_goal=data.message.strip(),
+                            conversation_id=conversation.id,
+                            user_id="default_user",
+                        ):
+                            yield f"data: {json.dumps(orch_event.to_dict())}\n\n"
+
+                        # Store final assistant response
+                        orch_result = orch_event.data if orch_event else {}
+                        final_content = orch_result.get("summary", "Multi-agent task completed.")
+                        assistant_msg = await self.msg_repo.create(
+                            conversation_id=conversation.id,
+                            role="assistant",
+                            content=final_content,
+                        )
+                        elapsed = time.perf_counter() - start_time
+                        logger.info(f"Orchestrated stream completed in {elapsed:.3f}s for conv_id={conversation.id}")
+                        yield f"data: {json.dumps({'type': 'done', 'message_id': assistant_msg.id, 'conversation_id': conversation.id})}\n\n"
+                        return
+                except Exception as orch_err:
+                    logger.warning(f"Orchestration failed, falling back to single agent: {orch_err}")
 
             # 2. Initialize Task & Context
             task = AgentTask(
