@@ -717,5 +717,269 @@ class RetryAttemptDB(Base):
     )
 
 
+# ─── Phase 8: Multi-Agent Orchestration Models ────────────────────────────────
+
+class OrchestratedTaskDB(Base):
+    """Root task record for a multi-agent orchestrated execution."""
+
+    __tablename__ = "orchestrated_tasks"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    conversation_id = Column(
+        String(36),
+        ForeignKey("conversations.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    user_id = Column(String(100), nullable=True, default="default_user", index=True)
+    user_goal = Column(Text, nullable=False)
+    status = Column(String(50), nullable=False, default="pending")  # pending/planning/running/waiting/waiting_approval/completed/failed/cancelled
+    priority = Column(String(20), nullable=False, default="normal")  # low/normal/high/urgent
+    plan_json = Column(Text, nullable=True)   # JSON-serialized TaskGraph description
+    result_json = Column(Text, nullable=True) # JSON aggregated final result
+    error = Column(Text, nullable=True)
+    delegation_depth = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+
+    # Relationships
+    subtasks = relationship(
+        "SubTaskDB",
+        back_populates="orchestrated_task",
+        cascade="all, delete-orphan",
+        order_by="SubTaskDB.created_at",
+        lazy="selectin",
+    )
+    approvals = relationship(
+        "ApprovalDB",
+        back_populates="orchestrated_task",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+    job_runs = relationship(
+        "JobRunDB",
+        back_populates="orchestrated_task",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+    usage = relationship(
+        "TaskUsageDB",
+        back_populates="orchestrated_task",
+        uselist=False,
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+
+    __table_args__ = (
+        Index("idx_orch_task_user", "user_id", "created_at"),
+        Index("idx_orch_task_conv", "conversation_id", "created_at"),
+        Index("idx_orch_task_status", "status", "created_at"),
+    )
 
 
+class SubTaskDB(Base):
+    """Individual subtask within a multi-agent orchestrated execution."""
+
+    __tablename__ = "subtasks"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    orchestrated_task_id = Column(
+        String(36),
+        ForeignKey("orchestrated_tasks.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    agent_type = Column(String(100), nullable=False, default="general")  # agent type name
+    task_description = Column(Text, nullable=False)
+    status = Column(String(50), nullable=False, default="pending")  # pending/queued/running/waiting/waiting_approval/completed/failed/cancelled/blocked/retrying
+    priority = Column(String(20), nullable=False, default="normal")
+    retry_count = Column(Integer, nullable=False, default=0)
+    max_retries = Column(Integer, nullable=False, default=3)
+    inputs_json = Column(Text, nullable=True, default="{}")   # JSON context provided to agent
+    outputs_json = Column(Text, nullable=True, default="{}")  # JSON result from agent
+    error = Column(Text, nullable=True)
+    last_heartbeat = Column(DateTime(timezone=True), nullable=True)
+    idempotency_key = Column(String(100), nullable=True, unique=True, index=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+
+    # Relationships
+    orchestrated_task = relationship("OrchestratedTaskDB", back_populates="subtasks")
+    messages_sent = relationship(
+        "AgentMessageDB",
+        foreign_keys="AgentMessageDB.sender_subtask_id",
+        back_populates="sender_subtask",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+    messages_received = relationship(
+        "AgentMessageDB",
+        foreign_keys="AgentMessageDB.receiver_subtask_id",
+        back_populates="receiver_subtask",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+
+    __table_args__ = (
+        Index("idx_subtask_orch", "orchestrated_task_id", "created_at"),
+        Index("idx_subtask_status", "orchestrated_task_id", "status"),
+    )
+
+
+class TaskDependencyDB(Base):
+    """Dependency edge between subtasks in the task graph."""
+
+    __tablename__ = "task_dependencies"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    task_id = Column(
+        String(36),
+        ForeignKey("subtasks.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    depends_on_task_id = Column(
+        String(36),
+        ForeignKey("subtasks.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    __table_args__ = (
+        Index("idx_dep_task", "task_id", "depends_on_task_id"),
+    )
+
+
+class AgentMessageDB(Base):
+    """Structured agent-to-agent communication record."""
+
+    __tablename__ = "agent_messages"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    orchestrated_task_id = Column(
+        String(36),
+        ForeignKey("orchestrated_tasks.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    sender_subtask_id = Column(
+        String(36),
+        ForeignKey("subtasks.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    receiver_subtask_id = Column(
+        String(36),
+        ForeignKey("subtasks.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    message_type = Column(String(50), nullable=False)  # TASK_REQUEST/TASK_RESULT/TASK_ERROR/STATUS_UPDATE/APPROVAL_REQUEST/CANCELLATION/VERIFICATION_REQUEST
+    payload_json = Column(Text, nullable=False, default="{}")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    # Relationships
+    sender_subtask = relationship(
+        "SubTaskDB",
+        foreign_keys=[sender_subtask_id],
+        back_populates="messages_sent",
+    )
+    receiver_subtask = relationship(
+        "SubTaskDB",
+        foreign_keys=[receiver_subtask_id],
+        back_populates="messages_received",
+    )
+
+    __table_args__ = (
+        Index("idx_msg_orch_task", "orchestrated_task_id", "created_at"),
+    )
+
+
+class ApprovalDB(Base):
+    """Human approval request for a sensitive agent action."""
+
+    __tablename__ = "approvals"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    orchestrated_task_id = Column(
+        String(36),
+        ForeignKey("orchestrated_tasks.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    subtask_id = Column(
+        String(36),
+        ForeignKey("subtasks.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    agent_type = Column(String(100), nullable=True)
+    action = Column(Text, nullable=False)         # Specific action description (narrow scope)
+    reason = Column(Text, nullable=True)          # Why approval is required
+    risk_level = Column(String(20), nullable=False, default="medium")  # low/medium/high/critical
+    status = Column(String(20), nullable=False, default="pending")     # pending/approved/rejected/expired/cancelled
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+
+    # Relationships
+    orchestrated_task = relationship("OrchestratedTaskDB", back_populates="approvals")
+
+    __table_args__ = (
+        Index("idx_approval_task_status", "orchestrated_task_id", "status"),
+    )
+
+
+class JobRunDB(Base):
+    """Background job execution audit record."""
+
+    __tablename__ = "job_runs"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    orchestrated_task_id = Column(
+        String(36),
+        ForeignKey("orchestrated_tasks.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    status = Column(String(50), nullable=False, default="pending")  # pending/running/completed/failed/cancelled
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+    error = Column(Text, nullable=True)
+    metadata_json = Column(Text, nullable=True, default="{}")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    # Relationships
+    orchestrated_task = relationship("OrchestratedTaskDB", back_populates="job_runs")
+
+    __table_args__ = (
+        Index("idx_jobrun_task_status", "orchestrated_task_id", "status"),
+    )
+
+
+class TaskUsageDB(Base):
+    """Cost and resource usage tracking for orchestrated tasks."""
+
+    __tablename__ = "task_usage"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    orchestrated_task_id = Column(
+        String(36),
+        ForeignKey("orchestrated_tasks.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+    model_calls = Column(Integer, nullable=False, default=0)
+    tool_calls = Column(Integer, nullable=False, default=0)
+    agent_executions = Column(Integer, nullable=False, default=0)
+    execution_seconds = Column(Float, nullable=False, default=0.0)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+    # Relationships
+    orchestrated_task = relationship("OrchestratedTaskDB", back_populates="usage")

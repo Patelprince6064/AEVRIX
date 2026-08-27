@@ -93,6 +93,24 @@ class Settings(BaseSettings):
     MAX_REFLECTION_CYCLES: int = 3
     MIN_QUALITY_GATE_SCORE: float = 0.65
 
+    # Phase 8: Multi-Agent Orchestration, Delegation & Advanced Task Execution
+    ENABLE_MULTI_AGENT: bool = True
+    ENABLE_PARALLEL_EXECUTION: bool = True
+    ENABLE_HUMAN_APPROVAL: bool = True
+    MAX_CONCURRENT_AGENTS: int = 4
+    MAX_AGENT_TASKS: int = 20
+    MAX_DELEGATION_DEPTH: int = 3
+    MAX_TOTAL_RETRIES: int = 9
+    MAX_TASK_DURATION: float = 600.0       # seconds for full orchestrated task
+    MAX_AGENT_DURATION: float = 120.0      # seconds per individual agent execution
+    MAX_TOOL_CALLS_PER_AGENT: int = 15
+    MAX_MODEL_CALLS_PER_TASK: int = 30
+    AGENT_HEARTBEAT_TIMEOUT: float = 60.0  # seconds before stall detection
+    ORCHESTRATION_POLL_INTERVAL: float = 1.0  # scheduler tick interval in seconds
+    MAX_TASK_QUEUE_SIZE: int = 100
+    MAX_PARALLEL_SUBTASKS: int = 6
+    APPROVAL_EXPIRY_SECONDS: float = 300.0  # 5 minutes before approval expires
+
     # CORS
     CORS_ORIGINS: Union[str, List[str]] = [
         "http://localhost:5173",
