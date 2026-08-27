@@ -111,6 +111,24 @@ class Settings(BaseSettings):
     MAX_PARALLEL_SUBTASKS: int = 6
     APPROVAL_EXPIRY_SECONDS: float = 300.0  # 5 minutes before approval expires
 
+    # Phase 9: Autonomous Workflows, Scheduler, Proactive Agents & Long-Running Tasks
+    ENABLE_WORKFLOWS: bool = True
+    MAX_ACTIVE_WORKFLOWS: int = 50
+    MAX_WORKFLOW_EXECUTIONS: int = 200
+    MAX_WORKFLOW_DURATION: float = 3600.0       # 1 hour max per execution
+    MAX_WORKFLOW_STEPS: int = 20
+    MAX_WORKFLOW_RETRIES: int = 3
+    MAX_CONCURRENT_WORKFLOWS: int = 5
+    WORKFLOW_HEARTBEAT_TIMEOUT: float = 120.0
+    SCHEDULER_POLL_INTERVAL: float = 30.0      # seconds between scheduler ticks
+    DEFAULT_WORKFLOW_TIMEZONE: str = "UTC"
+    NOTIFICATION_RATE_LIMIT: int = 10           # per hour per user
+    MAX_CONDITION_CHECKS_PER_HOUR: int = 60
+    WORKFLOW_LOCK_TIMEOUT: float = 300.0        # distributed lock TTL
+    WORKFLOW_CHECKPOINT_INTERVAL: float = 10.0  # seconds between checkpoints
+    APPROVAL_EXPIRY_WORKFLOW: float = 86400.0   # 24 hours for workflow approvals
+    MISSED_SCHEDULE_POLICY: str = "skip"        # 'skip' | 'catch_up' | 'run_once'
+
     # CORS
     CORS_ORIGINS: Union[str, List[str]] = [
         "http://localhost:5173",

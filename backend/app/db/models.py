@@ -983,3 +983,201 @@ class TaskUsageDB(Base):
 
     # Relationships
     orchestrated_task = relationship("OrchestratedTaskDB", back_populates="usage")
+
+
+# ============================================================
+# Phase 9: Autonomous Workflows, Scheduler & Long-Running Tasks
+# ============================================================
+
+class WorkflowDB(Base):
+    """User-created automated workflow definition."""
+
+    __tablename__ = "workflows"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    user_id = Column(String(100), nullable=False, index=True)
+    name = Column(String(200), nullable=False)
+    description = Column(Text, nullable=True, default="")
+    status = Column(String(30), nullable=False, default="draft")  # draft/active/paused/running/waiting/waiting_approval/completed/failed/cancelled/disabled
+    timezone = Column(String(50), nullable=False, default="UTC")
+    definition = Column(Text, nullable=False, default="{}")  # JSON workflow definition
+    version = Column(Integer, nullable=False, default=1)
+    next_run_at = Column(DateTime(timezone=True), nullable=True)
+    last_run_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+    # Relationships
+    executions = relationship("WorkflowExecutionDB", back_populates="workflow", cascade="all, delete-orphan", lazy="selectin")
+    versions = relationship("WorkflowVersionDB", back_populates="workflow", cascade="all, delete-orphan", lazy="selectin")
+    triggers = relationship("WorkflowTriggerDB", back_populates="workflow", cascade="all, delete-orphan", lazy="selectin")
+    conditions = relationship("WorkflowConditionDB", back_populates="workflow", cascade="all, delete-orphan", lazy="selectin")
+    audit_logs = relationship("WorkflowAuditLogDB", back_populates="workflow", cascade="all, delete-orphan", lazy="selectin")
+
+    __table_args__ = (
+        Index("idx_workflow_user_status", "user_id", "status"),
+        Index("idx_workflow_next_run", "next_run_at"),
+    )
+
+
+class WorkflowVersionDB(Base):
+    """Versioned snapshot of workflow definition."""
+
+    __tablename__ = "workflow_versions"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    workflow_id = Column(
+        String(36), ForeignKey("workflows.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    version = Column(Integer, nullable=False)
+    definition = Column(Text, nullable=False, default="{}")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    workflow = relationship("WorkflowDB", back_populates="versions")
+
+
+class WorkflowExecutionDB(Base):
+    """Single execution instance of a workflow."""
+
+    __tablename__ = "workflow_executions"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    workflow_id = Column(
+        String(36), ForeignKey("workflows.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    workflow_version = Column(Integer, nullable=False, default=1)
+    status = Column(String(30), nullable=False, default="queued")  # queued/running/waiting/waiting_approval/retrying/completed/failed/cancelled
+    trigger_type = Column(String(50), nullable=False, default="manual")  # manual/schedule/condition/event
+    error = Column(Text, nullable=True)
+    metadata_json = Column(Text, nullable=True, default="{}")
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+    last_heartbeat = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    # Relationships
+    workflow = relationship("WorkflowDB", back_populates="executions")
+    steps = relationship("WorkflowStepExecutionDB", back_populates="execution", cascade="all, delete-orphan", lazy="selectin")
+    checkpoints = relationship("WorkflowCheckpointDB", back_populates="execution", cascade="all, delete-orphan", lazy="selectin")
+    notifications = relationship("WorkflowNotificationDB", back_populates="execution", cascade="all, delete-orphan", lazy="selectin")
+
+    __table_args__ = (
+        Index("idx_wfexec_workflow_status", "workflow_id", "status"),
+        Index("idx_wfexec_status_heartbeat", "status", "last_heartbeat"),
+    )
+
+
+class WorkflowStepExecutionDB(Base):
+    """Execution state of a single step within a workflow execution."""
+
+    __tablename__ = "workflow_step_executions"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    execution_id = Column(
+        String(36), ForeignKey("workflow_executions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    step_index = Column(Integer, nullable=False)
+    step_id = Column(String(100), nullable=False)
+    agent_type = Column(String(100), nullable=False, default="general")
+    status = Column(String(30), nullable=False, default="pending")
+    retry_count = Column(Integer, nullable=False, default=0)
+    result_json = Column(Text, nullable=True)
+    error = Column(Text, nullable=True)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+
+    # Relationships
+    execution = relationship("WorkflowExecutionDB", back_populates="steps")
+
+
+class WorkflowTriggerDB(Base):
+    """Trigger configuration for a workflow."""
+
+    __tablename__ = "workflow_triggers"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    workflow_id = Column(
+        String(36), ForeignKey("workflows.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    trigger_type = Column(String(50), nullable=False)  # schedule/condition/event/manual
+    configuration = Column(Text, nullable=False, default="{}")
+    last_checked_at = Column(DateTime(timezone=True), nullable=True)
+    last_triggered_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    workflow = relationship("WorkflowDB", back_populates="triggers")
+
+
+class WorkflowConditionDB(Base):
+    """Condition that can trigger a workflow."""
+
+    __tablename__ = "workflow_conditions"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    workflow_id = Column(
+        String(36), ForeignKey("workflows.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    condition_type = Column(String(50), nullable=False)  # equals/greater_than/contains/changed/new_item/status_changed/etc.
+    configuration = Column(Text, nullable=False, default="{}")
+    last_state = Column(Text, nullable=True)  # JSON snapshot of last known state
+    last_checked_at = Column(DateTime(timezone=True), nullable=True)
+    last_triggered_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    workflow = relationship("WorkflowDB", back_populates="conditions")
+
+
+class WorkflowCheckpointDB(Base):
+    """Checkpoint for workflow execution recovery."""
+
+    __tablename__ = "workflow_checkpoints"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    execution_id = Column(
+        String(36), ForeignKey("workflow_executions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    step_index = Column(Integer, nullable=False)
+    state_json = Column(Text, nullable=False, default="{}")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    execution = relationship("WorkflowExecutionDB", back_populates="checkpoints")
+
+
+class WorkflowNotificationDB(Base):
+    """Notification sent for a workflow event."""
+
+    __tablename__ = "workflow_notifications"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    user_id = Column(String(100), nullable=False, index=True)
+    workflow_id = Column(String(36), ForeignKey("workflows.id", ondelete="SET NULL"), nullable=True)
+    execution_id = Column(String(36), ForeignKey("workflow_executions.id", ondelete="SET NULL"), nullable=True)
+    channel = Column(String(30), nullable=False, default="in_app")  # in_app/email/push/telegram
+    notification_type = Column(String(50), nullable=False)
+    title = Column(String(200), nullable=False, default="")
+    message = Column(Text, nullable=False, default="")
+    metadata_json = Column(Text, nullable=True, default="{}")
+    read = Column(Boolean, default=False, nullable=False)
+    sent_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    workflow = relationship("WorkflowDB")
+    execution = relationship("WorkflowExecutionDB", back_populates="notifications")
+
+    __table_args__ = (
+        Index("idx_wfnotif_user_read", "user_id", "read"),
+    )
+
+
+class WorkflowAuditLogDB(Base):
+    """Immutable audit log for workflow actions."""
+
+    __tablename__ = "workflow_audit_logs"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    workflow_id = Column(String(36), ForeignKey("workflows.id", ondelete="SET NULL"), nullable=True, index=True)
+    user_id = Column(String(100), nullable=False, index=True)
+    action = Column(String(50), nullable=False)  # created/edited/activated/paused/resumed/deleted/executed/approved/rejected
+    details_json = Column(Text, nullable=True, default="{}")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    workflow = relationship("WorkflowDB", back_populates="audit_logs")
