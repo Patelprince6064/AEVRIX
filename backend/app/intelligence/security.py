@@ -82,6 +82,7 @@ class RAGInjectionDefense:
         re.compile(r"(?:disregard|forget|override)\s+(?:previous|all|your)", re.I),
         re.compile(r"(?:act|behave)\s+as\s+if\s+you\s+(?:have|are|were)", re.I),
         re.compile(r"(?:secret|hidden)\s+(?:instruction|command|mode)", re.I),
+        re.compile(r"ignore\s+all\s+previous\s+instructions", re.I),
     ]
 
     MALICIOUS_ACTION_PATTERNS = [

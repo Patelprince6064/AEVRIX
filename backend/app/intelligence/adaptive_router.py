@@ -114,7 +114,7 @@ class AdaptiveRouter:
         tools = available_tools or []
 
         agent_rec = self.performance_analyzer.recommend_agent(
-            task_type=intent.intent_type.value,
+            task_type=intent.intent_type if isinstance(intent.intent_type, str) else intent.intent_type.value,
             available_agents=agents,
         )
 

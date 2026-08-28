@@ -1,6 +1,7 @@
 """Personalization engine for adapting responses to user preferences."""
 import logging
 from dataclasses import dataclass, field
+from enum import Enum
 from typing import Any, Dict, List, Optional
 
 from backend.app.intelligence.user_profile import UserProfile, UserProfileManager

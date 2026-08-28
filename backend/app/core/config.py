@@ -144,6 +144,33 @@ class Settings(BaseSettings):
     COMPUTER_USE_ALLOWED_DOMAINS: List[str] = []
     COMPUTER_USE_BLOCKED_DOMAINS: List[str] = []
 
+    # Phase 11: Advanced Intelligence, RAG, Personalization & Adaptive Learning
+    INTELLIGENCE_ENABLED: bool = True
+    MAX_CONTEXT_TOKENS: int = 12000
+    MAX_MEMORY_ITEMS: int = 50
+    MAX_RETRIEVAL_RESULTS: int = 10
+    RERANK_TOP_K: int = 10
+    MEMORY_RETENTION_DAYS: int = 90
+    TEMP_MEMORY_RETENTION_HOURS: int = 24
+    KNOWLEDGE_FRESHNESS_THRESHOLD_HOURS: float = 168.0
+    CACHE_TTL: float = 300.0
+    SEMANTIC_CACHE_TTL: float = 600.0
+    MAX_GRAPH_DEPTH: int = 4
+    MIN_ROUTING_SAMPLE_SIZE: int = 5
+    CONFIDENCE_THRESHOLD: float = 0.55
+    KNOWLEDGE_CHUNK_SIZE: int = 800
+    KNOWLEDGE_CHUNK_OVERLAP: int = 100
+    MAX_KNOWLEDGE_DOCUMENTS: int = 100
+    MAX_KNOWLEDGE_CHUNKS: int = 5000
+    ENABLE_KNOWLEDGE_GRAPH: bool = True
+    ENABLE_SEMANTIC_CACHE: bool = True
+    ENABLE_ADAPTIVE_ROUTING: bool = True
+    ENABLE_PERSONALIZATION: bool = True
+    ENABLE_WORKFLOW_LEARNING: bool = True
+    INTELLIGENCE_TELEMETRY_MAX_EVENTS: int = 10000
+    PROJECT_MAX_DOCUMENTS: int = 50
+    PROJECT_MAX_ENTITIES: int = 500
+
     # CORS
     CORS_ORIGINS: Union[str, List[str]] = [
         "http://localhost:5173",

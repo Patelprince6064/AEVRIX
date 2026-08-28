@@ -1320,3 +1320,274 @@ class ComputerApprovalDB(Base):
     resolved_at = Column(DateTime(timezone=True), nullable=True)
 
     session = relationship("ComputerSessionDB", back_populates="approvals")
+
+
+# ─── Phase 11: Advanced Intelligence, RAG, Personalization & Adaptive Learning ─
+
+class UserProfileDB(Base):
+    """User profile with preferences and personalization settings."""
+
+    __tablename__ = "user_profiles"
+
+    user_id = Column(String(100), primary_key=True)
+    preferences = Column(Text, nullable=False, default="{}")
+    preferred_response_style = Column(String(50), nullable=False, default="balanced")
+    preferred_language = Column(String(10), nullable=False, default="en")
+    technical_level = Column(String(50), nullable=False, default="intermediate")
+    preferred_frameworks = Column(Text, nullable=False, default="[]")
+    notification_preferences = Column(Text, nullable=False, default="{}")
+    workflow_preferences = Column(Text, nullable=False, default="{}")
+    tool_preferences = Column(Text, nullable=False, default="{}")
+    negative_preferences = Column(Text, nullable=False, default="[]")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+
+class KnowledgeDocumentDB(Base):
+    """Uploaded document for knowledge retrieval."""
+
+    __tablename__ = "knowledge_documents"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    owner_id = Column(String(100), nullable=False, index=True)
+    project_id = Column(String(100), nullable=True, index=True)
+    source_type = Column(String(50), nullable=False, default="upload")
+    title = Column(String(500), nullable=False)
+    file_type = Column(String(50), nullable=False, default="")
+    metadata_json = Column(Text, nullable=True, default="{}")
+    chunk_count = Column(Integer, nullable=False, default=0)
+    total_chars = Column(Integer, nullable=False, default=0)
+    freshness_score = Column(Float, nullable=False, default=1.0)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+    __table_args__ = (
+        Index("idx_knowdoc_owner_project", "owner_id", "project_id"),
+    )
+
+
+class KnowledgeChunkDB(Base):
+    """Intelligent chunk of a knowledge document."""
+
+    __tablename__ = "knowledge_chunks"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    document_id = Column(
+        String(36),
+        ForeignKey("knowledge_documents.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    chunk_index = Column(Integer, nullable=False, default=0)
+    content = Column(Text, nullable=False)
+    section = Column(String(255), nullable=True, default="")
+    heading = Column(String(255), nullable=True, default="")
+    content_hash = Column(String(64), nullable=False, index=True)
+    metadata_json = Column(Text, nullable=True, default="{}")
+    embedding_reference = Column(String(100), nullable=True)
+    embedding_version = Column(String(50), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    __table_args__ = (
+        Index("idx_kchunk_doc_index", "document_id", "chunk_index"),
+    )
+
+
+class KnowledgeEntityDB(Base):
+    """Entity in the knowledge graph."""
+
+    __tablename__ = "knowledge_entities"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    project_id = Column(String(100), nullable=True, index=True)
+    entity_type = Column(String(50), nullable=False)
+    name = Column(String(255), nullable=False)
+    metadata_json = Column(Text, nullable=True, default="{}")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+    __table_args__ = (
+        Index("idx_kentity_project_type", "project_id", "entity_type"),
+    )
+
+
+class KnowledgeRelationshipDB(Base):
+    """Relationship between knowledge graph entities."""
+
+    __tablename__ = "knowledge_relationships"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    source_entity_id = Column(
+        String(36),
+        ForeignKey("knowledge_entities.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    target_entity_id = Column(
+        String(36),
+        ForeignKey("knowledge_entities.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    relationship_type = Column(String(50), nullable=False)
+    weight = Column(Float, nullable=False, default=1.0)
+    metadata_json = Column(Text, nullable=True, default="{}")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class EnhancedMemoryDB(Base):
+    """Enhanced memory entry with importance, confidence, conflict tracking."""
+
+    __tablename__ = "enhanced_memories"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    owner_id = Column(String(100), nullable=False, index=True)
+    scope = Column(String(50), nullable=False, default="user")
+    memory_type = Column(String(50), nullable=False, default="semantic")
+    content = Column(Text, nullable=False)
+    confidence = Column(Float, nullable=False, default=0.8)
+    importance = Column(Float, nullable=False, default=0.5)
+    source = Column(String(50), nullable=False, default="agent_generated")
+    project_id = Column(String(100), nullable=True, index=True)
+    status = Column(String(50), nullable=False, default="active")
+    last_confirmed_at = Column(DateTime(timezone=True), nullable=True)
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    metadata_json = Column(Text, nullable=True, default="{}")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+    __table_args__ = (
+        Index("idx_emem_owner_type", "owner_id", "memory_type"),
+        Index("idx_emem_owner_status", "owner_id", "status"),
+        Index("idx_emem_owner_project", "owner_id", "project_id"),
+    )
+
+
+class ProjectDB(Base):
+    """Project workspace for persistent project knowledge."""
+
+    __tablename__ = "projects"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    owner_id = Column(String(100), nullable=False, index=True)
+    name = Column(String(200), nullable=False)
+    description = Column(Text, nullable=True, default="")
+    status = Column(String(50), nullable=False, default="active")
+    metadata_json = Column(Text, nullable=True, default="{}")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+    __table_args__ = (
+        Index("idx_project_owner_status", "owner_id", "status"),
+    )
+
+
+class ProjectEntityDB(Base):
+    """Entity within a project (document, decision, task, technology, etc.)."""
+
+    __tablename__ = "project_entities"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    project_id = Column(
+        String(36),
+        ForeignKey("projects.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    entity_type = Column(String(50), nullable=False)
+    name = Column(String(255), nullable=False)
+    content = Column(Text, nullable=True, default="")
+    status = Column(String(50), nullable=False, default="active")
+    metadata_json = Column(Text, nullable=True, default="{}")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+    __table_args__ = (
+        Index("idx_pentity_project_type", "project_id", "entity_type"),
+    )
+
+
+class TaskOutcomeDB(Base):
+    """Task outcome for performance analytics."""
+
+    __tablename__ = "task_outcomes"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    task_id = Column(String(100), nullable=False, index=True)
+    task_type = Column(String(100), nullable=False, default="general")
+    agent_id = Column(String(100), nullable=True, index=True)
+    tool_name = Column(String(100), nullable=True)
+    status = Column(String(50), nullable=False, default="pending")
+    success = Column(Boolean, nullable=False, default=False)
+    duration_seconds = Column(Float, nullable=False, default=0.0)
+    verification_score = Column(Float, nullable=False, default=0.0)
+    retry_count = Column(Integer, nullable=False, default=0)
+    error_message = Column(Text, nullable=True)
+    metadata_json = Column(Text, nullable=True, default="{}")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    __table_args__ = (
+        Index("idx_toutcome_agent_type", "agent_id", "task_type"),
+    )
+
+
+class AgentPerformanceDB(Base):
+    """Agent performance analytics record."""
+
+    __tablename__ = "agent_performance"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    agent_id = Column(String(100), nullable=False, index=True)
+    task_type = Column(String(100), nullable=False, default="general")
+    task_count = Column(Integer, nullable=False, default=0)
+    success_count = Column(Integer, nullable=False, default=0)
+    failure_count = Column(Integer, nullable=False, default=0)
+    success_rate = Column(Float, nullable=False, default=0.0)
+    average_duration = Column(Float, nullable=False, default=0.0)
+    average_verification_score = Column(Float, nullable=False, default=0.0)
+    retry_rate = Column(Float, nullable=False, default=0.0)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+    __table_args__ = (
+        Index("idx_aperf_agent_type", "agent_id", "task_type"),
+    )
+
+
+class ToolPerformanceDB(Base):
+    """Tool performance analytics record."""
+
+    __tablename__ = "tool_performance"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    tool_name = Column(String(100), nullable=False, index=True)
+    task_type = Column(String(100), nullable=False, default="general")
+    call_count = Column(Integer, nullable=False, default=0)
+    success_count = Column(Integer, nullable=False, default=0)
+    failure_count = Column(Integer, nullable=False, default=0)
+    success_rate = Column(Float, nullable=False, default=0.0)
+    average_latency_ms = Column(Float, nullable=False, default=0.0)
+    timeout_count = Column(Integer, nullable=False, default=0)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+    __table_args__ = (
+        Index("idx_tperf_tool_type", "tool_name", "task_type"),
+    )
+
+
+class UserFeedbackDB(Base):
+    """User feedback on responses and actions."""
+
+    __tablename__ = "user_feedback"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    user_id = Column(String(100), nullable=False, index=True)
+    task_id = Column(String(100), nullable=True)
+    rating = Column(Integer, nullable=True)
+    feedback_type = Column(String(50), nullable=False, default="general")
+    content = Column(Text, nullable=True)
+    metadata_json = Column(Text, nullable=True, default="{}")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    __table_args__ = (
+        Index("idx_feedback_user_type", "user_id", "feedback_type"),
+    )

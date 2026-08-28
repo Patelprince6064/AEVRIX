@@ -12,6 +12,8 @@ from backend.app.api.routes.orchestration import router as orchestration_router
 from backend.app.api.routes.workflows import router as workflows_router
 from backend.app.api.routes.notifications import router as notifications_router
 from backend.app.api.routes.computer_use import router as computer_use_router
+from backend.app.api.routes.intelligence import router as intelligence_router
+from backend.app.api.routes.projects import router as projects_router
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(health_router)
@@ -25,6 +27,8 @@ api_router.include_router(orchestration_router)
 api_router.include_router(workflows_router)
 api_router.include_router(notifications_router)
 api_router.include_router(computer_use_router)
+api_router.include_router(intelligence_router)
+api_router.include_router(projects_router)
 
 __all__ = ["api_router"]
 
