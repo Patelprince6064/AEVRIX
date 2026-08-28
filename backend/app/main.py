@@ -81,9 +81,29 @@ app = FastAPI(
     description="Backend API and Agent orchestration platform for NOVA Agent.",
     version="1.0.0",
     lifespan=lifespan,
-    docs_url="/docs" if settings.DEBUG else None,
-    redoc_url="/redoc" if settings.DEBUG else None,
+    docs_url="/docs" if (settings.DEBUG or settings.APP_ENV == "development") else None,
+    redoc_url="/redoc" if (settings.DEBUG or settings.APP_ENV == "development") else None,
 )
+
+@app.get("/", tags=["Root"])
+async def root():
+    """Root endpoint for status check."""
+    return {
+        "service": "NOVA Agent API",
+        "version": "1.0.0",
+        "status": "online",
+        "docs_url": "/docs" if (settings.DEBUG or settings.APP_ENV == "development") else None,
+    }
+
+
+@app.get("/health", tags=["Health"])
+async def health_check_root():
+    """Top-level health check endpoint."""
+    return {
+        "status": "ok",
+        "service": "nova-backend",
+    }
+
 
 # Configure CORS
 app.add_middleware(
