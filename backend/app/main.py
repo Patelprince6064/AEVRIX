@@ -27,12 +27,20 @@ class RateLimiter:
 
     def __init__(self):
         self.requests: dict[str, list[float]] = defaultdict(list)
-        self.limits = {
-            "login": (5, 60),
-            "register": (3, 300),
-            "chat": (30, 60),
-            "default": (100, 60),
-        }
+        if settings.APP_ENV == "development":
+            self.limits = {
+                "login": (60, 60),
+                "register": (60, 60),
+                "chat": (120, 60),
+                "default": (500, 60),
+            }
+        else:
+            self.limits = {
+                "login": (10, 60),
+                "register": (10, 60),
+                "chat": (60, 60),
+                "default": (200, 60),
+            }
 
     def is_rate_limited(self, key: str, endpoint: str = "default") -> bool:
         now = time.time()

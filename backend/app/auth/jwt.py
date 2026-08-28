@@ -16,7 +16,24 @@ def _get_secret() -> str:
     """Get JWT secret from settings."""
     secret = getattr(settings, "JWT_SECRET", None)
     if not secret:
-        secret = getattr(settings, "SECRET_KEY", "nova-default-secret-change-in-production")
+        secret = getattr(settings, "SECRET_KEY", None)
+    
+    # Fail hard in production if using default/empty secret
+    default_secrets = {
+        "CHANGE_ME_TO_A_RANDOM_64_CHAR_STRING",
+        "nova-default-secret-change-in-production",
+    }
+    
+    if not secret or secret in default_secrets:
+        env = getattr(settings, "APP_ENV", "development")
+        if env == "production":
+            raise RuntimeError(
+                "JWT_SECRET or SECRET_KEY must be set to a secure value in production. "
+                "The default value is not secure and will allow token forgery."
+            )
+        # In development, allow the default with a warning
+        secret = "CHANGE_ME_TO_A_RANDOM_64_CHAR_STRING"
+    
     return secret
 
 

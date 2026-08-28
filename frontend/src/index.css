@@ -7,11 +7,13 @@
     border-color: rgba(255, 255, 255, 0.12);
   }
   
-  html, body {
+  html, body, #root {
     background-color: #000000;
     color: #F5F5F5;
     font-family: 'Inter', system-ui, sans-serif;
-    overflow: hidden;
+    min-height: 100%;
+    margin: 0;
+    padding: 0;
   }
 }
 

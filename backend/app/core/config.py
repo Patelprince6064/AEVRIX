@@ -105,7 +105,6 @@ class Settings(BaseSettings):
     MIN_QUALITY_GATE_SCORE: float = 0.65
 
     # Phase 8: Multi-Agent Orchestration, Delegation & Advanced Task Execution
-    ENABLE_MULTI_AGENT: bool = True
     ENABLE_PARALLEL_EXECUTION: bool = True
     ENABLE_HUMAN_APPROVAL: bool = True
     MAX_CONCURRENT_AGENTS: int = 4
@@ -123,7 +122,6 @@ class Settings(BaseSettings):
     APPROVAL_EXPIRY_SECONDS: float = 300.0  # 5 minutes before approval expires
 
     # Phase 9: Autonomous Workflows, Scheduler, Proactive Agents & Long-Running Tasks
-    ENABLE_WORKFLOWS: bool = True
     MAX_ACTIVE_WORKFLOWS: int = 50
     MAX_WORKFLOW_EXECUTIONS: int = 200
     MAX_WORKFLOW_DURATION: float = 3600.0       # 1 hour max per execution
@@ -141,7 +139,6 @@ class Settings(BaseSettings):
     MISSED_SCHEDULE_POLICY: str = "skip"        # 'skip' | 'catch_up' | 'run_once'
 
     # Phase 10: Computer Use, Browser Automation & Desktop Interaction
-    ENABLE_COMPUTER_USE: bool = True
     MAX_COMPUTER_ACTIONS_PER_SESSION: int = 100
     MAX_COMPUTER_SESSION_DURATION: float = 3600.0
     MAX_COMPUTER_TABS: int = 10

@@ -4,7 +4,7 @@ const AuthContext = createContext(null);
 
 const API_BASE = '/api';
 
-async function apiRequest(path, options = {}) {
+async function apiRequest(path, options = {}, isGuest = false) {
   const url = `${API_BASE}${path}`;
   const headers = {
     'Content-Type': 'application/json',
@@ -12,7 +12,7 @@ async function apiRequest(path, options = {}) {
   };
 
   const token = localStorage.getItem('nova_token');
-  if (token) {
+  if (token && !isGuest) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
@@ -23,7 +23,21 @@ async function apiRequest(path, options = {}) {
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({ error: { message: 'Request failed' } }));
-    throw new Error(error.error?.message || error.message || 'Request failed');
+    let msg = 'Request failed';
+    if (error.error?.message) {
+      msg = error.error.message;
+    } else if (error.detail) {
+      if (Array.isArray(error.detail)) {
+        msg = error.detail.map(d => d.msg || d.message || JSON.stringify(d)).join(', ');
+      } else if (typeof error.detail === 'object') {
+        msg = error.detail.message || JSON.stringify(error.detail);
+      } else {
+        msg = error.detail;
+      }
+    } else if (error.message) {
+      msg = error.message;
+    }
+    throw new Error(msg);
   }
 
   return response.json();
@@ -115,12 +129,12 @@ export function AuthProvider({ children }) {
       email: 'guest@nova.local',
       name: 'Guest User',
       role: 'user',
-      token: 'nova_guest_token',
+      token: null,
       isGuest: true,
     };
     setUser(guestUser);
     localStorage.setItem('nova_user', JSON.stringify(guestUser));
-    localStorage.setItem('nova_token', 'nova_guest_token');
+    // Don't store a fake token - guest users will be handled differently
     return guestUser;
   };
 

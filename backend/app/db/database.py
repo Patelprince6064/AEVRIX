@@ -37,12 +37,31 @@ Base = declarative_base()
 
 
 async def init_db() -> None:
-    """Initialize database tables."""
+    """Initialize database tables and synchronize missing columns."""
     from backend.app.db import models  # Ensure models are loaded
+    import re
+    from sqlalchemy import inspect, text
 
     logger.info(f"Connecting to database: {settings.DATABASE_URL.split('@')[-1] if '@' in settings.DATABASE_URL else settings.DATABASE_URL}")
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+
+        def sync_columns(sync_conn):
+            inspector = inspect(sync_conn)
+            table_names = set(inspector.get_table_names())
+            for table_name, table in Base.metadata.tables.items():
+                if table_name in table_names and re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', table_name):
+                    existing_cols = {col["name"] for col in inspector.get_columns(table_name)}
+                    for col in table.columns:
+                        if col.name not in existing_cols and re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', col.name):
+                            col_type = "TEXT" if "VARCHAR" in str(col.type) or "TEXT" in str(col.type) or "JSON" in str(col.type) else str(col.type)
+                            try:
+                                sync_conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {col.name} {col_type}"))
+                                logger.info(f"Added missing column {col.name} to {table_name}")
+                            except Exception as ex:
+                                logger.warning(f"Could not add column {col.name} to {table_name}: {ex}")
+
+        await conn.run_sync(sync_columns)
     logger.info("Database tables initialized successfully.")
 
 
