@@ -16,6 +16,17 @@ class Settings(BaseSettings):
     APP_PORT: int = 8000
     DEBUG: bool = False
 
+    # Security
+    JWT_SECRET: str = "CHANGE_ME_TO_A_RANDOM_64_CHAR_STRING"
+    SECRET_KEY: str = "CHANGE_ME_TO_A_RANDOM_64_CHAR_STRING"
+
+    # Feature Flags
+    ENABLE_MULTI_AGENT: bool = True
+    ENABLE_WORKFLOWS: bool = True
+    ENABLE_COMPUTER_USE: bool = True
+    ENABLE_WEB_SEARCH: bool = True
+    ENABLE_CODE_EXECUTION: bool = True
+
     # Database
     DATABASE_URL: str = "sqlite+aiosqlite:///./nova.db"
 

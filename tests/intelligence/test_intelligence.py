@@ -747,8 +747,8 @@ class TestIntelligenceAPI:
         assert response.status_code in (200, 404)
 
     @pytest.mark.asyncio
-    async def test_create_project_endpoint(self, client):
-        response = await client.post("/api/projects", json={
+    async def test_create_project_endpoint(self, authenticated_client):
+        response = await authenticated_client.post("/api/projects", json={
             "name": "Test Project",
             "description": "A test project",
         })

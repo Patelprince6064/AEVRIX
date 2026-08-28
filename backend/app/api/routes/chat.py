@@ -4,6 +4,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent.models.base import LLMProviderError
+from backend.app.auth.middleware import get_current_user
 from backend.app.db.database import get_db
 from backend.app.schemas.chat import (
     ChatMessageCreate,
@@ -27,6 +28,7 @@ def get_chat_service(session: AsyncSession = Depends(get_db)) -> ChatService:
 async def send_chat_message(
     data: ChatMessageCreate,
     stream: bool = Query(True, description="Enable SSE token streaming"),
+    current_user: dict = Depends(get_current_user),
     service: ChatService = Depends(get_chat_service),
 ):
     """Send a message to NOVA and receive AI response.
@@ -39,6 +41,11 @@ async def send_chat_message(
             status_code=422,
             detail={"code": "EMPTY_MESSAGE", "message": "Message content cannot be empty."},
         )
+
+    # Add user_id to data for conversation ownership
+    data_dict = data.model_dump()
+    data_dict["user_id"] = current_user["user_id"]
+    data = ChatMessageCreate(**data_dict)
 
     if stream:
         return StreamingResponse(
@@ -80,6 +87,7 @@ async def send_chat_message(
 )
 async def send_chat_message_stream(
     data: ChatMessageCreate,
+    current_user: dict = Depends(get_current_user),
     service: ChatService = Depends(get_chat_service),
 ):
     """Explicit SSE streaming endpoint for chat."""
@@ -88,6 +96,11 @@ async def send_chat_message_stream(
             status_code=422,
             detail={"code": "EMPTY_MESSAGE", "message": "Message content cannot be empty."},
         )
+
+    # Add user_id to data for conversation ownership
+    data_dict = data.model_dump()
+    data_dict["user_id"] = current_user["user_id"]
+    data = ChatMessageCreate(**data_dict)
 
     return StreamingResponse(
         service.stream_chat_response(data),

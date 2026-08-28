@@ -2,6 +2,7 @@
 from fastapi import APIRouter
 
 from backend.app.api.routes.agent import router as agent_router
+from backend.app.api.routes.auth import router as auth_router
 from backend.app.api.routes.chat import router as chat_router
 from backend.app.api.routes.conversations import router as conversations_router
 from backend.app.api.routes.evaluation import router as evaluation_router
@@ -14,8 +15,11 @@ from backend.app.api.routes.notifications import router as notifications_router
 from backend.app.api.routes.computer_use import router as computer_use_router
 from backend.app.api.routes.intelligence import router as intelligence_router
 from backend.app.api.routes.projects import router as projects_router
+from backend.app.api.routes.admin import router as admin_router
+from backend.app.api.routes.usage import router as usage_router
 
 api_router = APIRouter(prefix="/api")
+api_router.include_router(auth_router)
 api_router.include_router(health_router)
 api_router.include_router(conversations_router)
 api_router.include_router(chat_router)
@@ -29,6 +33,8 @@ api_router.include_router(notifications_router)
 api_router.include_router(computer_use_router)
 api_router.include_router(intelligence_router)
 api_router.include_router(projects_router)
+api_router.include_router(admin_router)
+api_router.include_router(usage_router)
 
 __all__ = ["api_router"]
 

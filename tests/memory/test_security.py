@@ -10,13 +10,13 @@ from backend.app.memory.sqlite_vector_store import SQLiteVectorStore
 
 
 @pytest.mark.asyncio
-async def test_secret_rejected_via_api(client: AsyncClient):
+async def test_secret_rejected_via_api(authenticated_client: AsyncClient):
     """Ensure secrets (API keys) are blocked from being persisted through the API."""
     payload = {
         "content": "My secret OpenAI key is sk-1234567890abcdef1234567890abcdef",
         "memory_type": "semantic",
     }
-    resp = await client.post("/api/memory", json=payload)
+    resp = await authenticated_client.post("/api/memory", json=payload)
     assert resp.status_code == 400
     data = resp.json()
     err_text = str(data)

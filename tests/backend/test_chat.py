@@ -5,11 +5,11 @@ from httpx import AsyncClient
 
 
 @pytest.mark.asyncio
-async def test_send_chat_message_sync(client: AsyncClient):
-    create_resp = await client.post("/api/conversations", json={"title": "Chat Test"})
+async def test_send_chat_message_sync(authenticated_client: AsyncClient):
+    create_resp = await authenticated_client.post("/api/conversations", json={"title": "Chat Test"})
     conv_id = create_resp.json()["id"]
 
-    response = await client.post(
+    response = await authenticated_client.post(
         "/api/chat?stream=false",
         json={"conversation_id": conv_id, "message": "Hello NOVA"},
     )
@@ -21,7 +21,7 @@ async def test_send_chat_message_sync(client: AsyncClient):
     assert len(data["assistant_message"]["content"]) > 0
 
     # Verify messages saved in conversation
-    conv_resp = await client.get(f"/api/conversations/{conv_id}")
+    conv_resp = await authenticated_client.get(f"/api/conversations/{conv_id}")
     conv_data = conv_resp.json()
     assert len(conv_data["messages"]) == 2
     assert conv_data["messages"][0]["role"] == "user"
@@ -29,11 +29,11 @@ async def test_send_chat_message_sync(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_send_chat_message_streaming(client: AsyncClient):
-    create_resp = await client.post("/api/conversations", json={"title": "Stream Test"})
+async def test_send_chat_message_streaming(authenticated_client: AsyncClient):
+    create_resp = await authenticated_client.post("/api/conversations", json={"title": "Stream Test"})
     conv_id = create_resp.json()["id"]
 
-    response = await client.post(
+    response = await authenticated_client.post(
         "/api/chat/stream",
         json={"conversation_id": conv_id, "message": "Can you give me python code?"},
     )
@@ -54,17 +54,17 @@ async def test_send_chat_message_streaming(client: AsyncClient):
     assert "done" in event_types
 
     # Verify conversation history updated in DB
-    conv_resp = await client.get(f"/api/conversations/{conv_id}")
+    conv_resp = await authenticated_client.get(f"/api/conversations/{conv_id}")
     conv_data = conv_resp.json()
     assert len(conv_data["messages"]) == 2
 
 
 @pytest.mark.asyncio
-async def test_empty_message_validation(client: AsyncClient):
-    create_resp = await client.post("/api/conversations", json={"title": "Empty Test"})
+async def test_empty_message_validation(authenticated_client: AsyncClient):
+    create_resp = await authenticated_client.post("/api/conversations", json={"title": "Empty Test"})
     conv_id = create_resp.json()["id"]
 
-    response = await client.post(
+    response = await authenticated_client.post(
         "/api/chat?stream=false",
         json={"conversation_id": conv_id, "message": "   "},
     )
@@ -72,9 +72,19 @@ async def test_empty_message_validation(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_chat_nonexistent_conversation(client: AsyncClient):
-    response = await client.post(
+async def test_chat_nonexistent_conversation(authenticated_client: AsyncClient):
+    response = await authenticated_client.post(
         "/api/chat?stream=false",
         json={"conversation_id": "non-existent-conv-id", "message": "Hello"},
     )
     assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_unauthenticated_chat(client: AsyncClient):
+    """Test that unauthenticated chat is denied."""
+    response = await client.post(
+        "/api/chat?stream=false",
+        json={"conversation_id": "test", "message": "Hello"},
+    )
+    assert response.status_code == 401

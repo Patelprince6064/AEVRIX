@@ -20,6 +20,12 @@ async function request(endpoint, options = {}) {
     'Content-Type': 'application/json',
   };
 
+  // Add authentication token
+  const token = localStorage.getItem('nova_token');
+  if (token) {
+    defaultHeaders['Authorization'] = `Bearer ${token}`;
+  }
+
   const response = await fetch(url, {
     ...options,
     headers: {
@@ -120,12 +126,18 @@ export const api = {
     signal,
   }) => {
     try {
+      const headers = {
+        'Content-Type': 'application/json',
+        'Accept': 'text/event-stream',
+      };
+      const token = localStorage.getItem('nova_token');
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
       const response = await fetch(`${API_BASE}/tasks?stream=true`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'text/event-stream',
-        },
+        headers,
         body: JSON.stringify({
           message,
           conversation_id: conversationId,
@@ -195,12 +207,18 @@ export const api = {
     signal,
   }) => {
     try {
+      const headers = {
+        'Content-Type': 'application/json',
+        'Accept': 'text/event-stream',
+      };
+      const token = localStorage.getItem('nova_token');
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
       const response = await fetch(`${API_BASE}/chat/stream`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'text/event-stream',
-        },
+        headers,
         body: JSON.stringify({
           conversation_id: conversationId,
           message,

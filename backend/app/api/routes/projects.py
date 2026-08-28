@@ -2,8 +2,10 @@
 import logging
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
+
+from backend.app.auth.middleware import get_current_user
 
 logger = logging.getLogger("nova.api.projects")
 router = APIRouter(prefix="/projects", tags=["projects"])
@@ -82,7 +84,10 @@ class KnowledgeSearchResponse(BaseModel):
 
 
 @router.post("", response_model=ProjectResponse)
-async def create_project(request: ProjectCreateRequest):
+async def create_project(
+    request: ProjectCreateRequest,
+    current_user: dict = Depends(get_current_user),
+):
     """Create a new project workspace."""
     from backend.app.intelligence.project_knowledge import ProjectKnowledgeManager
     from backend.app.db.models import generate_uuid, utc_now
@@ -94,7 +99,7 @@ async def create_project(request: ProjectCreateRequest):
         "id": project_id,
         "name": request.name,
         "description": request.description,
-        "owner_id": request.owner_id,
+        "owner_id": current_user["user_id"],
         "status": "active",
         "metadata": request.metadata or {},
         "created_at": utc_now().isoformat(),
@@ -105,7 +110,9 @@ async def create_project(request: ProjectCreateRequest):
 
 
 @router.get("", response_model=List[ProjectResponse])
-async def list_projects(owner_id: str = Query("default_user")):
+async def list_projects(
+    current_user: dict = Depends(get_current_user),
+):
     """List projects for a user."""
     from backend.app.intelligence.project_knowledge import ProjectKnowledgeManager
     manager = ProjectKnowledgeManager()
@@ -129,7 +136,10 @@ async def list_projects(owner_id: str = Query("default_user")):
 
 
 @router.get("/{project_id}", response_model=ProjectResponse)
-async def get_project(project_id: str):
+async def get_project(
+    project_id: str,
+    current_user: dict = Depends(get_current_user),
+):
     """Get project details."""
     from backend.app.intelligence.project_knowledge import ProjectKnowledgeManager
     manager = ProjectKnowledgeManager()
@@ -139,7 +149,7 @@ async def get_project(project_id: str):
         id=project_id,
         name=project_id,
         description="",
-        owner_id="default_user",
+        owner_id=current_user["user_id"],
         status="active",
         created_at="",
         updated_at="",
@@ -147,7 +157,11 @@ async def get_project(project_id: str):
 
 
 @router.patch("/{project_id}", response_model=ProjectResponse)
-async def update_project(project_id: str, request: ProjectUpdateRequest):
+async def update_project(
+    project_id: str,
+    request: ProjectUpdateRequest,
+    current_user: dict = Depends(get_current_user),
+):
     """Update project details."""
     from backend.app.intelligence.project_knowledge import ProjectKnowledgeManager
     manager = ProjectKnowledgeManager()
@@ -156,7 +170,7 @@ async def update_project(project_id: str, request: ProjectUpdateRequest):
         id=project_id,
         name=request.name or project_id,
         description=request.description or "",
-        owner_id="default_user",
+        owner_id=current_user["user_id"],
         status=request.status or "active",
         created_at="",
         updated_at="",
@@ -164,7 +178,10 @@ async def update_project(project_id: str, request: ProjectUpdateRequest):
 
 
 @router.delete("/{project_id}")
-async def delete_project(project_id: str):
+async def delete_project(
+    project_id: str,
+    current_user: dict = Depends(get_current_user),
+):
     """Delete a project."""
     from backend.app.intelligence.project_knowledge import ProjectKnowledgeManager
     manager = ProjectKnowledgeManager()
@@ -173,7 +190,10 @@ async def delete_project(project_id: str):
 
 
 @router.get("/{project_id}/stats", response_model=ProjectStatsResponse)
-async def get_project_stats(project_id: str):
+async def get_project_stats(
+    project_id: str,
+    current_user: dict = Depends(get_current_user),
+):
     """Get project statistics."""
     from backend.app.intelligence.project_knowledge import ProjectKnowledgeManager
     manager = ProjectKnowledgeManager()
@@ -192,7 +212,11 @@ async def get_project_stats(project_id: str):
 
 
 @router.post("/{project_id}/entities", response_model=EntityResponse)
-async def create_entity(project_id: str, request: EntityCreateRequest):
+async def create_entity(
+    project_id: str,
+    request: EntityCreateRequest,
+    current_user: dict = Depends(get_current_user),
+):
     """Add entity to project."""
     from backend.app.intelligence.project_knowledge import ProjectKnowledgeManager, ProjectEntityType
     from backend.app.db.models import utc_now
@@ -225,6 +249,7 @@ async def create_entity(project_id: str, request: EntityCreateRequest):
 async def list_entities(
     project_id: str,
     entity_type: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
 ):
     """List entities in a project."""
     from backend.app.intelligence.project_knowledge import ProjectKnowledgeManager, ProjectEntityType
@@ -250,7 +275,11 @@ async def list_entities(
 
 
 @router.post("/{project_id}/search", response_model=KnowledgeSearchResponse)
-async def search_project_knowledge(project_id: str, request: KnowledgeSearchRequest):
+async def search_project_knowledge(
+    project_id: str,
+    request: KnowledgeSearchRequest,
+    current_user: dict = Depends(get_current_user),
+):
     """Search within project knowledge."""
     from backend.app.intelligence.project_knowledge import ProjectKnowledgeManager, ProjectEntityType
 
@@ -279,7 +308,10 @@ async def search_project_knowledge(project_id: str, request: KnowledgeSearchRequ
 
 
 @router.get("/{project_id}/context")
-async def get_project_context(project_id: str):
+async def get_project_context(
+    project_id: str,
+    current_user: dict = Depends(get_current_user),
+):
     """Get formatted project context for intelligence layer."""
     from backend.app.intelligence.project_knowledge import ProjectKnowledgeManager
     manager = ProjectKnowledgeManager()

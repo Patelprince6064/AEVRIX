@@ -2,6 +2,33 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 
 const AuthContext = createContext(null);
 
+const API_BASE = '/api';
+
+async function apiRequest(path, options = {}) {
+  const url = `${API_BASE}${path}`;
+  const headers = {
+    'Content-Type': 'application/json',
+    ...options.headers,
+  };
+
+  const token = localStorage.getItem('nova_token');
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const response = await fetch(url, {
+    ...options,
+    headers,
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ error: { message: 'Request failed' } }));
+    throw new Error(error.error?.message || error.message || 'Request failed');
+  }
+
+  return response.json();
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
     try {
@@ -13,59 +40,99 @@ export function AuthProvider({ children }) {
   });
 
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const token = localStorage.getItem('nova_token');
+    if (token && !user) {
+      apiRequest('/auth/me')
+        .then((userData) => {
+          setUser(userData);
+          localStorage.setItem('nova_user', JSON.stringify(userData));
+        })
+        .catch(() => {
+          localStorage.removeItem('nova_token');
+          localStorage.removeItem('nova_user');
+        });
+    }
+  }, []);
 
   const login = async (email, password) => {
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 650));
-    const userData = {
-      email,
-      name: email.split('@')[0].toUpperCase(),
-      role: 'SYSTEM OPERATOR',
-      nodeId: 'NODE-' + Math.floor(1000 + Math.random() * 9000),
-      token: 'nova_jwt_' + Math.random().toString(36).substring(2),
-      isGuest: false,
-    };
-    setUser(userData);
-    localStorage.setItem('nova_user', JSON.stringify(userData));
-    setLoading(false);
-    return userData;
+    setError(null);
+    try {
+      const result = await apiRequest('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      });
+
+      localStorage.setItem('nova_token', result.token);
+      const userData = {
+        id: result.user.id,
+        email: result.user.email,
+        name: result.user.full_name || result.user.username,
+        username: result.user.username,
+        role: result.user.role,
+        token: result.token,
+        isGuest: false,
+      };
+      setUser(userData);
+      localStorage.setItem('nova_user', JSON.stringify(userData));
+      setLoading(false);
+      return userData;
+    } catch (err) {
+      setLoading(false);
+      setError(err.message);
+      throw err;
+    }
   };
 
-  const register = async ({ name, email, org, role }) => {
+  const register = async ({ name, email, password, username }) => {
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 750));
-    const userData = {
-      email,
-      name: name || email.split('@')[0],
-      org: org || 'Autonomous Systems Lab',
-      role: role || 'AI ARCHITECT',
-      nodeId: 'NODE-' + Math.floor(1000 + Math.random() * 9000),
-      token: 'nova_jwt_' + Math.random().toString(36).substring(2),
-      isGuest: false,
-    };
-    setUser(userData);
-    localStorage.setItem('nova_user', JSON.stringify(userData));
-    setLoading(false);
-    return userData;
+    setError(null);
+    try {
+      await apiRequest('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          email,
+          username: username || email.split('@')[0],
+          password,
+          full_name: name,
+        }),
+      });
+
+      // Auto-login after registration
+      return await login(email, password);
+    } catch (err) {
+      setLoading(false);
+      setError(err.message);
+      throw err;
+    }
   };
 
   const loginAsGuest = () => {
     const guestUser = {
-      email: 'guest.operator@nova.local',
-      name: 'GUEST OPERATOR',
-      role: 'EXPLORER',
-      nodeId: 'GUEST-01',
+      email: 'guest@nova.local',
+      name: 'Guest User',
+      role: 'user',
       token: 'nova_guest_token',
       isGuest: true,
     };
     setUser(guestUser);
     localStorage.setItem('nova_user', JSON.stringify(guestUser));
+    localStorage.setItem('nova_token', 'nova_guest_token');
     return guestUser;
   };
 
-  const logout = () => {
+  const logout = async () => {
+    try {
+      await apiRequest('/auth/logout', { method: 'POST' });
+    } catch {
+      // Ignore logout errors
+    }
     setUser(null);
     localStorage.removeItem('nova_user');
+    localStorage.removeItem('nova_token');
   };
 
   return (
@@ -74,6 +141,7 @@ export function AuthProvider({ children }) {
         user,
         isAuthenticated: Boolean(user),
         loading,
+        error,
         login,
         register,
         loginAsGuest,

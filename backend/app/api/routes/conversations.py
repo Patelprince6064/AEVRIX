@@ -3,6 +3,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.auth.middleware import get_current_user
 from backend.app.db.database import get_db
 from backend.app.schemas.conversation import (
     ConversationCreate,
@@ -30,10 +31,11 @@ def get_conversation_service(session: AsyncSession = Depends(get_db)) -> Convers
 )
 async def create_conversation(
     data: ConversationCreate = ConversationCreate(),
+    current_user: dict = Depends(get_current_user),
     service: ConversationService = Depends(get_conversation_service),
 ):
     """Create a new conversation session."""
-    conversation = await service.create_conversation(data)
+    conversation = await service.create_conversation(data, user_id=current_user["user_id"])
     return conversation
 
 
@@ -45,10 +47,11 @@ async def create_conversation(
 async def list_conversations(
     limit: int = 100,
     offset: int = 0,
+    current_user: dict = Depends(get_current_user),
     service: ConversationService = Depends(get_conversation_service),
 ):
     """Get recent conversations ordered by last update."""
-    return await service.list_conversations(limit=limit, offset=offset)
+    return await service.list_conversations(limit=limit, offset=offset, user_id=current_user["user_id"])
 
 
 @router.get(
@@ -58,11 +61,12 @@ async def list_conversations(
 )
 async def get_conversation(
     conversation_id: str,
+    current_user: dict = Depends(get_current_user),
     service: ConversationService = Depends(get_conversation_service),
 ):
     """Get metadata and message history for a specific conversation."""
     try:
-        return await service.get_conversation(conversation_id)
+        return await service.get_conversation(conversation_id, user_id=current_user["user_id"])
     except ConversationNotFoundError as e:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -78,11 +82,12 @@ async def get_conversation(
 async def update_conversation(
     conversation_id: str,
     data: ConversationUpdate,
+    current_user: dict = Depends(get_current_user),
     service: ConversationService = Depends(get_conversation_service),
 ):
     """Update conversation title."""
     try:
-        return await service.update_conversation(conversation_id, data)
+        return await service.update_conversation(conversation_id, data, user_id=current_user["user_id"])
     except ConversationNotFoundError as e:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -97,11 +102,12 @@ async def update_conversation(
 )
 async def delete_conversation(
     conversation_id: str,
+    current_user: dict = Depends(get_current_user),
     service: ConversationService = Depends(get_conversation_service),
 ):
     """Delete a conversation and all its associated messages."""
     try:
-        await service.delete_conversation(conversation_id)
+        await service.delete_conversation(conversation_id, user_id=current_user["user_id"])
         return None
     except ConversationNotFoundError as e:
         raise HTTPException(

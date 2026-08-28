@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent.documents.factory import DocumentProcessorFactory
+from backend.app.auth.middleware import get_current_user
 from backend.app.core.config import get_settings
 from backend.app.db.database import get_db
 from backend.app.db.repositories.file_repo import CodeExecutionRepository, FileRepository
@@ -30,6 +31,7 @@ router = APIRouter(prefix="/files", tags=["Files & Documents"])
 async def upload_file(
     file: UploadFile = File(...),
     conversation_id: Optional[str] = Form(None),
+    current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Upload a document or dataset with validation and secure storage."""
@@ -43,6 +45,7 @@ async def upload_file(
             filename=file.filename or "uploaded_file",
             declared_mime=file.content_type,
             conversation_id=conversation_id,
+            user_id=current_user["user_id"],
         )
 
         # Asynchronously extract document metadata on upload
@@ -88,11 +91,12 @@ async def upload_file(
 @router.get("", response_model=FileListResponse)
 async def list_files(
     conversation_id: Optional[str] = Query(None),
+    current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """List uploaded files."""
     file_repo = FileRepository(db)
-    files = await file_repo.list_files(conversation_id=conversation_id)
+    files = await file_repo.list_files(conversation_id=conversation_id, user_id=current_user["user_id"])
     stats = await file_repo.count_files_and_storage()
 
     meta_list = []
@@ -122,10 +126,10 @@ async def list_files(
 
 
 @router.get("/{file_id}", response_model=FileMetadataResponse)
-async def get_file_info(file_id: str, db: AsyncSession = Depends(get_db)):
+async def get_file_info(file_id: str, current_user: dict = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Get metadata for a specific file."""
     file_repo = FileRepository(db)
-    f = await file_repo.get_file_by_id(file_id)
+    f = await file_repo.get_file_by_id(file_id, user_id=current_user["user_id"])
     if not f:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
 
@@ -146,10 +150,10 @@ async def get_file_info(file_id: str, db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/{file_id}/preview", response_model=FilePreviewResponse)
-async def preview_file(file_id: str, db: AsyncSession = Depends(get_db)):
+async def preview_file(file_id: str, current_user: dict = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Generate structured preview of file contents."""
     file_repo = FileRepository(db)
-    f = await file_repo.get_file_by_id(file_id)
+    f = await file_repo.get_file_by_id(file_id, user_id=current_user["user_id"])
     if not f or not os.path.exists(f.storage_path):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found on storage")
 
@@ -179,11 +183,12 @@ async def preview_file(file_id: str, db: AsyncSession = Depends(get_db)):
 async def search_file(
     file_id: str,
     query: str = Query(..., min_length=1),
+    current_user: dict = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Search within file chunks for keywords."""
     file_repo = FileRepository(db)
-    f = await file_repo.get_file_by_id(file_id)
+    f = await file_repo.get_file_by_id(file_id, user_id=current_user["user_id"])
     if not f or not os.path.exists(f.storage_path):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
 
@@ -200,10 +205,10 @@ async def search_file(
 
 
 @router.get("/{file_id}/download")
-async def download_file(file_id: str, db: AsyncSession = Depends(get_db)):
+async def download_file(file_id: str, current_user: dict = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Download stored uploaded file."""
     file_repo = FileRepository(db)
-    f = await file_repo.get_file_by_id(file_id)
+    f = await file_repo.get_file_by_id(file_id, user_id=current_user["user_id"])
     if not f or not os.path.exists(f.storage_path):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
 
@@ -230,11 +235,11 @@ async def download_generated_artifact(generated_id: str, db: AsyncSession = Depe
 
 
 @router.delete("/{file_id}", status_code=status.HTTP_200_OK)
-async def delete_file(file_id: str, db: AsyncSession = Depends(get_db)):
+async def delete_file(file_id: str, current_user: dict = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     """Delete an uploaded file."""
     file_repo = FileRepository(db)
     file_service = FileService(repo=file_repo)
-    success = await file_service.delete_file(file_id)
+    success = await file_service.delete_file(file_id, user_id=current_user["user_id"])
     if not success:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
     return {"success": True, "message": f"File {file_id} deleted successfully."}

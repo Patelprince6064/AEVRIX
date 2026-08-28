@@ -1,109 +1,181 @@
-# NOVA Agent — Phase 1 & System Architecture
+# NOVA Agent - Architecture
 
-## 1. Executive Summary
+## Overview
 
-**NOVA Agent** is an autonomous AI assistant platform designed from first principles with a decoupled, layered architecture. Phase 1 establishes the foundational infrastructure: a high-performance asynchronous FastAPI backend, pure Python Agent orchestration layer with pluggable LLM providers, relational session persistence via SQLAlchemy (SQLite/PostgreSQL), real-time Server-Sent Events (SSE) streaming, and a responsive React frontend.
+NOVA is a production-grade AI Agent platform that combines conversational AI, autonomous agents, multi-agent orchestration, workflows, computer use, and advanced intelligence features.
 
----
+## System Architecture
 
-## 2. Phase 1 Data Flow
-
-```text
-User Input
-   │
-   ▼
-React Frontend (Vite + Tailwind CSS)
-   │ (POST /api/chat/stream - SSE Request)
-   ▼
-FastAPI Application (Routing, CORS, Error Handling)
-   │
-   ▼
-Chat Service (Session Validation, DB Persistence)
-   │
-   ▼
-NovaAgent Core (agent/core/agent.py)
-   │
-   ▼
-LLMProvider Abstraction (agent/models/base.py)
-   │
- ┌─┴───────────────┬────────────────┐
- │                 │                │
-OpenAIProvider   MockProvider  FutureProvider
- │                 │                │
- └─────────────────┼────────────────┘
-                   │
-                   ▼ (Token Stream / Async Generator)
-            FastAPI StreamingResponse
-                   │
-                   ▼ (text/event-stream SSE)
-            React State & Markdown UI
-                   │
-                   ▼
-            User Visual Feedback
+```
+Internet
+    ↓
+Reverse Proxy / CDN (nginx)
+    ↓
+Frontend (React + Vite)
+    ↓
+API Gateway (FastAPI)
+    ↓
+Authentication (JWT + API Keys)
+    ↓
+Authorization (RBAC)
+    ↓
+Intent Understanding
+    ↓
+Context Manager
+    ↓
+Memory + RAG + Knowledge
+    ↓
+Planner
+    ↓
+Permission / Safety Check
+    ↓
+Task Manager
+    ↓
+Orchestrator
+    ↓
+Agents (Research, Coding, Data, Writing, Computer, Verification)
+    ↓
+Tools (Web, Files, Code Execution, Memory)
+    ↓
+Computer Use (Browser Automation)
+    ↓
+Observation
+    ↓
+Verification
+    ↓
+Replanning
+    ↓
+Task Result
+    ↓
+Memory / Task Outcome
+    ↓
+User Response
 ```
 
----
+## Components
 
-## 3. Layer Separation & Responsibilities
+### Frontend
+- **React 18** with Vite 5
+- **Tailwind CSS** for styling
+- **SSE Streaming** for real-time chat
+- **Responsive Design** with dark theme
 
-### 3.1. Agent Core (`agent/`)
-- **Isolation**: Pure Python, zero dependencies on FastAPI, HTTP frameworks, or specific database ORMs.
-- **Message Protocol**: Structured `Message` models with `Role` (`user`, `assistant`, `system`) and metadata.
-- **Provider Abstraction**: Abstract `LLMProvider` contract requiring `generate()` and `stream()` methods.
-- **Pluggability**: Seamlessly interchange `OpenAIProvider`, `MockProvider`, and future LLM engines without touching business logic or frontend code.
+### Backend
+- **FastAPI** with async/await
+- **SQLAlchemy** with async support
+- **JWT Authentication** with refresh tokens
+- **RBAC Authorization**
 
-### 3.2. Backend API (`backend/`)
-- **FastAPI Layer**: Exposes RESTful endpoints for health check, conversation lifecycle (create, read, list, rename, delete), and SSE token streaming.
-- **Persistence Layer**: Async SQLAlchemy models (`Conversation`, `Message`) with foreign keys, index optimization, and cascade deletion.
-- **Service Layer**: Decoupled `ConversationService` and `ChatService` managing database transactions and state synchronization.
-- **Observability**: Structured JSON logging with request timing and automated secret sanitization.
+### Database
+- **PostgreSQL** (production)
+- **SQLite** (development)
+- **Alembic** for migrations
 
-### 3.3. Frontend Interface (`frontend/`)
-- **React 18 + Vite**: Componentized architecture using modern hooks and context.
-- **Sidebar Navigation**: Real-time conversation list, dynamic time grouping (*Today*, *Yesterday*, *Previous 7 Days*, *Older*), search filtering, inline renaming, and deletion confirmation modal.
-- **Chat Experience**: Dynamic Markdown rendering, syntax-highlighted code blocks with one-click copy, streaming cursor effects, multi-line auto-expanding textarea, and error toasts.
+### Agent System
+- **NovaAgent**: Main orchestrator
+- **Agent Loop**: Multi-step execution
+- **Planner**: Goal decomposition
+- **Tool Registry**: 23+ tools
+- **Memory System**: Hybrid retrieval
 
----
+### Intelligence Layer
+- **Intent Classification**
+- **Context Management**
+- **Hybrid RAG**
+- **Knowledge Graph**
+- **Personalization**
+- **Adaptive Routing**
 
-## 4. Multi-Phase Evolutionary Roadmap
+### Workflow Engine
+- **Workflow Definition**
+- **Trigger System**
+- **Condition Evaluation**
+- **Execution Engine**
+- **Recovery Manager**
 
-Phase 1 provides the core foundation. The architecture is explicitly designed to scale into the remaining phases without rewrites:
+### Computer Use
+- **Session Management**
+- **Action Execution**
+- **Screenshot Capture**
+- **Permission Control**
+- **Safety Checks**
 
-```text
-                  NOVA
-                   │
-        ┌──────────┴──────────┐
-        │                     │
-     Agent Core             Memory
-        │                     │
-     Planner              Retrieval
-        │
-     Tool Router
-        │
- ┌──────┼──────┬───────┐
- │      │      │       │
-Web   Browser Python  Files
- │      │      │       │
- └──────┴──────┴───────┘
-              │
-          Reflection
-              │
-        Self Evaluation
-              │
-          Subagents
-              │
-          Scheduler
+## Security Architecture
+
+### Authentication
+- JWT tokens with expiration
+- API key authentication
+- Session management
+- Password hashing (PBKDF2)
+
+### Authorization
+- Role-based access control (RBAC)
+- User isolation
+- Project isolation
+- Resource ownership checks
+
+### Security Controls
+- Rate limiting
+- Input validation
+- SSRF protection
+- File upload validation
+- Code execution sandboxing
+- Audit logging
+
+## Data Flow
+
+### Chat Flow
+1. User sends message
+2. Authentication verified
+3. Intent classified
+4. Context assembled
+5. Memory retrieved
+6. Agent plans execution
+7. Tools executed
+8. Response generated
+9. Verification performed
+10. Memory updated
+11. Response streamed to user
+
+### Task Flow
+1. User creates task
+2. Task validated
+3. Plan generated
+4. Subtasks created
+5. Agents assigned
+6. Execution monitored
+7. Results aggregated
+8. Verification performed
+9. Task completed
+10. Outcome stored
+
+## Deployment
+
+### Development
+```bash
+# Backend
+cd backend
+pip install -r requirements.txt
+uvicorn backend.app.main:app --reload
+
+# Frontend
+cd frontend
+npm install
+npm run dev
 ```
 
-- **Phase 1 (Completed)**: Foundation & Working AI Chat (FastAPI, React, SSE, Database, Decoupled Agent Core, Unit/Integration Tests, Docker).
-- **Phase 2**: Tool Calling Framework (Function schema definition, tool registry, validation).
-- **Phase 3**: Agent Loop & Multi-Step Planning (Goal decomposition, ReAct / Plan-and-Solve cycles).
-- **Phase 4**: Web Search & Browser Automation (Live web grounding, Puppeteer/Playwright headless tools).
-- **Phase 5**: File & Code Execution Tools (Sandboxed Python interpreter, workspace filesystem manipulation).
-- **Phase 6**: Hierarchical Memory System (Short-term buffer, vector database embeddings, semantic retrieval).
-- **Phase 7**: Reflection & Self-Evaluation (Critique loop, error correction, output validation).
-- **Phase 8**: Dynamic Skills System (Modular skill loader and user customizations).
-- **Phase 9**: Subagents & Delegation (Hierarchical agent orchestration, specialized worker agents).
-- **Phase 10**: Background Automation & Scheduling (Cron jobs, async event queues).
-- **Phase 11**: Sandboxing, Security & Policy Enforcement (Safe code isolation, permission guards).
-- **Phase 12**: Multi-Tenant Production Deployment & Telemetry (Observability, quotas, distributed clustering).
+### Production
+```bash
+docker-compose up -d
+```
+
+## Configuration
+
+Environment variables are used for configuration:
+- `APP_ENV`: Environment (development/staging/production)
+- `DATABASE_URL`: Database connection
+- `JWT_SECRET`: JWT signing secret
+- `LLM_API_KEY`: LLM provider API key
+- `LLM_PROVIDER`: LLM provider (openai/mock)
+
+See `.env.example` for all configuration options.

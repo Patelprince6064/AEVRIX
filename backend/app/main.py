@@ -2,6 +2,7 @@
 import sys
 import os
 import time
+from collections import defaultdict
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -21,11 +22,47 @@ from backend.app.db.database import init_db
 settings = get_settings()
 
 
+class RateLimiter:
+    """Simple in-memory rate limiter."""
+
+    def __init__(self):
+        self.requests: dict[str, list[float]] = defaultdict(list)
+        self.limits = {
+            "login": (5, 60),
+            "register": (3, 300),
+            "chat": (30, 60),
+            "default": (100, 60),
+        }
+
+    def is_rate_limited(self, key: str, endpoint: str = "default") -> bool:
+        now = time.time()
+        max_requests, window = self.limits.get(endpoint, self.limits["default"])
+
+        self.requests[key] = [t for t in self.requests[key] if now - t < window]
+
+        if len(self.requests[key]) >= max_requests:
+            return True
+
+        self.requests[key].append(now)
+        return False
+
+
+rate_limiter = RateLimiter()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan manager."""
     logger.info("Initializing NOVA Agent Backend...")
     await init_db()
+
+    # Initialize default roles
+    from backend.app.db.database import AsyncSessionLocal
+    from backend.app.auth.service import AuthService
+    async with AsyncSessionLocal() as session:
+        auth_service = AuthService(session)
+        await auth_service.initialize_roles()
+
     logger.info(f"NOVA Backend ready on {settings.APP_HOST}:{settings.APP_PORT} (Env: {settings.APP_ENV})")
     yield
     logger.info("NOVA Backend shutting down...")
@@ -36,8 +73,8 @@ app = FastAPI(
     description="Backend API and Agent orchestration platform for NOVA Agent.",
     version="1.0.0",
     lifespan=lifespan,
-    docs_url="/docs",
-    redoc_url="/redoc",
+    docs_url="/docs" if settings.DEBUG else None,
+    redoc_url="/redoc" if settings.DEBUG else None,
 )
 
 # Configure CORS
@@ -51,22 +88,41 @@ app.add_middleware(
 
 
 @app.middleware("http")
-async def log_requests_middleware(request: Request, call_next):
-    """Middleware for structured request logging and timing."""
+async def security_middleware(request: Request, call_next):
+    """Security middleware: rate limiting, request IDs, timing."""
     start_time = time.perf_counter()
-    logger.info(f"Incoming {request.method} {request.url.path}")
+    request_id = os.urandom(8).hex()
 
-    try:
-        response = await call_next(request)
-        duration_ms = (time.perf_counter() - start_time) * 1000
-        logger.info(
-            f"Completed {request.method} {request.url.path} -> {response.status_code} ({duration_ms:.2f}ms)"
+    # Rate limiting
+    client_ip = request.client.host if request.client else "unknown"
+    rate_key = f"{client_ip}:{request.url.path}"
+
+    endpoint_type = "default"
+    if "/auth/login" in request.url.path:
+        endpoint_type = "login"
+    elif "/auth/register" in request.url.path:
+        endpoint_type = "register"
+    elif "/chat" in request.url.path:
+        endpoint_type = "chat"
+
+    if rate_limiter.is_rate_limited(rate_key, endpoint_type):
+        return JSONResponse(
+            status_code=429,
+            content={"error": {"code": "RATE_LIMITED", "message": "Too many requests"}},
+            headers={"Retry-After": "60"},
         )
-        return response
-    except Exception as e:
-        duration_ms = (time.perf_counter() - start_time) * 1000
-        logger.exception(f"Unhandled exception on {request.method} {request.url.path} ({duration_ms:.2f}ms): {str(e)}")
-        raise
+
+    response = await call_next(request)
+    duration_ms = (time.perf_counter() - start_time) * 1000
+
+    response.headers["X-Request-ID"] = request_id
+    response.headers["X-Response-Time"] = f"{duration_ms:.2f}ms"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-XSS-Protection"] = "1; mode=block"
+    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+
+    return response
 
 
 # Structured Error Handlers

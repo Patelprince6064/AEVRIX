@@ -3,6 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.auth.middleware import get_current_user
 from backend.app.db.database import get_db
 from backend.app.memory.service import MemoryService
 from backend.app.schemas.memory import (
@@ -60,12 +61,13 @@ async def list_memories(
     project_id: Optional[str] = Query(None),
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0),
+    current_user: dict = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
     """List persistent memories for the current user."""
     service = MemoryService(session)
     memories = await service.list_memories(
-        user_id="default_user",
+        user_id=current_user["user_id"],
         project_id=project_id,
         memory_type=memory_type,
         status=status_filter if status_filter != "all" else None,
@@ -81,13 +83,14 @@ async def list_memories(
 @router.post("/memory", response_model=MemoryResponse, status_code=status.HTTP_201_CREATED)
 async def create_memory(
     data: MemoryCreateRequest,
+    current_user: dict = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
     """Create and persist a new memory entry."""
     service = MemoryService(session)
     mem_db = await service.create_memory(
         content=data.content,
-        user_id="default_user",
+        user_id=current_user["user_id"],
         memory_type=data.memory_type,
         project_id=data.project_id,
         conversation_id=data.conversation_id,
@@ -109,13 +112,14 @@ async def search_memories(
     q: str = Query(..., min_length=1, description="Search query"),
     project_id: Optional[str] = Query(None),
     limit: int = Query(8, ge=1, le=20),
+    current_user: dict = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
     """Semantic and keyword hybrid search over stored memories."""
     service = MemoryService(session)
     scored = await service.search_memories(
         query=q,
-        user_id="default_user",
+        user_id=current_user["user_id"],
         project_id=project_id,
         top_k=limit,
     )
@@ -138,11 +142,12 @@ async def search_memories(
 @router.get("/memory/{memory_id}", response_model=MemoryResponse)
 async def get_memory(
     memory_id: str,
+    current_user: dict = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
     """Get single memory by ID."""
     service = MemoryService(session)
-    mem_db = await service.get_memory(memory_id, user_id="default_user")
+    mem_db = await service.get_memory(memory_id, user_id=current_user["user_id"])
     if not mem_db or mem_db.status == "deleted":
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Memory not found.")
     return _to_memory_response(mem_db)
@@ -152,12 +157,13 @@ async def get_memory(
 async def update_memory(
     memory_id: str,
     data: MemoryUpdateRequest,
+    current_user: dict = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
     """Update memory fields."""
     service = MemoryService(session)
     updates = data.model_dump(exclude_unset=True)
-    mem_db = await service.update_memory(memory_id, user_id="default_user", **updates)
+    mem_db = await service.update_memory(memory_id, user_id=current_user["user_id"], **updates)
     if not mem_db:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Memory not found.")
     return _to_memory_response(mem_db)
@@ -166,11 +172,12 @@ async def update_memory(
 @router.delete("/memory/{memory_id}")
 async def delete_memory(
     memory_id: str,
+    current_user: dict = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
     """Soft-delete memory and deactivate from vector retrieval."""
     service = MemoryService(session)
-    deleted = await service.delete_memory(memory_id, user_id="default_user")
+    deleted = await service.delete_memory(memory_id, user_id=current_user["user_id"])
     if not deleted:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Memory not found.")
     return {"deleted": True, "id": memory_id}
@@ -180,11 +187,12 @@ async def delete_memory(
 
 @router.get("/settings/memory", response_model=MemorySettingsResponse)
 async def get_memory_settings(
+    current_user: dict = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
     """Get user's memory configuration settings."""
     service = MemoryService(session)
-    settings_db = await service.get_settings(user_id="default_user")
+    settings_db = await service.get_settings(user_id=current_user["user_id"])
     return MemorySettingsResponse(
         user_id=settings_db.user_id,
         enabled=settings_db.enabled,
@@ -198,12 +206,13 @@ async def get_memory_settings(
 @router.patch("/settings/memory", response_model=MemorySettingsResponse)
 async def update_memory_settings(
     data: MemorySettingsUpdateRequest,
+    current_user: dict = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ):
     """Update user memory settings (enable/disable, thresholds)."""
     service = MemoryService(session)
     updates = data.model_dump(exclude_unset=True)
-    settings_db = await service.update_settings(user_id="default_user", **updates)
+    settings_db = await service.update_settings(user_id=current_user["user_id"], **updates)
     return MemorySettingsResponse(
         user_id=settings_db.user_id,
         enabled=settings_db.enabled,
