@@ -20,6 +20,12 @@ async function request(endpoint, options = {}) {
     'Content-Type': 'application/json',
   };
 
+  // Attach JWT auth token if present
+  const token = localStorage.getItem('nova_token');
+  if (token) {
+    defaultHeaders['Authorization'] = `Bearer ${token}`;
+  }
+
   const response = await fetch(url, {
     ...options,
     headers: {

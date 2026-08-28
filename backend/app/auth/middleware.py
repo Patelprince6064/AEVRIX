@@ -11,6 +11,9 @@ from backend.app.auth.models import User, UserSession, Role
 from backend.app.db.database import get_db
 from backend.app.core.logging import logger
 
+from backend.app.core.config import get_settings
+
+settings = get_settings()
 security = HTTPBearer(auto_error=False)
 
 
@@ -20,6 +23,40 @@ async def get_current_user(
 ) -> dict:
     """Get current authenticated user from JWT token."""
     if not credentials:
+        if settings.APP_ENV == "development":
+            # In development, find or create the default user so guest/unauthenticated flows work
+            result = await db.execute(select(User).where(User.email == "guest@nova.local"))
+            guest_user = result.scalar_one_or_none()
+            if not guest_user:
+                result = await db.execute(select(User).where(User.is_active == True))
+                guest_user = result.scalars().first()
+            if not guest_user:
+                from backend.app.auth.service import AuthService
+                auth_service = AuthService(db)
+                await auth_service.initialize_roles()
+                res = await auth_service.register(
+                    email="guest@nova.local",
+                    username="guest_user",
+                    password="guest_password_123",
+                    full_name="Guest User",
+                )
+                if res.get("success"):
+                    return {
+                        "user_id": res["user"]["id"],
+                        "email": "guest@nova.local",
+                        "username": "guest_user",
+                        "role": "user",
+                        "token_jti": "guest_session",
+                    }
+            if guest_user:
+                return {
+                    "user_id": guest_user.id,
+                    "email": guest_user.email,
+                    "username": guest_user.username,
+                    "role": "user",
+                    "token_jti": "guest_session",
+                }
+
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={"code": "AUTHENTICATION_ERROR", "message": "Not authenticated"},

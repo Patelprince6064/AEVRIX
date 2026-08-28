@@ -41,16 +41,37 @@ class FileReadTool(BaseTool):
     def _resolve_file_path(self, target: str) -> Optional[str]:
         if not target:
             return None
-        if os.path.isabs(target) and os.path.exists(target):
+        target = target.strip().replace('"', '').replace("'", "")
+        if os.path.isabs(target) and os.path.exists(target) and os.path.isfile(target):
             return target
-        clean_target = os.path.basename(target.strip().replace("\\", "/"))
-        direct_path = os.path.join(self.upload_dir, clean_target)
-        if os.path.exists(direct_path):
+
+        # Check workspace relative path
+        workspace_path = os.path.abspath(target)
+        if os.path.exists(workspace_path) and os.path.isfile(workspace_path):
+            return workspace_path
+
+        # Check in upload directory
+        direct_path = os.path.join(self.upload_dir, target)
+        if os.path.exists(direct_path) and os.path.isfile(direct_path):
             return direct_path
-        if os.path.exists(self.upload_dir):
-            for fname in os.listdir(self.upload_dir):
-                if clean_target.lower() == fname.lower() or clean_target.lower() in fname.lower() or (len(clean_target) > 4 and fname.lower() in clean_target.lower()):
-                    return os.path.join(self.upload_dir, fname)
+
+        # Check in generated directory
+        generated_dir = os.path.abspath("data/generated")
+        gen_path = os.path.join(generated_dir, target)
+        if os.path.exists(gen_path) and os.path.isfile(gen_path):
+            return gen_path
+
+        clean_target = os.path.basename(target.replace("\\", "/"))
+        for search_dir in [self.upload_dir, generated_dir, os.path.abspath(".")]:
+            if os.path.exists(search_dir):
+                try:
+                    for fname in os.listdir(search_dir):
+                        if clean_target.lower() == fname.lower() or (len(clean_target) > 3 and clean_target.lower() in fname.lower()):
+                            full = os.path.join(search_dir, fname)
+                            if os.path.isfile(full):
+                                return full
+                except Exception:
+                    continue
         return None
 
     async def execute(self, arguments: Dict[str, Any], context: Optional[ToolExecutionContext] = None) -> ToolResult:

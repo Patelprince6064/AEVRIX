@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { CornerDownLeft, Square, Paperclip, Loader2, X } from 'lucide-react';
 import FileCard from '../Files/FileCard';
 
-const API_BASE = 'http://127.0.0.1:8000/api';
+const API_BASE = '/api';
 
 export function MessageInput({
   onSendMessage,
@@ -39,8 +39,13 @@ export function MessageInput({
     }
 
     try {
+      const token = localStorage.getItem('nova_token');
+      const headers = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
       const res = await fetch(`${API_BASE}/files/upload`, {
         method: 'POST',
+        headers,
         body: formData,
       });
       if (!res.ok) throw new Error('Upload failed');

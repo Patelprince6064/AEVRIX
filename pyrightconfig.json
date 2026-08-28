@@ -1,0 +1,23 @@
+{
+  "include": [
+    ".",
+    "backend",
+    "agent"
+  ],
+  "exclude": [
+    "**/node_modules",
+    "**/__pycache__",
+    "**/dist"
+  ],
+  "extraPaths": [
+    ".",
+    "backend",
+    "C:\\Python314\\Lib\\site-packages",
+    "C:\\Python314\\Lib"
+  ],
+  "pythonPath": "C:\\Python314\\python.exe",
+  "pythonVersion": "3.14",
+  "pythonPlatform": "Windows",
+  "reportMissingImports": "none",
+  "reportMissingTypeStubs": false
+}

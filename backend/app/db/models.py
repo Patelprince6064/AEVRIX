@@ -48,6 +48,17 @@ class Conversation(Base):
         order_by="AgentTaskDB.created_at",
         lazy="selectin",
     )
+    summary = relationship(
+        "ConversationSummaryDB",
+        cascade="all, delete-orphan",
+        uselist=False,
+        lazy="selectin",
+    )
+    orchestrated_tasks = relationship(
+        "OrchestratedTaskDB",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
 
 
 class Message(Base):
@@ -138,6 +149,38 @@ class AgentTaskDB(Base):
         back_populates="task",
         cascade="all, delete-orphan",
         order_by="AgentObservationDB.step_number",
+        lazy="selectin",
+    )
+    web_sources = relationship(
+        "WebSourceDB",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+    citations = relationship(
+        "CitationDB",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+    code_executions = relationship(
+        "CodeExecutionDB",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+    generated_files = relationship(
+        "GeneratedFileDB",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+    evaluations = relationship(
+        "EvaluationDB",
+        back_populates="task",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+    retry_attempts = relationship(
+        "RetryAttemptDB",
+        back_populates="task",
+        cascade="all, delete-orphan",
         lazy="selectin",
     )
 
@@ -618,7 +661,7 @@ class EvaluationDB(Base):
     completed_at = Column(DateTime(timezone=True), nullable=True)
 
     # Relationships
-    task = relationship("AgentTaskDB", backref="evaluations")
+    task = relationship("AgentTaskDB", back_populates="evaluations")
     issues = relationship(
         "EvaluationIssueDB",
         back_populates="evaluation",
@@ -711,7 +754,7 @@ class RetryAttemptDB(Base):
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     # Relationships
-    task = relationship("AgentTaskDB", backref="retry_attempts")
+    task = relationship("AgentTaskDB", back_populates="retry_attempts")
 
     __table_args__ = (
         Index("idx_retry_task_attempt", "agent_task_id", "attempt_number"),

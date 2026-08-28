@@ -4,20 +4,23 @@ import os
 import time
 from collections import defaultdict
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException, Request, status
-from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 
-# Ensure root workspace is in sys.path so 'agent' package is importable
+# Ensure root workspace is in sys.path so 'backend' and 'agent' packages are importable.
+# This must be done BEFORE importing any local packages so that linters and the
+# runtime both resolve them from the same root.
 workspace_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 if workspace_root not in sys.path:
     sys.path.insert(0, workspace_root)
 
-from backend.app.api.routes import api_router
-from backend.app.core.config import get_settings
-from backend.app.core.logging import logger
-from backend.app.db.database import init_db
+from fastapi import FastAPI, HTTPException, Request, status  # noqa: E402
+from fastapi.exceptions import RequestValidationError  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from fastapi.responses import JSONResponse  # noqa: E402
+
+from backend.app.api.routes import api_router  # noqa: E402
+from backend.app.core.config import get_settings  # noqa: E402
+from backend.app.core.logging import logger  # noqa: E402
+from backend.app.db.database import init_db  # noqa: E402
 
 settings = get_settings()
 
