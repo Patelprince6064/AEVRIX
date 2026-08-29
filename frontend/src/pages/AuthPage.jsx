@@ -1,29 +1,27 @@
-import React, { useState } from 'react';
-import { 
-  ShieldCheck, 
-  Terminal, 
-  Lock, 
-  Mail, 
-  User, 
-  Building2, 
-  Sparkles, 
-  Eye, 
-  EyeOff, 
-  ArrowRight, 
-  Cpu, 
-  CheckCircle2, 
+import React, { useState, useEffect } from 'react';
+import {
+  ShieldCheck,
+  Terminal,
+  Lock,
+  Mail,
+  User,
+  Building2,
+  Sparkles,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  Cpu,
+  CheckCircle2,
   AlertCircle,
   KeyRound,
   Github,
-  Layers
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export function AuthPage() {
   const { login, register, loginAsGuest, loading } = useAuth();
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
-  
-  // Form fields
+  const [mode, setMode] = useState('login');
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [org, setOrg] = useState('');
@@ -31,12 +29,16 @@ export function AuthPage() {
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
-  
-  // Feedback
+
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  // Password strength calculation
+  const [isLoaded, setIsLoaded] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setIsLoaded(true), 100);
+    return () => clearTimeout(timer);
+  }, []);
+
   const getPasswordStrength = (pass) => {
     if (!pass) return 0;
     let score = 0;
@@ -78,194 +80,173 @@ export function AuthPage() {
   };
 
   return (
-    <div className="relative min-h-screen w-full bg-[#000000] text-[#F5F5F5] flex flex-col justify-between items-center overflow-x-hidden overflow-y-auto font-sans selection:bg-white selection:text-black py-4 px-4 sm:px-6">
-      {/* Dynamic Animated Ambient Background */}
+    <div className="relative min-h-screen w-full bg-[#050505] text-[#F5F5F5] flex flex-col overflow-hidden font-sans selection:bg-violet-500 selection:text-white">
+      {/* Background */}
       <div className="fixed inset-0 pointer-events-none z-0">
-        {/* Glowing radial core */}
-        <div className="absolute top-[-15%] left-[50%] translate-x-[-50%] w-[800px] h-[550px] bg-gradient-to-b from-blue-900/15 via-zinc-800/10 to-transparent blur-[140px] rounded-full animate-pulse" style={{ animationDuration: '6s' }} />
-        <div className="absolute bottom-[-10%] right-[-5%] w-[500px] h-[400px] bg-gradient-to-t from-white/[0.03] to-transparent blur-[100px] rounded-full" />
-        
-        {/* Subtle geometric grid */}
-        <div 
-          className="absolute inset-0 opacity-[0.035]"
+        <div className="absolute top-[-20%] left-[50%] translate-x-[-50%] w-[1000px] h-[600px] bg-gradient-to-b from-violet-900/10 via-transparent to-transparent blur-[120px] rounded-full" />
+        <div
+          className="absolute inset-0 opacity-[0.02]"
           style={{
-            backgroundImage: `linear-gradient(rgba(255, 255, 255, 0.4) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.4) 1px, transparent 1px)`,
-            backgroundSize: '48px 48px',
-          }}
-        />
-
-        {/* Noise overlay */}
-        <div 
-          className="absolute inset-0 opacity-[0.03] mix-blend-overlay"
-          style={{
-            backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")`
+            backgroundImage: `linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)`,
+            backgroundSize: '60px 60px',
           }}
         />
       </div>
 
-      {/* Top Bar Header */}
-      <header className="relative z-10 w-full max-w-5xl flex items-center justify-between pb-3 sm:pb-4 border-b border-white/[0.08]">
-        {/* Logo */}
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-white via-zinc-300 to-zinc-600 flex items-center justify-center p-[1px] shadow-[0_0_16px_rgba(255,255,255,0.2)]">
-            <div className="w-full h-full bg-black rounded-[7px] flex items-center justify-center">
-              <Sparkles className="w-3.5 h-3.5 text-white" />
-            </div>
+      {/* Header */}
+      <header className={`relative z-10 w-full flex items-center justify-between px-6 sm:px-10 py-5 border-b border-white/[0.06] transition-all duration-700 ${isLoaded ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-4'}`}>
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center shadow-[0_0_20px_rgba(139,92,246,0.3)]">
+            <Sparkles className="w-4.5 h-4.5 text-white" />
           </div>
-          <div className="flex items-baseline gap-1.5">
-            <span className="font-serif italic text-xl font-normal text-white tracking-wide">Nova</span>
-            <span className="font-mono text-[9px] uppercase tracking-widest text-black bg-white px-1.5 py-0.5 font-bold rounded-sm">
-              Core
+          <div className="flex items-baseline gap-2">
+            <span className="font-display text-2xl font-bold text-white tracking-tight">NOVA</span>
+            <span className="font-mono text-[9px] uppercase tracking-[0.15em] text-black bg-white/90 px-2 py-0.5 font-bold rounded">
+              CORE
             </span>
           </div>
         </div>
 
-        {/* System telemetry pill */}
-        <div className="hidden sm:flex items-center gap-2.5 font-mono text-[10px] text-zinc-400 bg-zinc-900/60 px-3 py-1 rounded-full border border-white/[0.1]">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+        <div className="hidden sm:flex items-center gap-3 font-mono text-[10px] text-zinc-400 bg-white/[0.03] px-4 py-2 rounded-full border border-white/[0.06]">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_6px_rgba(52,211,153,0.6)]" />
           <span className="text-zinc-200">NEURAL ENGINE 2.4 ONLINE</span>
           <span className="text-zinc-600">|</span>
-          <span className="text-zinc-400">LATENCY 8ms</span>
+          <span className="text-zinc-500">LATENCY 8ms</span>
         </div>
       </header>
 
-      {/* Main Authentication Container - Centered Vertically & Horizontally */}
-      <main className="relative z-10 w-full flex-1 flex items-center justify-center py-4 my-auto">
-        <div className="w-full max-w-[440px]">
-          {/* Card Container with liquid glass border */}
-          <div className="relative bg-[#09090b]/85 border border-white/[0.14] rounded-2xl p-6 sm:p-7 backdrop-blur-2xl shadow-[0_24px_60px_-15px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.15)] transition-all duration-300">
-            
-            {/* Top Badge */}
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-zinc-800 via-zinc-900 to-black border border-white/[0.12] mb-3">
-              <Cpu className="w-3 h-3 text-zinc-300" />
-              <span className="font-mono text-[9px] tracking-wider uppercase text-zinc-300 font-medium">
-                {mode === 'login' ? 'Authentication Gate' : 'Workspace Initialization'}
-              </span>
-            </div>
+      {/* Main Content - Full Width */}
+      <main className="relative z-10 flex-1 flex items-center justify-center px-6 sm:px-10 py-8">
+        <div className={`w-full max-w-xl transition-all duration-700 delay-200 ${isLoaded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
 
-            {/* Headline */}
-            <h1 className="text-xl sm:text-2xl font-medium tracking-tight text-white mb-1">
+          {/* Badge */}
+          <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-500/10 border border-violet-500/20 mb-4 transition-all duration-500 delay-300 ${isLoaded ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2'}`}>
+            <Cpu className="w-3 h-3 text-violet-400" />
+            <span className="font-mono text-[10px] tracking-wider uppercase text-violet-300 font-medium">
+              {mode === 'login' ? 'Authentication Gate' : 'Workspace Initialization'}
+            </span>
+          </div>
+
+          {/* Headline */}
+          <div className={`mb-6 transition-all duration-500 delay-400 ${isLoaded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}`}>
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white mb-2">
               {mode === 'login' ? (
-                <>Access <span className="font-serif italic font-normal text-zinc-400">Autonomous Core</span></>
+                <>Access <span className="font-serif italic font-normal text-violet-400">Autonomous Core</span></>
               ) : (
-                <>Deploy <span className="font-serif italic font-normal text-zinc-400">Operator Node</span></>
+                <>Deploy <span className="font-serif italic font-normal text-violet-400">Operator Node</span></>
               )}
             </h1>
-            <p className="text-xs text-zinc-400 mb-4 font-normal leading-relaxed">
-              {mode === 'login' 
+            <p className="text-sm text-zinc-400 leading-relaxed">
+              {mode === 'login'
                 ? 'Authenticate to synchronize memory graphs and dispatch agent tasks.'
                 : 'Configure your identity to orchestrate autonomous multi-tool workflows.'}
             </p>
+          </div>
 
-            {/* Liquid Metal Tab Switcher */}
-            <div className="grid grid-cols-2 p-1 bg-black/80 rounded-xl border border-white/[0.1] mb-4">
+          {/* Card */}
+          <div className="bg-[#0a0a0a]/90 border border-white/[0.08] rounded-2xl p-6 sm:p-8 backdrop-blur-xl shadow-[0_20px_50px_-12px_rgba(0,0,0,0.8)]">
+
+            {/* Tabs */}
+            <div className="relative grid grid-cols-2 p-1 bg-black/60 rounded-xl border border-white/[0.06] mb-6">
+              <div
+                className="absolute top-1 bottom-1 w-[calc(50%-4px)] bg-white/[0.06] border border-white/[0.08] rounded-lg transition-all duration-300 ease-out"
+                style={{ left: mode === 'login' ? '4px' : 'calc(50%)' }}
+              />
               <button
                 type="button"
                 onClick={() => { setMode('login'); setError(''); setSuccess(''); }}
-                className={`py-1.5 text-xs font-medium rounded-lg transition-all duration-200 flex items-center justify-center gap-1.5 ${
-                  mode === 'login'
-                    ? 'bg-gradient-to-r from-zinc-800 to-zinc-900 text-white border border-white/[0.2] shadow-[0_2px_10px_rgba(0,0,0,0.6)] font-semibold'
-                    : 'text-zinc-500 hover:text-zinc-300'
-                }`}
+                className={`relative z-10 py-2 text-sm font-medium rounded-lg transition-colors duration-200 flex items-center justify-center gap-2 ${mode === 'login' ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'}`}
               >
-                <Lock className="w-3.5 h-3.5" />
-                <span>Sign In</span>
+                <Lock className="w-4 h-4" />
+                Sign In
               </button>
               <button
                 type="button"
                 onClick={() => { setMode('register'); setError(''); setSuccess(''); }}
-                className={`py-1.5 text-xs font-medium rounded-lg transition-all duration-200 flex items-center justify-center gap-1.5 ${
-                  mode === 'register'
-                    ? 'bg-gradient-to-r from-zinc-800 to-zinc-900 text-white border border-white/[0.2] shadow-[0_2px_10px_rgba(0,0,0,0.6)] font-semibold'
-                    : 'text-zinc-500 hover:text-zinc-300'
-                }`}
+                className={`relative z-10 py-2 text-sm font-medium rounded-lg transition-colors duration-200 flex items-center justify-center gap-2 ${mode === 'register' ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'}`}
               >
-                <User className="w-3.5 h-3.5" />
-                <span>Register</span>
+                <User className="w-4 h-4" />
+                Register
               </button>
             </div>
 
             {/* Alerts */}
             {error && (
-              <div className="mb-3.5 p-2.5 rounded-lg bg-red-950/40 border border-red-500/40 text-red-300 text-xs flex items-center gap-2 animate-fade-in">
-                <AlertCircle className="w-3.5 h-3.5 flex-shrink-0 text-red-400" />
-                <span>{error}</span>
+              <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300 text-sm flex items-center gap-2.5 animate-fade-in">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-400" />
+                {error}
               </div>
             )}
-
             {success && (
-              <div className="mb-3.5 p-2.5 rounded-lg bg-emerald-950/40 border border-emerald-500/40 text-emerald-300 text-xs flex items-center gap-2 animate-fade-in">
-                <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0 text-emerald-400" />
-                <span>{success}</span>
+              <div className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-sm flex items-center gap-2.5 animate-fade-in">
+                <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-400" />
+                {success}
               </div>
             )}
 
-            {/* Auth Form */}
-            <form onSubmit={handleSubmit} className="space-y-3">
-              {/* Name Field (Register only) */}
+            {/* Form */}
+            <form onSubmit={handleSubmit} className="space-y-4">
               {mode === 'register' && (
-                <div className="space-y-1 animate-fade-in">
-                  <label className="block text-[10px] font-mono uppercase tracking-wider text-zinc-300 font-medium">
+                <div className="space-y-1.5 animate-fade-in">
+                  <label className="block text-[11px] font-mono uppercase tracking-wider text-zinc-400 font-medium">
                     Operator Identity
                   </label>
-                  <div className="relative flex items-center">
-                    <User className="absolute left-3 w-3.5 h-3.5 text-zinc-500 pointer-events-none" />
+                  <div className="relative group">
+                    <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500 pointer-events-none group-focus-within:text-violet-400 transition-colors" />
                     <input
                       type="text"
                       required
                       placeholder="e.g. Prince Patel / Lead Architect"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      className="w-full pl-9 pr-3 py-2 bg-zinc-950/70 border border-white/[0.14] rounded-lg text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-white focus:ring-1 focus:ring-white/40 transition-all font-sans"
+                      className="w-full pl-10 pr-4 py-3 bg-black/40 border border-white/[0.08] rounded-xl text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-violet-500/50 focus:ring-1 focus:ring-violet-500/20 focus:bg-black/60 transition-all duration-300"
                     />
                   </div>
                 </div>
               )}
 
-              {/* Email Field */}
-              <div className="space-y-1">
-                <label className="block text-[10px] font-mono uppercase tracking-wider text-zinc-300 font-medium">
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-mono uppercase tracking-wider text-zinc-400 font-medium">
                   Work Email / Operator ID
                 </label>
-                <div className="relative flex items-center">
-                  <Mail className="absolute left-3 w-3.5 h-3.5 text-zinc-500 pointer-events-none" />
+                <div className="relative group">
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500 pointer-events-none group-focus-within:text-violet-400 transition-colors" />
                   <input
                     type="email"
                     required
                     placeholder="operator@nova.ai"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 bg-zinc-950/70 border border-white/[0.14] rounded-lg text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-white focus:ring-1 focus:ring-white/40 transition-all font-sans"
+                    className="w-full pl-10 pr-4 py-3 bg-black/40 border border-white/[0.08] rounded-xl text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-violet-500/50 focus:ring-1 focus:ring-violet-500/20 focus:bg-black/60 transition-all duration-300"
                   />
                 </div>
               </div>
 
-              {/* Organization & Role (Register only) */}
               {mode === 'register' && (
-                <div className="grid grid-cols-2 gap-2.5 animate-fade-in">
-                  <div className="space-y-1">
-                    <label className="block text-[10px] font-mono uppercase tracking-wider text-zinc-300 font-medium">
+                <div className="grid grid-cols-2 gap-3 animate-fade-in">
+                  <div className="space-y-1.5">
+                    <label className="block text-[11px] font-mono uppercase tracking-wider text-zinc-400 font-medium">
                       Workspace
                     </label>
-                    <div className="relative flex items-center">
-                      <Building2 className="absolute left-2.5 w-3.5 h-3.5 text-zinc-500 pointer-events-none" />
+                    <div className="relative group">
+                      <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500 pointer-events-none group-focus-within:text-violet-400 transition-colors" />
                       <input
                         type="text"
                         placeholder="Lab / Team"
                         value={org}
                         onChange={(e) => setOrg(e.target.value)}
-                        className="w-full pl-8 pr-2.5 py-2 bg-zinc-950/70 border border-white/[0.14] rounded-lg text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-white transition-all"
+                        className="w-full pl-9 pr-3 py-3 bg-black/40 border border-white/[0.08] rounded-xl text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-violet-500/50 focus:ring-1 focus:ring-violet-500/20 transition-all duration-300"
                       />
                     </div>
                   </div>
-                  <div className="space-y-1">
-                    <label className="block text-[10px] font-mono uppercase tracking-wider text-zinc-300 font-medium">
+                  <div className="space-y-1.5">
+                    <label className="block text-[11px] font-mono uppercase tracking-wider text-zinc-400 font-medium">
                       Operator Role
                     </label>
                     <select
                       value={role}
                       onChange={(e) => setRole(e.target.value)}
-                      className="w-full px-2.5 py-2 bg-zinc-950/70 border border-white/[0.14] rounded-lg text-xs text-white focus:outline-none focus:border-white transition-all font-sans"
+                      className="w-full px-3 py-3 bg-black/40 border border-white/[0.08] rounded-xl text-sm text-white focus:outline-none focus:border-violet-500/50 focus:ring-1 focus:ring-violet-500/20 transition-all duration-300"
                     >
                       <option value="AI Architect">AI Architect</option>
                       <option value="MLOps Engineer">MLOps Engineer</option>
@@ -276,60 +257,58 @@ export function AuthPage() {
                 </div>
               )}
 
-              {/* Password Field */}
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[10px] font-mono uppercase tracking-wider text-zinc-300 font-medium">
+                  <label className="text-[11px] font-mono uppercase tracking-wider text-zinc-400 font-medium">
                     Security Key / Passphrase
                   </label>
                   {mode === 'login' && (
                     <button
                       type="button"
                       onClick={() => alert('Password reset dispatched to operator email.')}
-                      className="text-[10px] text-zinc-500 hover:text-white transition-colors"
+                      className="text-[11px] text-zinc-500 hover:text-violet-400 transition-colors"
                     >
                       Forgot key?
                     </button>
                   )}
                 </div>
-                <div className="relative flex items-center">
-                  <KeyRound className="absolute left-3 w-3.5 h-3.5 text-zinc-500 pointer-events-none" />
+                <div className="relative group">
+                  <KeyRound className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500 pointer-events-none group-focus-within:text-violet-400 transition-colors" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
                     placeholder="••••••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full pl-9 pr-9 py-2 bg-zinc-950/70 border border-white/[0.14] rounded-lg text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-white focus:ring-1 focus:ring-white/40 transition-all font-mono"
+                    className="w-full pl-10 pr-11 py-3 bg-black/40 border border-white/[0.08] rounded-xl text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-violet-500/50 focus:ring-1 focus:ring-violet-500/20 focus:bg-black/60 transition-all duration-300 font-mono tracking-widest"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-2.5 p-1 text-zinc-500 hover:text-zinc-200 transition-colors"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-zinc-500 hover:text-violet-400 transition-colors"
                   >
-                    {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
 
-                {/* Password Strength Indicator (Register) */}
                 {mode === 'register' && password && (
-                  <div className="pt-1 space-y-1 animate-fade-in">
-                    <div className="h-1 w-full bg-zinc-900 rounded-full overflow-hidden flex">
-                      <div 
-                        className={`h-full transition-all duration-300 ${
+                  <div className="pt-1 space-y-1.5 animate-fade-in">
+                    <div className="h-1 w-full bg-white/[0.04] rounded-full overflow-hidden flex">
+                      <div
+                        className={`h-full transition-all duration-500 ease-out ${
                           strength <= 25 ? 'bg-red-500 w-1/4' :
                           strength <= 50 ? 'bg-amber-500 w-2/4' :
-                          strength <= 75 ? 'bg-blue-400 w-3/4' :
+                          strength <= 75 ? 'bg-violet-400 w-3/4' :
                           'bg-emerald-400 w-full'
                         }`}
                       />
                     </div>
-                    <div className="flex justify-between text-[9px] font-mono text-zinc-500">
+                    <div className="flex justify-between text-[10px] font-mono text-zinc-500">
                       <span>STRENGTH</span>
                       <span className={
                         strength <= 25 ? 'text-red-400' :
                         strength <= 50 ? 'text-amber-400' :
-                        strength <= 75 ? 'text-blue-400' :
+                        strength <= 75 ? 'text-violet-400' :
                         'text-emerald-400'
                       }>
                         {strength <= 25 ? 'WEAK' : strength <= 50 ? 'FAIR' : strength <= 75 ? 'GOOD' : 'QUANTUM SECURE'}
@@ -339,41 +318,37 @@ export function AuthPage() {
                 )}
               </div>
 
-              {/* Remember checkbox */}
               {mode === 'login' && (
-                <div className="flex items-center gap-2 pt-0.5">
+                <div className="flex items-center gap-2.5 pt-1">
                   <input
                     type="checkbox"
                     id="remember-me"
                     checked={remember}
                     onChange={(e) => setRemember(e.target.checked)}
-                    className="w-3.5 h-3.5 rounded bg-zinc-900 border-white/20 text-white focus:ring-0 focus:ring-offset-0 cursor-pointer accent-white"
+                    className="w-4 h-4 rounded bg-black/40 border-white/20 text-violet-500 focus:ring-0 focus:ring-offset-0 cursor-pointer accent-violet-500"
                   />
-                  <label htmlFor="remember-me" className="text-[11px] text-zinc-400 cursor-pointer select-none">
+                  <label htmlFor="remember-me" className="text-xs text-zinc-400 cursor-pointer select-none hover:text-zinc-300 transition-colors">
                     Persist session credentials on this machine
                   </label>
                 </div>
               )}
 
-              {/* Main Submit Button */}
-              <div className="pt-1.5">
+              <div className="pt-2">
                 <button
                   type="submit"
                   disabled={loading}
-                  className="relative group w-full overflow-hidden rounded-lg py-2.5 px-4 bg-gradient-to-b from-white via-zinc-100 to-zinc-300 text-black font-semibold text-xs uppercase tracking-wider transition-all duration-300 hover:shadow-[0_0_24px_rgba(255,255,255,0.4),0_4px_16px_rgba(255,255,255,0.15)] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  className="relative group w-full overflow-hidden rounded-xl py-3.5 px-4 bg-gradient-to-r from-violet-600 via-violet-500 to-indigo-600 text-white font-semibold text-sm uppercase tracking-wider transition-all duration-300 hover:shadow-[0_0_40px_rgba(139,92,246,0.4)] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2.5"
                 >
-                  {/* Subtle shine sweep */}
-                  <div className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/50 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 pointer-events-none" />
-                  
+                  <div className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 pointer-events-none" />
                   {loading ? (
                     <>
-                      <div className="w-3.5 h-3.5 border-2 border-black/30 border-t-black rounded-full animate-spin" />
+                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                       <span>Synchronizing...</span>
                     </>
                   ) : (
                     <>
                       <span>{mode === 'login' ? 'Authenticate Console' : 'Initialize Workspace'}</span>
-                      <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                      <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform duration-300" />
                     </>
                   )}
                 </button>
@@ -381,55 +356,56 @@ export function AuthPage() {
             </form>
 
             {/* Divider */}
-            <div className="relative my-3.5 flex items-center justify-center">
+            <div className="relative my-5 flex items-center justify-center">
               <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-white/[0.08]" />
+                <div className="w-full border-t border-white/[0.06]" />
               </div>
-              <span className="relative bg-[#09090b] px-2.5 font-mono text-[9px] uppercase tracking-widest text-zinc-500">
+              <span className="relative bg-[#0a0a0a] px-3 font-mono text-[10px] uppercase tracking-widest text-zinc-500">
                 Alternative Access
               </span>
             </div>
 
-            {/* Guest & SSO Grid */}
-            <div className="grid grid-cols-2 gap-2">
+            {/* Guest & SSO */}
+            <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => loginAsGuest()}
-                className="py-2 px-2.5 rounded-lg bg-zinc-900/60 hover:bg-zinc-800/80 border border-white/[0.1] hover:border-white/[0.25] transition-all text-xs font-mono text-zinc-300 hover:text-white flex items-center justify-center gap-1.5"
-                title="Instant bypass without email for quick testing"
+                className="group py-3 px-3 rounded-xl bg-white/[0.02] hover:bg-violet-500/10 border border-white/[0.06] hover:border-violet-500/30 transition-all duration-300 text-sm font-medium text-zinc-300 hover:text-violet-300 flex items-center justify-center gap-2"
               >
-                <Terminal className="w-3.5 h-3.5 text-zinc-400" />
-                <span>Guest Mode</span>
+                <Terminal className="w-4 h-4 text-zinc-500 group-hover:text-violet-400 transition-colors" />
+                Guest Mode
               </button>
-              
               <button
                 type="button"
                 onClick={() => {
                   setSuccess('SSO verification dispatched. Redirecting...');
                   setTimeout(() => loginAsGuest(), 800);
                 }}
-                className="py-2 px-2.5 rounded-lg bg-zinc-900/60 hover:bg-zinc-800/80 border border-white/[0.1] hover:border-white/[0.25] transition-all text-xs font-mono text-zinc-300 hover:text-white flex items-center justify-center gap-1.5"
+                className="group py-3 px-3 rounded-xl bg-white/[0.02] hover:bg-violet-500/10 border border-white/[0.06] hover:border-violet-500/30 transition-all duration-300 text-sm font-medium text-zinc-300 hover:text-violet-300 flex items-center justify-center gap-2"
               >
-                <Github className="w-3.5 h-3.5 text-zinc-400" />
-                <span>GitHub SSO</span>
+                <Github className="w-4 h-4 text-zinc-500 group-hover:text-violet-400 transition-colors" />
+                GitHub SSO
               </button>
             </div>
 
-            {/* Footer governance text */}
-            <p className="mt-3.5 text-center text-[10px] text-zinc-500 leading-relaxed font-sans">
-              Encrypted end-to-end with zero-knowledge neural telemetry.
-            </p>
+            {/* Encryption */}
+            <div className="mt-5 flex items-center justify-center gap-2">
+              <ShieldCheck className="w-3.5 h-3.5 text-zinc-600" />
+              <p className="text-[11px] text-zinc-500">
+                Encrypted end-to-end with zero-knowledge neural telemetry.
+              </p>
+            </div>
           </div>
         </div>
       </main>
 
-      {/* System Footer */}
-      <footer className="relative z-10 w-full max-w-5xl pt-3 sm:pt-4 border-t border-white/[0.06] flex flex-col sm:flex-row items-center justify-between gap-2 text-[10px] font-mono text-zinc-600">
+      {/* Footer */}
+      <footer className={`relative z-10 w-full flex items-center justify-between px-6 sm:px-10 py-4 border-t border-white/[0.06] text-[10px] font-mono text-zinc-600 transition-all duration-700 delay-500 ${isLoaded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
         <div className="flex items-center gap-2">
-          <span className="w-1.5 h-1.5 rounded-full bg-zinc-500" />
-          <span>NOVA AUTONOMOUS FRAMEWORK v2.4.0</span>
+          <span className="w-1.5 h-1.5 rounded-full bg-violet-500 animate-pulse" />
+          NOVA AUTONOMOUS FRAMEWORK v2.4.0
         </div>
-        <div className="flex items-center gap-4 sm:gap-6">
+        <div className="flex items-center gap-6">
           <a href="#terms" className="hover:text-zinc-400 transition-colors">SECURITY PROTOCOLS</a>
           <a href="#privacy" className="hover:text-zinc-400 transition-colors">DATA ISOLATION</a>
           <a href="#support" className="hover:text-zinc-400 transition-colors">OPERATOR SUPPORT</a>

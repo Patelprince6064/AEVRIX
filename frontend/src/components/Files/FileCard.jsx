@@ -24,15 +24,15 @@ export default function FileCard({ file, onPreview, onDelete, isCompact = false 
 
   if (isCompact) {
     return (
-      <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-zinc-800/80 border border-zinc-700/60 text-xs text-zinc-200">
+      <div className="flex items-center gap-2 px-2.5 py-1.5 bg-[#0A0A0A] border border-white/[0.08] text-xs text-gray-300">
         {getFileIcon(file.file_type || file.type)}
-        <span className="font-mono truncate max-w-[150px]">{file.original_filename || file.filename || file.name}</span>
-        {sizeFormatted && <span className="text-zinc-500 font-mono text-[10px]">{sizeFormatted}</span>}
+        <span className="truncate max-w-[150px]">{file.original_filename || file.filename || file.name}</span>
+        {sizeFormatted && <span className="text-gray-500 text-[10px]">{sizeFormatted}</span>}
         {onDelete && (
           <button
             onClick={() => onDelete(file.id)}
             className="hover:text-red-400 transition-colors p-0.5"
-            title="Remove file"
+            title="Remove"
           >
             <Trash2 className="w-3 h-3" />
           </button>
@@ -42,17 +42,17 @@ export default function FileCard({ file, onPreview, onDelete, isCompact = false 
   }
 
   return (
-    <div className="flex items-center justify-between p-3 rounded-xl bg-zinc-900/60 border border-zinc-800 hover:border-zinc-700 transition-all group">
+    <div className="flex items-center justify-between p-3 bg-[#080808] border border-white/[0.08] hover:border-white/[0.15] transition-all group">
       <div className="flex items-center gap-3 min-w-0">
-        <div className="p-2 rounded-lg bg-zinc-800/80 border border-zinc-700/50 flex-shrink-0">
+        <div className="p-2 bg-[#0A0A0A] border border-white/[0.06] flex-shrink-0">
           {getFileIcon(file.file_type || file.type)}
         </div>
         <div className="min-w-0">
-          <p className="text-sm font-medium text-zinc-200 truncate font-mono">
+          <p className="text-sm text-gray-200 truncate">
             {file.original_filename || file.filename || file.name}
           </p>
-          <div className="flex items-center gap-2 text-xs text-zinc-400 mt-0.5">
-            <span className="uppercase px-1.5 py-0.2 rounded bg-zinc-800 text-[10px] font-mono">
+          <div className="flex items-center gap-2 text-xs text-gray-500 mt-0.5">
+            <span className="text-[10px]">
               {file.file_type || file.type}
             </span>
             {sizeFormatted && <span>{sizeFormatted}</span>}
@@ -60,12 +60,12 @@ export default function FileCard({ file, onPreview, onDelete, isCompact = false 
         </div>
       </div>
 
-      <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
+      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
         {onPreview && (
           <button
             onClick={() => onPreview(file)}
-            className="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 transition-colors"
-            title="Preview file"
+            className="p-1.5 text-gray-500 hover:text-white transition-colors"
+            title="Preview"
           >
             <Eye className="w-4 h-4" />
           </button>
@@ -74,16 +74,16 @@ export default function FileCard({ file, onPreview, onDelete, isCompact = false 
           href={`http://127.0.0.1:8000/api/files/${file.id}/download`}
           target="_blank"
           rel="noopener noreferrer"
-          className="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 transition-colors"
-          title="Download file"
+          className="p-1.5 text-gray-500 hover:text-white transition-colors"
+          title="Download"
         >
           <Download className="w-4 h-4" />
         </a>
         {onDelete && (
           <button
             onClick={() => onDelete(file.id)}
-            className="p-1.5 rounded-lg hover:bg-red-500/10 text-zinc-400 hover:text-red-400 transition-colors"
-            title="Delete file"
+            className="p-1.5 text-gray-500 hover:text-red-400 transition-colors"
+            title="Delete"
           >
             <Trash2 className="w-4 h-4" />
           </button>

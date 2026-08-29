@@ -30,14 +30,12 @@ export function MessageBubble({
   if (isUser) {
     return (
       <div className="flex flex-col items-end py-3 animate-fade-in group">
-        <div className="flex items-center gap-2 mb-1.5 font-mono text-[10px] uppercase tracking-widest text-gray-500">
-          <span>// INPUT</span>
-          {message.created_at && <span>{formatTime(message.created_at)}</span>}
+        <div className="max-w-[85%] md:max-w-[75%] p-4 bg-[#0A0A0A] border border-white/[0.15] text-white text-sm leading-relaxed">
+          <p className="whitespace-pre-wrap break-words text-gray-100">{message.content}</p>
         </div>
-
-        <div className="max-w-[85%] md:max-w-[75%] p-4 bg-[#0A0A0A] border border-white/[0.18] text-white text-sm leading-relaxed shadow-sm">
-          <p className="whitespace-pre-wrap break-words font-mono text-xs md:text-sm text-gray-100">{message.content}</p>
-        </div>
+        {message.created_at && (
+          <span className="mt-1.5 text-[10px] text-gray-600">{formatTime(message.created_at)}</span>
+        )}
       </div>
     );
   }
@@ -47,32 +45,22 @@ export function MessageBubble({
 
   return (
     <div className="flex flex-col py-3 animate-fade-in group">
-      {/* Editorial Header */}
-      <div className="flex items-center justify-between gap-2 mb-1.5 font-mono text-[10px] uppercase tracking-widest text-gray-500">
+      {/* Header */}
+      <div className="flex items-center justify-between gap-2 mb-1.5">
         <div className="flex items-center gap-2">
-          <span className="w-1.5 h-1.5 bg-white" />
-          <span className="font-bold text-white">NOVA CORE</span>
-          <span>// OUTPUT</span>
-          {message.created_at && <span>{formatTime(message.created_at)}</span>}
+          <span className="text-[11px] font-serif italic text-white">Nova</span>
+          {message.created_at && (
+            <span className="text-[10px] text-gray-600">{formatTime(message.created_at)}</span>
+          )}
         </div>
 
         {!isStreaming && message.content && (
           <button
             onClick={handleCopyMessage}
-            className="opacity-0 group-hover:opacity-100 flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 border border-white/20 hover:border-white text-gray-400 hover:text-white transition-all"
+            className="opacity-0 group-hover:opacity-100 text-[10px] text-gray-500 hover:text-white transition-all"
             title="Copy message"
           >
-            {copied ? (
-              <>
-                <Check className="w-3 h-3 text-white" />
-                <span className="text-white font-bold">COPIED</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-3 h-3" />
-                <span>COPY</span>
-              </>
-            )}
+            {copied ? 'Copied' : 'Copy'}
           </button>
         )}
       </div>

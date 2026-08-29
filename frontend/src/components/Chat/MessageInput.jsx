@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { CornerDownLeft, Square, Paperclip, Loader2, X } from 'lucide-react';
+import { ArrowUp, Square, Paperclip, Loader2 } from 'lucide-react';
 import FileCard from '../Files/FileCard';
 
 const API_BASE = '/api';
@@ -90,11 +90,11 @@ export function MessageInput({
   };
 
   return (
-    <div className="p-4 md:px-12 pb-6 bg-black border-t border-white/[0.12]">
-      <div className="max-w-4xl mx-auto">
-        {/* Attached Files Bar */}
+    <div className="p-4 md:px-12 pb-5 bg-black border-t border-white/[0.08]">
+      <div className="max-w-3xl mx-auto">
+        {/* Attached Files */}
         {attachedFiles.length > 0 && (
-          <div className="flex flex-wrap gap-2 mb-2 p-2 rounded-lg bg-zinc-900/90 border border-zinc-800">
+          <div className="flex flex-wrap gap-2 mb-3 p-2 bg-[#080808] border border-white/[0.08]">
             {attachedFiles.map((file) => (
               <FileCard
                 key={file.id}
@@ -108,9 +108,9 @@ export function MessageInput({
 
         <form
           onSubmit={handleSubmit}
-          className="relative flex items-end gap-3 p-3 bg-[#050505] border border-white/[0.16] focus-within:border-white transition-colors"
+          className="relative flex items-end gap-3 p-3 bg-[#080808] border border-white/[0.12] focus-within:border-white/[0.3] transition-colors"
         >
-          {/* File Upload Input & Paperclip Button */}
+          {/* File Upload */}
           <input
             ref={fileInputRef}
             type="file"
@@ -123,20 +123,15 @@ export function MessageInput({
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={disabled || isUploading}
-            className="pb-2 pl-0.5 text-gray-400 hover:text-white transition-colors disabled:opacity-30"
-            title="Attach file (CSV, PDF, DOCX, XLSX, JSON, TXT)"
+            className="pb-1.5 text-gray-500 hover:text-white transition-colors disabled:opacity-30"
+            title="Attach file"
           >
             {isUploading ? (
-              <Loader2 className="w-4 h-4 animate-spin text-indigo-400" />
+              <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
               <Paperclip className="w-4 h-4" />
             )}
           </button>
-
-          {/* Prompt Identifier */}
-          <div className="pb-2.5 select-none font-mono text-xs font-bold text-gray-400">
-            NOVA&nbsp;&gt;
-          </div>
 
           <textarea
             ref={textareaRef}
@@ -147,45 +142,44 @@ export function MessageInput({
             disabled={disabled}
             placeholder={
               isStreaming
-                ? 'Synthesizing output...'
-                : 'Enter query, file instruction, or attach a dataset...'
+                ? 'NOVA is working...'
+                : 'Give NOVA a goal...'
             }
-            className="flex-1 max-h-48 min-h-[38px] py-1.5 bg-transparent font-mono text-xs md:text-sm text-white placeholder:text-gray-600 resize-none focus:outline-none leading-relaxed"
+            className="flex-1 max-h-48 min-h-[36px] py-1.5 bg-transparent text-sm text-white placeholder:text-gray-600 resize-none focus:outline-none leading-relaxed"
           />
 
-          <div className="pb-1">
+          <div className="pb-0.5">
             {isStreaming ? (
               <button
                 type="button"
                 onClick={onStopStreaming}
-                className="px-3 py-1.5 bg-red-600 hover:bg-red-500 text-white font-mono text-xs uppercase tracking-wider font-bold transition-all flex items-center gap-1.5"
-                title="Halt stream"
+                className="p-2 text-red-400 hover:text-red-300 transition-colors"
+                title="Stop"
               >
-                <Square className="w-3 h-3 fill-white" />
-                <span>HALT</span>
+                <Square className="w-4 h-4 fill-current" />
               </button>
             ) : (
               <button
                 type="submit"
                 disabled={(!text.trim() && attachedFiles.length === 0) || disabled}
-                className="px-3.5 py-1.5 bg-white text-black hover:bg-[#E5E5E5] disabled:opacity-20 disabled:hover:bg-white font-mono text-xs uppercase tracking-wider font-bold transition-all flex items-center gap-1.5"
-                title="Execute prompt"
+                className="p-2 bg-white text-black disabled:opacity-15 hover:bg-gray-200 transition-all disabled:hover:bg-white"
+                title="Send"
               >
-                <span>EXEC</span>
-                <CornerDownLeft className="w-3.5 h-3.5 stroke-[2.5]" />
+                <ArrowUp className="w-4 h-4 stroke-[2.5]" />
               </button>
             )}
           </div>
         </form>
 
-        {/* Technical Keybindings & Status */}
-        <div className="flex items-center justify-between font-mono text-[10px] text-gray-500 pt-2 px-1">
-          <div className="flex items-center gap-2">
-            <span className="uppercase tracking-wider text-gray-400">STATUS: READY</span>
-            <span>•</span>
-            <span className="uppercase tracking-wider">FILES & PYTHON SANDBOX ACTIVE</span>
+        {/* Status */}
+        <div className="flex items-center justify-between pt-2 px-1">
+          <div className="flex items-center gap-2 text-[10px] text-gray-600">
+            <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
+            <span>NOVA Ready</span>
           </div>
-          <span className="hidden sm:inline uppercase tracking-widest text-gray-600">ENTER ↵ SEND • SHIFT+ENTER ↵ NEWLINE</span>
+          <span className="hidden sm:inline text-[10px] text-gray-600">
+            Enter to send · Shift+Enter for newline
+          </span>
         </div>
       </div>
     </div>

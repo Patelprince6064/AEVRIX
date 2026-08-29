@@ -111,15 +111,15 @@ export function MemoryPage() {
   return (
     <div className="flex flex-col h-screen bg-black text-[#F5F5F5] overflow-hidden">
       {/* Header */}
-      <header className="flex items-center justify-between px-6 py-4 border-b border-white/[0.12] flex-shrink-0">
+      <header className="flex items-center justify-between px-6 py-4 border-b border-white/[0.08] flex-shrink-0">
         <div className="flex items-center gap-3">
-          <BrainCircuit className="w-5 h-5 text-white" />
+          <BrainCircuit className="w-5 h-5 text-gray-400" />
           <div>
-            <h1 className="font-mono text-sm uppercase tracking-widest font-bold text-white">
-              Memory Archive
+            <h1 className="text-sm text-white">
+              Memory
             </h1>
-            <p className="font-mono text-[10px] text-gray-500 uppercase tracking-wider">
-              {total} stored {total === 1 ? 'entry' : 'entries'}
+            <p className="text-[10px] text-gray-500">
+              {total} {total === 1 ? 'entry' : 'entries'}
             </p>
           </div>
         </div>
@@ -127,7 +127,7 @@ export function MemoryPage() {
         <div className="flex items-center gap-2">
           <button
             onClick={() => loadMemories(searchQuery, selectedCategory)}
-            className="p-2 text-gray-400 hover:text-white transition-colors"
+            className="p-2 text-gray-500 hover:text-white transition-colors"
             title="Refresh"
           >
             <RefreshCw className="w-4 h-4" />
@@ -135,9 +135,9 @@ export function MemoryPage() {
           <button
             onClick={openCreate}
             id="memory-create-btn"
-            className="flex items-center gap-2 px-3.5 py-1.5 font-mono text-xs uppercase tracking-wider text-black bg-white hover:bg-gray-200 transition-colors font-bold"
+            className="flex items-center gap-2 px-3 py-1.5 text-xs text-black bg-white hover:bg-gray-200 transition-colors"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5 stroke-[2]" />
             New Memory
           </button>
         </div>
@@ -161,7 +161,7 @@ export function MemoryPage() {
 
         {/* Error */}
         {error && (
-          <div className="p-3 bg-red-950/50 border border-red-800/50 font-mono text-xs text-red-300">
+          <div className="p-3 bg-red-950/30 border border-red-900/50 text-xs text-red-300">
             {error}
           </div>
         )}

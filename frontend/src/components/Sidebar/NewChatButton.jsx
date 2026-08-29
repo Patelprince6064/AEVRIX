@@ -6,13 +6,11 @@ export function NewChatButton({ onClick, disabled }) {
     <button
       onClick={onClick}
       disabled={disabled}
-      className="w-full flex items-center justify-between px-3.5 py-2.5 bg-white text-black hover:bg-[#E5E5E5] disabled:opacity-30 transition-all active:scale-[0.99] font-mono text-xs uppercase tracking-wider font-bold border border-white"
+      className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-white text-black hover:bg-gray-200 disabled:opacity-30 transition-all text-xs font-medium"
     >
-      <div className="flex items-center gap-2">
-        <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-        <span>+ New Session</span>
-      </div>
-      <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[9px] font-mono bg-black text-white border border-black/30">
+      <Plus className="w-3.5 h-3.5 stroke-[2]" />
+      <span>New Session</span>
+      <kbd className="hidden sm:inline-block ml-2 px-1.5 py-0.5 text-[9px] font-mono text-gray-500 bg-gray-100 border border-gray-200">
         Ctrl+N
       </kbd>
     </button>

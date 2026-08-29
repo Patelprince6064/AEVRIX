@@ -33,10 +33,10 @@ export function EvaluationPanel({
         />
       )}
 
-      {/* Header bar with Status Badge */}
+      {/* Header */}
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
-          Self-Evaluation & Quality Verification
+        <span className="text-[11px] text-gray-400">
+          Quality Verification
         </span>
         <VerificationStatus status={status} score={overallScore} />
       </div>

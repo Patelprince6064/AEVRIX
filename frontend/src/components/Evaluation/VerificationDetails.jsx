@@ -21,32 +21,32 @@ export function VerificationDetails({ verifications = [] }) {
   };
 
   return (
-    <div className="mt-2 border border-white/10 bg-black/50 font-mono text-xs overflow-hidden">
+    <div className="mt-2 border border-white/[0.06] text-xs overflow-hidden">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between px-3 py-2 bg-white/[0.03] hover:bg-white/[0.06] transition-colors text-left select-none"
+        className="w-full flex items-center justify-between px-3 py-2 hover:bg-white/[0.02] transition-colors text-left select-none"
       >
-        <div className="flex items-center gap-2 text-gray-300 text-[11px] font-semibold tracking-wider uppercase">
-          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-          <span>Claim Verifications ({verifications.length})</span>
+        <div className="flex items-center gap-2 text-gray-400 text-[11px]">
+          <CheckCircle2 className="w-3.5 h-3.5" />
+          <span>Verifications ({verifications.length})</span>
         </div>
-        {isOpen ? <ChevronUp className="w-3.5 h-3.5 text-gray-400" /> : <ChevronDown className="w-3.5 h-3.5 text-gray-400" />}
+        {isOpen ? <ChevronUp className="w-3.5 h-3.5 text-gray-500" /> : <ChevronDown className="w-3.5 h-3.5 text-gray-500" />}
       </button>
 
       {isOpen && (
-        <div className="p-2 space-y-1.5 max-h-48 overflow-y-auto divide-y divide-white/5">
+        <div className="p-2 space-y-1.5 max-h-48 overflow-y-auto">
           {verifications.map((v, idx) => (
-            <div key={idx} className="pt-1.5 first:pt-0 flex items-start gap-2">
+            <div key={idx} className="flex items-start gap-2">
               {getStateIcon(v.state)}
               <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between text-[10px] text-gray-400 mb-0.5">
-                  <span className="font-semibold text-gray-200 truncate">{v.claim}</span>
-                  <span className="uppercase text-[9px] px-1 py-0.2 border border-white/10 bg-white/5">
+                <div className="flex items-center justify-between text-[10px] mb-0.5">
+                  <span className="text-gray-300 truncate">{v.claim}</span>
+                  <span className="text-[9px] text-gray-500 ml-2">
                     {v.state}
                   </span>
                 </div>
                 {v.reason && (
-                  <p className="text-gray-400 text-[10px] italic">
+                  <p className="text-gray-500 text-[10px]">
                     {v.reason}
                   </p>
                 )}

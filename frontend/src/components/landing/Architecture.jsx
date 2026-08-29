@@ -10,6 +10,9 @@ const ARCH_NODES = [
   { id: 'orchestrator', label: 'ORCHESTRATOR', accent: true },
   { id: 'tools', label: 'TOOLS', accent: true },
   { id: 'verification', label: 'VERIFICATION', accent: true },
+  { id: 'pass', label: 'PASS', accent: false },
+  { id: 'fail', label: 'FAIL', accent: false },
+  { id: 'replan', label: 'REPLAN', accent: false },
   { id: 'result', label: 'RESULT', accent: true },
 ];
 
@@ -206,12 +209,12 @@ export default function Architecture() {
           </div>
 
           {/* PLANNER */}
-          <ArchNode label="PLANNER" accent isActive={activeNode === 6} isVisible={visibleNodes.has(6)} />
+          <ArchNode label="PLANNER" accent isActive={activeNode === 5} isVisible={visibleNodes.has(5)} />
 
           <FlowLine delay={1.3} particleDelay={2.5} />
 
           {/* ORCHESTRATOR */}
-          <ArchNode label="ORCHESTRATOR" accent isActive={activeNode === 7} isVisible={visibleNodes.has(7)} />
+          <ArchNode label="ORCHESTRATOR" accent isActive={activeNode === 6} isVisible={visibleNodes.has(6)} />
 
           <FlowLine delay={1.5} particleDelay={3} />
 
@@ -224,9 +227,9 @@ export default function Architecture() {
               <div className="absolute left-[calc(50%+180px)] top-0 branch-line" />
             </div>
             <div className="flex items-start justify-center gap-16 -mt-2">
-              <ArchNode label="RESEARCH AGENT" isActive={activeNode === 8} isVisible={visibleNodes.has(8)} />
-              <ArchNode label="CODING AGENT" isActive={activeNode === 8} isVisible={visibleNodes.has(8)} />
-              <ArchNode label="DATA AGENT" isActive={activeNode === 8} isVisible={visibleNodes.has(8)} />
+              <ArchNode label="RESEARCH AGENT" isActive={activeNode === 6} isVisible={visibleNodes.has(6)} />
+              <ArchNode label="CODING AGENT" isActive={activeNode === 6} isVisible={visibleNodes.has(6)} />
+              <ArchNode label="DATA AGENT" isActive={activeNode === 6} isVisible={visibleNodes.has(6)} />
             </div>
             <div className="flex items-start justify-center w-full relative" style={{ height: '24px' }}>
               <div className="absolute left-[calc(50%-180px)] top-0 branch-line" />
@@ -238,16 +241,16 @@ export default function Architecture() {
 
           {/* Mobile: vertical agents */}
           <div className="sm:hidden flex flex-col items-center">
-            <ArchNode label="RESEARCH AGENT" isActive={activeNode === 8} isVisible={visibleNodes.has(8)} />
+            <ArchNode label="RESEARCH AGENT" isActive={activeNode === 6} isVisible={visibleNodes.has(6)} />
             <div className="h-6" />
-            <ArchNode label="CODING AGENT" isActive={activeNode === 8} isVisible={visibleNodes.has(8)} />
+            <ArchNode label="CODING AGENT" isActive={activeNode === 6} isVisible={visibleNodes.has(6)} />
             <div className="h-6" />
-            <ArchNode label="DATA AGENT" isActive={activeNode === 8} isVisible={visibleNodes.has(8)} />
+            <ArchNode label="DATA AGENT" isActive={activeNode === 6} isVisible={visibleNodes.has(6)} />
             <div className="h-6" />
           </div>
 
           {/* TOOLS */}
-          <ArchNode label="TOOLS" accent isActive={activeNode === 9} isVisible={visibleNodes.has(9)} />
+          <ArchNode label="TOOLS" accent isActive={activeNode === 7} isVisible={visibleNodes.has(7)} />
 
           <FlowLine delay={1.7} particleDelay={3.5} />
 
@@ -260,9 +263,9 @@ export default function Architecture() {
               <div className="absolute left-[calc(50%+150px)] top-0 branch-line" />
             </div>
             <div className="flex items-start justify-center gap-20 -mt-2">
-              <ArchNode label="SEARCH" isActive={activeNode === 9} isVisible={visibleNodes.has(9)} />
-              <ArchNode label="PYTHON" isActive={activeNode === 9} isVisible={visibleNodes.has(9)} />
-              <ArchNode label="BROWSER" isActive={activeNode === 9} isVisible={visibleNodes.has(9)} />
+              <ArchNode label="SEARCH" isActive={activeNode === 7} isVisible={visibleNodes.has(7)} />
+              <ArchNode label="PYTHON" isActive={activeNode === 7} isVisible={visibleNodes.has(7)} />
+              <ArchNode label="BROWSER" isActive={activeNode === 7} isVisible={visibleNodes.has(7)} />
             </div>
             <div className="flex items-start justify-center w-full relative" style={{ height: '24px' }}>
               <div className="absolute left-[calc(50%-150px)] top-0 branch-line" />
@@ -274,16 +277,16 @@ export default function Architecture() {
 
           {/* Mobile: vertical tools */}
           <div className="sm:hidden flex flex-col items-center">
-            <ArchNode label="SEARCH" isActive={activeNode === 9} isVisible={visibleNodes.has(9)} />
+            <ArchNode label="SEARCH" isActive={activeNode === 7} isVisible={visibleNodes.has(7)} />
             <div className="h-6" />
-            <ArchNode label="PYTHON" isActive={activeNode === 9} isVisible={visibleNodes.has(9)} />
+            <ArchNode label="PYTHON" isActive={activeNode === 7} isVisible={visibleNodes.has(7)} />
             <div className="h-6" />
-            <ArchNode label="BROWSER" isActive={activeNode === 9} isVisible={visibleNodes.has(9)} />
+            <ArchNode label="BROWSER" isActive={activeNode === 7} isVisible={visibleNodes.has(7)} />
             <div className="h-6" />
           </div>
 
           {/* VERIFICATION */}
-          <ArchNode label="VERIFICATION" accent isActive={activeNode === 10} isVisible={visibleNodes.has(10)} />
+          <ArchNode label="VERIFICATION" accent isActive={activeNode === 8} isVisible={visibleNodes.has(8)} />
 
           <FlowLine delay={1.9} particleDelay={4} />
 
@@ -295,9 +298,9 @@ export default function Architecture() {
               <div className="absolute left-[calc(50%+100px)] top-0 branch-line" />
             </div>
             <div className="flex items-start justify-center gap-24 -mt-2">
-              <ArchNode label="PASS" isActive={activeNode === 11} isVisible={visibleNodes.has(11)} />
+              <ArchNode label="PASS" isActive={activeNode === 9} isVisible={visibleNodes.has(9)} />
               <div className="flex flex-col items-center">
-                <ArchNode label="FAIL" isActive={activeNode === 11} isVisible={visibleNodes.has(11)} />
+                <ArchNode label="FAIL" isActive={activeNode === 10} isVisible={visibleNodes.has(10)} />
                 <div className="flow-line">
                   <div className="particle" style={{ animationDelay: '0s' }} />
                 </div>
@@ -313,9 +316,9 @@ export default function Architecture() {
 
           {/* Mobile: pass/fail */}
           <div className="sm:hidden flex flex-col items-center">
-            <ArchNode label="PASS" isActive={activeNode === 11} isVisible={visibleNodes.has(11)} />
+            <ArchNode label="PASS" isActive={activeNode === 9} isVisible={visibleNodes.has(9)} />
             <div className="h-6" />
-            <ArchNode label="FAIL" isActive={activeNode === 11} isVisible={visibleNodes.has(11)} />
+            <ArchNode label="FAIL" isActive={activeNode === 10} isVisible={visibleNodes.has(10)} />
             <div className="h-6" />
             <ArchNode label="REPLAN" small isActive={activeNode === 11} isVisible={visibleNodes.has(11)} />
             <div className="h-6" />

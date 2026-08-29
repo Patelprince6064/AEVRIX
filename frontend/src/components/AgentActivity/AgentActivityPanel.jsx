@@ -43,21 +43,21 @@ export function AgentActivityPanel({
 
   return (
     <div className="my-3 border border-white/[0.15] bg-black/90 text-gray-200 font-mono text-xs overflow-hidden">
-      {/* Header Bar */}
-      <div className="flex items-center justify-between px-3 py-2 bg-white/[0.04] border-b border-white/[0.1] select-none">
+      {/* Header */}
+      <div className="flex items-center justify-between px-3 py-2 bg-white/[0.02] border-b border-white/[0.08] select-none">
         <div className="flex items-center gap-2.5">
-          <BrainCircuit className={`w-3.5 h-3.5 ${isStreaming && !isFinished ? 'text-white animate-pulse' : 'text-gray-400'}`} />
-          <span className="font-semibold tracking-wider uppercase text-[11px] text-gray-200">
-            Agent Execution Plan
+          <BrainCircuit className={`w-3.5 h-3.5 ${isStreaming && !isFinished ? 'text-white animate-pulse' : 'text-gray-500'}`} />
+          <span className="text-[11px] text-gray-300">
+            Execution Plan
           </span>
-          <span className={`px-1.5 py-0.5 text-[9px] uppercase tracking-widest border ${
+          <span className={`px-1.5 py-0.5 text-[9px] uppercase tracking-wider border ${
             status === 'completed'
-              ? 'border-green-500/50 text-green-400 bg-green-950/20'
+              ? 'border-green-500/30 text-green-400'
               : status === 'failed' || status === 'max_iterations'
-              ? 'border-red-500/50 text-red-400 bg-red-950/20'
+              ? 'border-red-500/30 text-red-400'
               : status === 'cancelled'
-              ? 'border-amber-500/50 text-amber-400 bg-amber-950/20'
-              : 'border-white/30 text-white bg-white/10 animate-pulse'
+              ? 'border-amber-500/30 text-amber-400'
+              : 'border-white/20 text-white animate-pulse'
           }`}>
             {status}
           </span>
@@ -88,24 +88,24 @@ export function AgentActivityPanel({
       {/* Body: Goal, Steps, Observations, Evaluation */}
       {isExpanded && (
         <div className="p-3 space-y-3">
-          {/* Goal explanation */}
+          {/* Goal */}
           {plan?.goal && (
-            <div className="flex items-start gap-2 text-gray-300 pb-2 border-b border-white/[0.08]">
-              <span className="text-[10px] text-gray-400 uppercase tracking-wider shrink-0 mt-0.5">
-                Goal:
+            <div className="flex items-start gap-2 text-gray-300 pb-2 border-b border-white/[0.06]">
+              <span className="text-[10px] text-gray-500 shrink-0 mt-0.5">
+                Goal
               </span>
-              <span className="text-gray-100 font-sans font-medium text-xs">
+              <span className="text-gray-200 text-xs">
                 {plan.goal}
               </span>
             </div>
           )}
 
-          {/* Steps List */}
+          {/* Steps */}
           {planSteps.length > 0 && (
             <div className="space-y-1.5">
-              <div className="text-[10px] text-gray-400 uppercase tracking-widest mb-1 flex items-center gap-1">
-                <Layers className="w-3 h-3 text-gray-400" />
-                <span>Execution Steps ({planSteps.length})</span>
+              <div className="text-[10px] text-gray-500 mb-1 flex items-center gap-1">
+                <Layers className="w-3 h-3" />
+                <span>Steps ({planSteps.length})</span>
               </div>
 
               {planSteps.map((step, idx) => {
@@ -143,12 +143,12 @@ export function AgentActivityPanel({
                     {/* Step Content */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
-                        <span className={`font-semibold text-[11px] ${isStepActive ? 'text-white' : isStepCompleted ? 'text-gray-300' : 'text-gray-400'}`}>
-                          Step {stepNum}: {step.description}
+                        <span className={`text-[11px] ${isStepActive ? 'text-white' : isStepCompleted ? 'text-gray-300' : 'text-gray-400'}`}>
+                          {step.description}
                         </span>
 
                         {step.tool_name && (
-                          <span className="shrink-0 px-1.5 py-0.2 border border-white/20 bg-white/5 text-[9px] text-gray-300 uppercase">
+                          <span className="shrink-0 px-1.5 py-0.2 border border-white/10 text-[9px] text-gray-400">
                             {step.tool_name}
                           </span>
                         )}

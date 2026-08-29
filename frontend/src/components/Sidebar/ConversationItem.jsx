@@ -57,12 +57,12 @@ export function ConversationItem({
           value={editTitle}
           onChange={(e) => setEditTitle(e.target.value)}
           onKeyDown={handleKeyDown}
-          className="flex-1 bg-transparent text-xs text-white font-mono focus:outline-none px-1"
+          className="flex-1 bg-transparent text-xs text-white focus:outline-none px-1"
         />
         <button
           onClick={handleSaveRename}
           className="p-1 text-white hover:bg-white/20"
-          title="Save title"
+          title="Save"
         >
           <Check className="w-3.5 h-3.5" />
         </button>
@@ -80,17 +80,17 @@ export function ConversationItem({
   return (
     <div
       onClick={() => onSelect(conversation.id)}
-      className={`group relative flex items-center justify-between px-3 py-2.5 cursor-pointer transition-all duration-150 border font-mono text-xs ${
+      className={`group relative flex items-center justify-between px-3 py-2 cursor-pointer transition-all duration-150 text-xs ${
         isActive
-          ? 'bg-white text-black font-semibold border-white shadow-sm'
-          : 'bg-transparent text-gray-400 hover:text-white border-transparent hover:border-white/15 hover:bg-white/[0.03]'
+          ? 'bg-white text-black font-medium'
+          : 'text-gray-400 hover:text-white hover:bg-white/[0.04]'
       }`}
     >
       <div className="flex items-center gap-2 min-w-0 flex-1 pr-2">
-        <span className={`text-[10px] font-bold ${isActive ? 'text-black' : 'text-gray-600'}`}>
-          {isActive ? '▶' : '•'}
+        <span className={`text-[10px] ${isActive ? 'text-black' : 'text-gray-600'}`}>
+          {isActive ? '▸' : '·'}
         </span>
-        <span className="truncate tracking-tight font-mono">{conversation.title || 'Untitled Session'}</span>
+        <span className="truncate">{conversation.title || 'Untitled'}</span>
       </div>
 
       {/* Actions */}

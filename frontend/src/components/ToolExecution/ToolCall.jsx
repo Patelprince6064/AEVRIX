@@ -77,50 +77,50 @@ export function ToolCall({ toolCall, toolResult, status = 'completed', error }) 
 
   return (
     <div className="my-2.5 border border-white/[0.16] bg-[#080808] font-mono text-xs animate-fade-in">
-      {/* Header Bar */}
+      {/* Header */}
       <div
         onClick={() => setIsExpanded((prev) => !prev)}
-        className="flex items-center justify-between px-3 py-2 bg-black border-b border-white/[0.12] cursor-pointer hover:bg-white/[0.03] transition-colors select-none"
+        className="flex items-center justify-between px-3 py-2 bg-black border-b border-white/[0.08] cursor-pointer hover:bg-white/[0.02] transition-colors select-none"
       >
         <div className="flex items-center gap-2.5">
-          <button className="text-gray-400">
+          <button className="text-gray-500">
             {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
           </button>
 
           <div className="flex items-center gap-2">
             {getToolIcon(toolName)}
-            <span className="font-bold text-white uppercase tracking-wider text-[11px]">
-              TOOL: {toolName}
+            <span className="text-[11px] text-gray-300">
+              {toolName}
             </span>
           </div>
         </div>
 
-        {/* Status Badge */}
+        {/* Status */}
         <div className="flex items-center gap-2">
           {durationMs !== undefined && durationMs !== null && (
-            <span className="text-[10px] text-gray-500 hidden sm:inline">
-              {durationMs.toFixed(1)}ms
+            <span className="text-[10px] text-gray-600 hidden sm:inline">
+              {durationMs.toFixed(0)}ms
             </span>
           )}
 
           {isRunning && (
-            <div className="flex items-center gap-1.5 px-2 py-0.5 bg-white/10 text-white border border-white/30 text-[10px] uppercase font-bold tracking-wider">
+            <div className="flex items-center gap-1.5 px-2 py-0.5 text-[10px] text-white">
               <span className="w-1.5 h-1.5 bg-white animate-ping" />
-              <span>RUNNING</span>
+              <span>Running</span>
             </div>
           )}
 
           {isCompleted && (
-            <div className="flex items-center gap-1 px-2 py-0.5 bg-white text-black text-[10px] uppercase font-bold tracking-wider">
+            <div className="flex items-center gap-1 px-2 py-0.5 bg-white text-black text-[10px]">
               <Check className="w-3 h-3 stroke-[3]" />
-              <span>DONE</span>
+              <span>Done</span>
             </div>
           )}
 
           {isFailed && (
-            <div className="flex items-center gap-1 px-2 py-0.5 bg-red-600 text-white text-[10px] uppercase font-bold tracking-wider">
+            <div className="flex items-center gap-1 px-2 py-0.5 bg-red-600 text-white text-[10px]">
               <AlertTriangle className="w-3 h-3 stroke-[2.5]" />
-              <span>FAILED</span>
+              <span>Failed</span>
             </div>
           )}
         </div>
@@ -131,11 +131,11 @@ export function ToolCall({ toolCall, toolResult, status = 'completed', error }) 
         <div className="p-3 space-y-2 text-[11px] bg-[#050505] leading-relaxed">
           {/* Input Arguments */}
           <div>
-            <div className="text-[9px] uppercase tracking-widest text-gray-500 mb-1">
-              // INPUT PARAMETERS
+            <div className="text-[10px] text-gray-500 mb-1">
+              Input
             </div>
-            <div className="p-2 bg-black border border-white/[0.08] text-gray-200 overflow-x-auto">
-              <pre className="font-mono">
+            <div className="p-2 bg-black border border-white/[0.06] text-gray-300 overflow-x-auto">
+              <pre className="font-mono text-[11px]">
                 {typeof args === 'object' ? JSON.stringify(args, null, 2) : String(args)}
               </pre>
             </div>
@@ -144,10 +144,10 @@ export function ToolCall({ toolCall, toolResult, status = 'completed', error }) 
           {/* Execution Result */}
           {output !== undefined && output !== null && (
             <div>
-              <div className="text-[9px] uppercase tracking-widest text-gray-500 mb-1">
-                // EXECUTION OUTPUT
+              <div className="text-[10px] text-gray-500 mb-1">
+                Output
               </div>
-              <div className="p-2 bg-black border border-white/[0.08] text-gray-100 overflow-x-auto font-mono">
+              <div className="p-2 bg-black border border-white/[0.06] text-gray-200 overflow-x-auto font-mono text-[11px]">
                 <pre>
                   {typeof output === 'object' ? JSON.stringify(output, null, 2) : String(output)}
                 </pre>
@@ -156,8 +156,8 @@ export function ToolCall({ toolCall, toolResult, status = 'completed', error }) 
               {/* Generated Image/Chart Artifacts */}
               {output?.artifacts && Array.isArray(output.artifacts) && output.artifacts.length > 0 && (
                 <div className="mt-3 space-y-2">
-                  <div className="text-[9px] uppercase tracking-widest text-emerald-400">
-                    // GENERATED ARTIFACTS
+                  <div className="text-[10px] text-gray-500">
+                    Artifacts
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {output.artifacts.map((art) => (
@@ -191,10 +191,10 @@ export function ToolCall({ toolCall, toolResult, status = 'completed', error }) 
           {/* Error Details */}
           {error && (
             <div>
-              <div className="text-[9px] uppercase tracking-widest text-red-400 mb-1">
-                // ERROR
+              <div className="text-[10px] text-red-400 mb-1">
+                Error
               </div>
-              <div className="p-2 bg-red-950/40 border border-red-800 text-red-200 font-mono">
+              <div className="p-2 bg-red-950/30 border border-red-900/50 text-red-300 font-mono text-[11px]">
                 {typeof error === 'object' ? JSON.stringify(error, null, 2) : String(error)}
               </div>
             </div>

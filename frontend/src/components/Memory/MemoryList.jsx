@@ -22,15 +22,15 @@ export function MemoryList({
   return (
     <div className="space-y-4">
       {/* Category Tabs */}
-      <div className="flex items-center gap-1 overflow-x-auto pb-1 border-b border-white/[0.08] scrollbar-none">
+      <div className="flex items-center gap-1 overflow-x-auto pb-1 border-b border-white/[0.06] scrollbar-none">
         {categories.map((cat) => (
           <button
             key={cat.id}
             onClick={() => onSelectCategory(cat.id)}
-            className={`px-3 py-1 font-mono text-xs uppercase tracking-wider transition-colors whitespace-nowrap ${
+            className={`px-3 py-1 text-xs transition-colors whitespace-nowrap ${
               selectedCategory === cat.id
-                ? 'text-white border-b-2 border-white font-bold bg-white/[0.04]'
-                : 'text-gray-400 hover:text-gray-200'
+                ? 'text-white border-b border-white'
+                : 'text-gray-500 hover:text-gray-300'
             }`}
           >
             {cat.label}
@@ -38,17 +38,17 @@ export function MemoryList({
         ))}
       </div>
 
-      {/* Grid of Memory Cards */}
+      {/* Memory Cards */}
       {loading ? (
-        <div className="h-48 flex items-center justify-center font-mono text-xs text-gray-500">
-          Loading memories...
+        <div className="h-48 flex items-center justify-center text-xs text-gray-500">
+          Loading...
         </div>
       ) : memories.length === 0 ? (
-        <div className="h-48 flex flex-col items-center justify-center text-center p-6 border border-dashed border-white/10 font-mono text-gray-500 space-y-2">
-          <BrainCircuit className="w-8 h-8 opacity-40" />
-          <p className="text-xs">No memories stored in this category yet.</p>
+        <div className="h-48 flex flex-col items-center justify-center text-center p-6 border border-dashed border-white/[0.06] text-gray-500 space-y-2">
+          <BrainCircuit className="w-8 h-8 opacity-30" />
+          <p className="text-xs">No memories in this category</p>
           <p className="text-[10px] text-gray-600">
-            Memories are created automatically during conversations or via the create button above.
+            Memories are created automatically during conversations.
           </p>
         </div>
       ) : (
