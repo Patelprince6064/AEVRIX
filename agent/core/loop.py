@@ -147,12 +147,23 @@ class AgentLoop:
                 except Exception as e:
                     logger.warning(f"MemoryManager recall failed (non-fatal): {e}")
 
-            action = await self.action_selector.select_action(
+            action = None
+            streamed_chunks = False
+            async for ev_type, chunk_text, act in self.action_selector.select_action_stream(
                 state=state,
                 context=context,
                 conversation_history=conversation_history,
                 memory_context=memory_context,
-            )
+            ):
+                if ev_type == "chunk" and chunk_text:
+                    streamed_chunks = True
+                    yield AgentEvent(type="chunk", task_id=task.id, content=chunk_text)
+                elif ev_type == "action" and act:
+                    action = act
+
+            if not action:
+                action = Action(type=ActionType.FINAL_RESPONSE, content="Completed execution.")
+
             state.last_action = action
 
             yield AgentEvent(
@@ -259,8 +270,8 @@ class AgentLoop:
                         if s.status in (StepStatus.PENDING, StepStatus.IN_PROGRESS):
                             s.mark_completed(result="Fulfilled in final response")
 
-                # Stream final response content
-                if action.content:
+                # Stream final response content only if not already streamed token-by-token
+                if action.content and not streamed_chunks:
                     yield AgentEvent(type="chunk", task_id=task.id, content=action.content)
 
                 # Post-response memory extraction

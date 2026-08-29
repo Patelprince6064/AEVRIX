@@ -86,6 +86,68 @@ class ActionSelector:
                 reason=f"Action selection failed: {str(e)}",
             )
 
+    async def select_action_stream(
+        self,
+        state: AgentState,
+        context: AgentContext,
+        tools: Optional[List[ToolSchema]] = None,
+        conversation_history: Optional[List[Any]] = None,
+        memory_context: str = "",
+    ):
+        """Stream action generation, yielding text chunks as they arrive from the LLM."""
+        schemas = tools if tools is not None else context.registry.get_schemas()
+        messages = self.prompt_builder.build_context_messages(
+            state=state,
+            conversation_history=conversation_history,
+            tools=schemas,
+            memory_context=memory_context,
+        )
+
+        try:
+            accumulated_text = []
+            tool_calls = []
+
+            async for stream_chunk in context.provider.stream(
+                messages=messages,
+                tools=schemas if schemas else None,
+            ):
+                if stream_chunk.type == "delta" and stream_chunk.content:
+                    accumulated_text.append(stream_chunk.content)
+                    yield ("chunk", stream_chunk.content, None)
+                elif stream_chunk.type == "tool_call" and stream_chunk.tool_call:
+                    tool_calls.append(stream_chunk.tool_call)
+
+            full_content = "".join(accumulated_text)
+
+            if tool_calls:
+                tc = tool_calls[0]
+                action = Action(
+                    type=ActionType.TOOL_CALL,
+                    tool_name=tc.name,
+                    arguments=tc.arguments if isinstance(tc.arguments, dict) else {},
+                    reason=f"Invoking tool '{tc.name}'",
+                )
+                yield ("action", None, action)
+                return
+
+            structured = self._try_parse_structured_action(full_content, schemas)
+            if structured:
+                yield ("action", None, structured)
+                return
+
+            yield ("action", None, Action(type=ActionType.FINAL_RESPONSE, content=full_content))
+
+        except Exception as e:
+            logger.warning(f"Streaming action selection failed, falling back to batch: {e}")
+            fallback_action = await self.select_action(
+                state=state,
+                context=context,
+                tools=tools,
+                conversation_history=conversation_history,
+                memory_context=memory_context,
+            )
+            yield ("action", None, fallback_action)
+
     def _try_parse_structured_action(
         self, content: str, available_tools: Optional[List[ToolSchema]]
     ) -> Optional[Action]:
