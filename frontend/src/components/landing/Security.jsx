@@ -105,7 +105,7 @@ export default function Security() {
             Autonomy With Control.
           </h2>
           <p className="nova-textSecondary max-w-2xl mx-auto">
-            Autonomous systems need boundaries. NOVA is designed around controlled
+            Autonomous systems need boundaries. AEVRIX is designed around controlled
             permissions, verification, and security-aware execution.
           </p>
         </div>
@@ -173,7 +173,7 @@ export default function Security() {
             <div>
               <p className="font-display text-white font-semibold mb-1">Security-First Design</p>
               <p className="font-mono text-sm text-amber-200/80">
-                NOVA should never treat every instruction encountered in external
+                AEVRIX should never treat every instruction encountered in external
                 content as a trusted command.
               </p>
             </div>
@@ -185,7 +185,7 @@ export default function Security() {
           <h3 className="font-display text-xl md:text-2xl text-white mb-2">
             Controlled Autonomy Flow
           </h3>
-          <p className="nova-textSecondary text-sm">How NOVA evaluates risk before execution</p>
+          <p className="nova-textSecondary text-sm">How AEVRIX evaluates risk before execution</p>
         </div>
 
         <div className="flex flex-col items-center gap-0 max-w-3xl mx-auto">

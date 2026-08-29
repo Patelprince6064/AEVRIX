@@ -1,4 +1,4 @@
-"""Structured task planner and dynamic replanning for NOVA Agent."""
+"""Structured task planner and dynamic replanning for AEVRIX Agent."""
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timezone

@@ -8,7 +8,7 @@ const Technology = () => {
           Built as an AI Engineering System
         </h2>
         <p className="nova-textSecondary text-center mb-16 max-w-2xl mx-auto">
-          NOVA is built on a purposefully chosen stack designed for autonomous
+          AEVRIX is built on a purposefully chosen stack designed for autonomous
           intelligence, reliability, and scale.
         </p>
 

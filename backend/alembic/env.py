@@ -1,4 +1,4 @@
-"""Alembic environment configuration for NOVA Agent."""
+"""Alembic environment configuration for AEVRIX Agent."""
 import sys
 import os
 from logging.config import fileConfig

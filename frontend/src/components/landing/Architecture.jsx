@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 
 const ARCH_NODES = [
   { id: 'user', label: 'USER', accent: false },
-  { id: 'nova-ui', label: 'NOVA UI', accent: true },
+  { id: 'nova-ui', label: 'AEVRIX UI', accent: true },
   { id: 'api', label: 'API / GATEWAY', accent: false },
   { id: 'auth', label: 'AUTHENTICATION / SECURITY', accent: false },
   { id: 'context', label: 'CONTEXT MANAGEMENT', accent: true },
@@ -79,7 +79,7 @@ export default function Architecture() {
         {/* Heading */}
         <div className="text-center mb-16 section-reveal">
           <h2 className="font-display text-3xl md:text-4xl text-white mb-4">
-            Inside NOVA
+            Inside AEVRIX
           </h2>
           <p className="text-white/50 max-w-xl mx-auto">
             A modular, multi-agent architecture designed for reliability and depth.
@@ -161,7 +161,7 @@ export default function Architecture() {
           <FlowLine delay={0.3} particleDelay={0} />
 
           {/* NOVA UI */}
-          <ArchNode label="NOVA UI" accent isActive={activeNode === 1} isVisible={visibleNodes.has(1)} />
+          <ArchNode label="AEVRIX UI" accent isActive={activeNode === 1} isVisible={visibleNodes.has(1)} />
 
           <FlowLine delay={0.5} particleDelay={0.5} />
 

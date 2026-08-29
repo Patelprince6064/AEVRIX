@@ -7,7 +7,7 @@ from backend.app.schemas.conversation import MessageSchema
 
 
 class ChatMessageCreate(BaseModel):
-    """Schema for sending a chat message to NOVA."""
+    """Schema for sending a chat message to AEVRIX."""
     conversation_id: str = Field(..., description="ID of the conversation session")
     message: str = Field(..., min_length=1, description="Message content from user")
 

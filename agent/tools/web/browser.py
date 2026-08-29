@@ -1,4 +1,4 @@
-"""Browser Automation Manager and Safe Browser Tools for NOVA Agent."""
+"""Browser Automation Manager and Safe Browser Tools for AEVRIX Agent."""
 import logging
 import time
 from typing import Any, Dict, Optional
@@ -23,7 +23,7 @@ from agent.tools.web.security import (
 
 logger = logging.getLogger("nova.tools.web.browser")
 
-_BROWSER_AGENT_UA = "Mozilla/5.0 (compatible; NOVABot/1.0; +https://nova-agent.ai)"
+_BROWSER_AGENT_UA = "Mozilla/5.0 (compatible; AEVRIXBot/1.0; +https://aevrix.ai)"
 
 
 class BrowserManager:

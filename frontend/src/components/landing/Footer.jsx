@@ -37,7 +37,7 @@ export default function Footer() {
           {/* Brand */}
           <div>
             <Link to="/" className="font-display text-xl font-semibold text-nova-text tracking-tight flex items-center gap-1.5 mb-3">
-              <span className="text-nova-accent">✦</span> NOVA
+              <span className="text-nova-accent">✦</span> AEVRIX
             </Link>
             <p className="text-nova-textSecondary text-sm leading-relaxed">
               Autonomous AI Agent Platform
@@ -110,7 +110,7 @@ export default function Footer() {
         {/* Bottom */}
         <div className="pt-8 border-t border-nova-border flex flex-col md:flex-row items-center justify-between gap-4">
           <span className="font-mono text-xs text-nova-textSecondary">
-            © 2026 NOVA
+            © 2026 AEVRIX
           </span>
           <span className="text-xs text-nova-textSecondary">
             Built for the next generation of AI.

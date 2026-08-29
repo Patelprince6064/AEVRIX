@@ -1,4 +1,4 @@
-"""Abstract base classes and contracts for the NOVA Memory System."""
+"""Abstract base classes and contracts for the AEVRIX Memory System."""
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional

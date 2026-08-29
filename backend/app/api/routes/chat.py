@@ -31,7 +31,7 @@ async def send_chat_message(
     current_user: dict = Depends(get_current_user),
     service: ChatService = Depends(get_chat_service),
 ):
-    """Send a message to NOVA and receive AI response.
+    """Send a message to AEVRIX and receive AI response.
     
     If stream=True (default), returns Server-Sent Events (text/event-stream).
     If stream=False, returns complete ChatResponse JSON.

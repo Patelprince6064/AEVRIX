@@ -1,4 +1,4 @@
-"""Structured logging configuration for NOVA Backend."""
+"""Structured logging configuration for AEVRIX Backend."""
 import logging
 import sys
 import time

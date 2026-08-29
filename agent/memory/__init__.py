@@ -1,4 +1,4 @@
-"""NOVA Memory System public package exports."""
+"""AEVRIX Memory System public package exports."""
 from agent.memory.base import (
     EmbeddingProvider,
     MemoryStore,

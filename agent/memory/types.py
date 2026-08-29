@@ -1,9 +1,9 @@
-"""Enums and type definitions for NOVA Memory System."""
+"""Enums and type definitions for AEVRIX Memory System."""
 from enum import Enum
 
 
 class MemoryType(str, Enum):
-    """Types of memory supported by NOVA."""
+    """Types of memory supported by AEVRIX."""
     WORKING = "working"          # Task-specific temporary working memory
     EPISODIC = "episodic"        # Past interactions, events, decisions
     SEMANTIC = "semantic"        # Stable facts, general knowledge about user/project

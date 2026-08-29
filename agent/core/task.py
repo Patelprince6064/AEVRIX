@@ -1,4 +1,4 @@
-"""Agent Task representation for NOVA Agent."""
+"""Agent Task representation for AEVRIX Agent."""
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone

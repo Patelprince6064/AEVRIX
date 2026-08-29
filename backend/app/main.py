@@ -1,4 +1,4 @@
-"""NOVA Agent FastAPI Main Application."""
+"""AEVRIX Agent FastAPI Main Application."""
 import sys
 import os
 import time
@@ -64,7 +64,7 @@ rate_limiter = RateLimiter()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan manager."""
-    logger.info("Initializing NOVA Agent Backend...")
+    logger.info("Initializing AEVRIX Agent Backend...")
     await init_db()
 
     # Initialize default roles
@@ -74,14 +74,14 @@ async def lifespan(app: FastAPI):
         auth_service = AuthService(session)
         await auth_service.initialize_roles()
 
-    logger.info(f"NOVA Backend ready on {settings.APP_HOST}:{settings.APP_PORT} (Env: {settings.APP_ENV})")
+    logger.info(f"AEVRIX Backend ready on {settings.APP_HOST}:{settings.APP_PORT} (Env: {settings.APP_ENV})")
     yield
-    logger.info("NOVA Backend shutting down...")
+    logger.info("AEVRIX Backend shutting down...")
 
 
 app = FastAPI(
-    title="NOVA Agent API",
-    description="Backend API and Agent orchestration platform for NOVA Agent.",
+    title="AEVRIX Agent API",
+    description="Backend API and Agent orchestration platform for AEVRIX Agent.",
     version="1.0.0",
     lifespan=lifespan,
     docs_url="/docs" if (settings.DEBUG or settings.APP_ENV == "development") else None,
@@ -92,7 +92,7 @@ app = FastAPI(
 async def root():
     """Root endpoint for status check."""
     return {
-        "service": "NOVA Agent API",
+        "service": "AEVRIX Agent API",
         "version": "1.0.0",
         "status": "online",
         "docs_url": "/docs" if (settings.DEBUG or settings.APP_ENV == "development") else None,
@@ -104,7 +104,7 @@ async def health_check_root():
     """Top-level health check endpoint."""
     return {
         "status": "ok",
-        "service": "nova-backend",
+        "service": "aevrix-backend",
     }
 
 

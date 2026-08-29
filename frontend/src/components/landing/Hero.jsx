@@ -199,7 +199,7 @@ export default function Hero() {
               className={`text-nova-textSecondary text-lg md:text-xl max-w-xl leading-relaxed hero-load-hidden ${heroLoaded ? 'hero-load-visible' : ''}`}
               style={{ transitionDelay: '0.4s' }}
             >
-              NOVA is an autonomous AI agent platform that understands objectives,
+              AEVRIX is an autonomous AI agent platform that understands objectives,
               creates plans, uses tools, coordinates intelligent workflows,
               verifies results, and delivers completed work.
             </p>
@@ -213,7 +213,7 @@ export default function Hero() {
                 to="/agent"
                 className="btn-nova-primary inline-flex items-center gap-2 px-7 py-3.5 text-sm font-semibold bg-nova-accent text-white rounded-xl"
               >
-                Launch NOVA
+                Launch AEVRIX
                 <ChevronRight className="w-4 h-4 arrow-animate" />
               </Link>
               <a
@@ -284,7 +284,7 @@ export default function Hero() {
                   <div className="flex items-center gap-2">
                     <Terminal className="w-4 h-4 text-nova-accent" />
                     <span className="font-mono text-xs text-nova-text font-semibold tracking-wide logo-pulse">
-                      ✦ NOVA
+                      ✦ AEVRIX
                     </span>
                   </div>
                   <div className="flex items-center gap-2">

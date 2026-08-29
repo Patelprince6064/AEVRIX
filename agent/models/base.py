@@ -52,7 +52,7 @@ class LLMConnectionError(LLMProviderError):
 
 
 class LLMProvider(ABC):
-    """Abstract interface for all LLM providers in NOVA Agent."""
+    """Abstract interface for all LLM providers in AEVRIX Agent."""
 
     def __init__(self, model: str, **kwargs):
         self.model = model

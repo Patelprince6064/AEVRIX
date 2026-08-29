@@ -1,4 +1,4 @@
-"""Core message representation for Nova Agent."""
+"""Core message representation for AEVRIX Agent."""
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
@@ -29,7 +29,7 @@ class ToolCall:
 
 @dataclass
 class Message:
-    """Core message representation for Nova Agent."""
+    """Core message representation for AEVRIX Agent."""
     role: Role | str
     content: str = ""
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))

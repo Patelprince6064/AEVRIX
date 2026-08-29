@@ -1,4 +1,4 @@
-"""NOVA Agent Core with Autonomous Loop, Planning, and Execution."""
+"""AEVRIX Agent Core with Autonomous Loop, Planning, and Execution."""
 from agent.core.action import Action, ActionType
 from agent.core.action_selector import ActionSelector
 from agent.core.agent import NovaAgent

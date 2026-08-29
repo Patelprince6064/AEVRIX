@@ -1,4 +1,4 @@
-"""MemoryEntry and MemorySource models for NOVA Agent Memory."""
+"""MemoryEntry and MemorySource models for AEVRIX Agent Memory."""
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -56,7 +56,7 @@ class MemorySource:
 
 @dataclass
 class MemoryEntry:
-    """Core memory item representation in NOVA."""
+    """Core memory item representation in AEVRIX."""
     id: str = field(default_factory=generate_uuid)
     user_id: str = "default_user"
     project_id: Optional[str] = None

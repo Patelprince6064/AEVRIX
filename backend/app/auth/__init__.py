@@ -1,4 +1,4 @@
-"""Authentication and authorization module for NOVA Agent."""
+"""Authentication and authorization module for AEVRIX Agent."""
 from backend.app.auth.models import User, APIKey, Role, UserSession, AuditLog
 from backend.app.auth.service import AuthService
 from backend.app.auth.middleware import get_current_user, require_role, check_project_access

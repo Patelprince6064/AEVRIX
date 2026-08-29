@@ -21,7 +21,7 @@ class ToolNotFoundError(ToolRegistryError):
 
 
 class ToolRegistry:
-    """Registry maintaining available tools for NOVA Agent."""
+    """Registry maintaining available tools for AEVRIX Agent."""
 
     def __init__(self):
         self._tools: Dict[str, BaseTool] = {}

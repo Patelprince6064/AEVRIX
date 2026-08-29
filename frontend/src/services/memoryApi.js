@@ -1,5 +1,5 @@
 /**
- * API Service for NOVA Agent Memory & Knowledge Management.
+ * API Service for AEVRIX Agent Memory & Knowledge Management.
  */
 
 const API_BASE = '/api';

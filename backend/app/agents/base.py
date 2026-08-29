@@ -1,4 +1,4 @@
-"""Base agent abstract class, capability enum, and result dataclass for NOVA Phase 8."""
+"""Base agent abstract class, capability enum, and result dataclass for AEVRIX Phase 8."""
 import uuid
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -61,7 +61,7 @@ class AgentResult:
 
 
 class BaseAgent(ABC):
-    """Abstract base class that every specialized NOVA agent must implement."""
+    """Abstract base class that every specialized AEVRIX agent must implement."""
 
     agent_id: str
     name: str

@@ -48,7 +48,7 @@ export default function Memory() {
         </div>
 
         <p className="text-nova-textSecondary text-center text-base leading-relaxed mb-12">
-          NOVA can use relevant context to make future interactions more useful
+          AEVRIX can use relevant context to make future interactions more useful
           while maintaining controlled access to user information.
         </p>
 

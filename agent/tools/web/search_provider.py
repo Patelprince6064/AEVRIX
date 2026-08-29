@@ -128,7 +128,7 @@ class MockSearchProvider(SearchProvider):
                 SearchResult(
                     title="Top Open Source AI Agent Frameworks in 2026",
                     url="https://towardsdatascience.com/top-ai-agent-frameworks-2026",
-                    snippet="Comprehensive breakdown of LangChain, AutoGen, CrewAI, and NOVA Agent architectures, memory systems, and multi-step reasoning capabilities.",
+                    snippet="Comprehensive breakdown of LangChain, AutoGen, CrewAI, and AEVRIX Agent architectures, memory systems, and multi-step reasoning capabilities.",
                     source="towardsdatascience.com",
                     rank=1,
                 ),

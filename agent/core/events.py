@@ -1,4 +1,4 @@
-"""Event system for NOVA Agent loop lifecycle and streaming."""
+"""Event system for AEVRIX Agent loop lifecycle and streaming."""
 import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone

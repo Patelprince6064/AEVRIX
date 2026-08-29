@@ -48,7 +48,7 @@ export function MessageBubble({
       {/* Header */}
       <div className="flex items-center justify-between gap-2 mb-1.5">
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-serif italic text-white">Nova</span>
+          <span className="text-[11px] font-serif italic text-white">AEVRIX</span>
           {message.created_at && (
             <span className="text-[10px] text-gray-600">{formatTime(message.created_at)}</span>
           )}

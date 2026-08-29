@@ -1,4 +1,4 @@
-"""Document Processing Package for NOVA Agent."""
+"""Document Processing Package for AEVRIX Agent."""
 from agent.documents.base import DocumentProcessor, ExtractedDocument
 from agent.documents.csv_doc import CSVDocumentProcessor
 from agent.documents.docx import DOCXDocumentProcessor

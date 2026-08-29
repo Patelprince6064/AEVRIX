@@ -1,4 +1,4 @@
-"""Action model for NOVA Agent normalized decisions."""
+"""Action model for AEVRIX Agent normalized decisions."""
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, Optional

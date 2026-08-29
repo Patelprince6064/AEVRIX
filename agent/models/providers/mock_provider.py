@@ -274,7 +274,7 @@ class MockProvider(LLMProvider):
                 "| :--- | :--- | :--- | :--- |\n"
                 "| **LangGraph** | Stateful cyclical graphs | Directed graph nodes | Checkpointing & Postgres [1] |\n"
                 "| **CrewAI** | Role-playing autonomous crews | Hierarchical & sequential [2] | Task SQLite memory |\n"
-                "| **NOVA Agent** | Decoupled planning & ReAct loops | Modular tool execution & subagents [3] | Async SQLAlchemy session |\n\n"
+                "| **AEVRIX Agent** | Decoupled planning & ReAct loops | Modular tool execution & subagents [3] | Async SQLAlchemy session |\n\n"
                 "All three frameworks offer distinct strengths depending on whether you need graph state machines or autonomous ReAct loops.\n\n"
                 "### Sources\n"
                 "[1] [AutoGen vs CrewAI vs LangGraph](https://blog.langchain.dev/agent-frameworks-comparison) — *langchain.dev*\n"
@@ -349,12 +349,12 @@ class MockProvider(LLMProvider):
 
         if "hello" in content_lower or "hi" in content_lower:
             return (
-                "Hello! I am **NOVA**, an autonomous multi-step AI agent platform. "
+                "Hello! I am **AEVRIX**, an autonomous multi-step AI agent platform. "
                 "I can plan tasks, search the web, read webpages, compare sources, and cite evidence. "
                 "How can I help you?"
             )
 
-        return f"I processed your message: *\"{last_user_msg}\"*\n\nNOVA Autonomous Agent Loop completed the task."
+        return f"I processed your message: *\"{last_user_msg}\"*\n\nAEVRIX Autonomous Agent Loop completed the task."
 
     async def generate(
         self,

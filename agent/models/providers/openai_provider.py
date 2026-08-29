@@ -23,7 +23,7 @@ except ImportError:
 
 
 class OpenAIProvider(LLMProvider):
-    """OpenAI API provider with tool calling for NOVA Agent."""
+    """OpenAI API provider with tool calling for AEVRIX Agent."""
 
     def __init__(
         self,

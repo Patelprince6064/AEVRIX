@@ -65,7 +65,7 @@ export function Sidebar({ isOpen, onClose, onNavigateMemory }) {
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3.5 border-b border-white/[0.12]">
           <div className="flex items-center gap-2.5">
-            <span className="font-serif italic text-lg font-light text-white">Nova</span>
+            <span className="font-serif italic text-lg font-light text-white">AEVRIX</span>
             <span className="font-mono text-[8px] uppercase tracking-[0.2em] text-gray-500">
               Core
             </span>

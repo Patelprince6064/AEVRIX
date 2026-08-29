@@ -1,4 +1,4 @@
-"""NOVA Web Tools, Security, Browser Automation, and Citations Subsystem."""
+"""AEVRIX Web Tools, Security, Browser Automation, and Citations Subsystem."""
 from agent.tools.web.browser import (
     BrowserBackTool,
     BrowserClickTool,

@@ -1,4 +1,4 @@
-"""File Info Tool for NOVA Agent."""
+"""File Info Tool for AEVRIX Agent."""
 import os
 from typing import Any, Dict, Optional
 

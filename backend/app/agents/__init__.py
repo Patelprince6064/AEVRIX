@@ -1,4 +1,4 @@
-"""NOVA Agent Phase 8 – Multi-Agent System package."""
+"""AEVRIX Agent Phase 8 – Multi-Agent System package."""
 from backend.app.agents.base import AgentCapability, AgentResult, BaseAgent
 from backend.app.agents.config import (
     AgentConfig,

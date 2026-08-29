@@ -1,4 +1,4 @@
-"""Web Content Extraction and HTML Cleaning for NOVA Agent."""
+"""Web Content Extraction and HTML Cleaning for AEVRIX Agent."""
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 import logging

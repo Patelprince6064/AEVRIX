@@ -6,7 +6,7 @@ export default function CapabilityStatus() {
     <section className="py-24 section-reveal">
       <div className="max-w-4xl mx-auto px-6">
         <h2 className="font-display text-3xl md:text-4xl text-center text-white font-semibold mb-16">
-          NOVA System Status
+          AEVRIX System Status
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">

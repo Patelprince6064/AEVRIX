@@ -34,7 +34,7 @@ export default function Navbar() {
         {/* Logo */}
         <a href="#" className="font-display text-xl font-semibold text-nova-text tracking-tight flex items-center gap-1.5 group">
           <span className="text-nova-accent logo-pulse transition-all duration-300 group-hover:scale-110 group-hover:text-nova-accentDeep">✦</span>
-          <span className="transition-colors duration-300 group-hover:text-white">NOVA</span>
+          <span className="transition-colors duration-300 group-hover:text-white">AEVRIX</span>
         </a>
 
         {/* Desktop Navigation */}
@@ -58,7 +58,7 @@ export default function Navbar() {
             to="/agent"
             className="btn-nova-primary inline-flex items-center gap-2 px-5 py-2 text-sm font-medium bg-nova-accent text-white rounded-lg"
           >
-            Launch NOVA
+            Launch AEVRIX
             <span className="text-white/70 transition-transform duration-300 group-hover:translate-x-1">→</span>
           </Link>
         </div>
@@ -103,7 +103,7 @@ export default function Navbar() {
                 onClick={() => setMobileOpen(false)}
                 className="btn-nova-primary flex items-center justify-center gap-2 w-full px-5 py-2.5 text-sm font-medium bg-nova-accent text-white rounded-lg"
               >
-                Launch NOVA <span className="text-white/70">→</span>
+                Launch AEVRIX <span className="text-white/70">→</span>
               </Link>
             </div>
           </div>

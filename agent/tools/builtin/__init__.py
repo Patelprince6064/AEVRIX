@@ -1,4 +1,4 @@
-"""Built-in tools factory for NOVA Agent."""
+"""Built-in tools factory for AEVRIX Agent."""
 from agent.tools.builtin.calculator import CalculatorTool
 from agent.tools.builtin.current_time import CurrentTimeTool
 from agent.tools.builtin.text_tools import TextStatsTool

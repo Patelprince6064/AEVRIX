@@ -25,7 +25,7 @@ class ToolCategory(str, Enum):
 
 
 class BaseTool(ABC):
-    """Abstract base class for all tools in NOVA Agent."""
+    """Abstract base class for all tools in AEVRIX Agent."""
 
     name: str = ""
     description: str = ""

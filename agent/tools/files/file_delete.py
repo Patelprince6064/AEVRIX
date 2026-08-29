@@ -1,4 +1,4 @@
-"""File Delete Tool for NOVA Agent."""
+"""File Delete Tool for AEVRIX Agent."""
 import os
 from typing import Any, Dict, Optional
 

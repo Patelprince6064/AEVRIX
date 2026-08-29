@@ -59,7 +59,7 @@ export default function MultiAgent() {
             <svg className="w-4 h-4 text-nova-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
             </svg>
-            <span className="font-mono text-sm tracking-wider text-nova-accent font-semibold">NOVA</span>
+            <span className="font-mono text-sm tracking-wider text-nova-accent font-semibold">AEVRIX</span>
           </div>
 
           <div className="ma-flow-line hidden sm:block" />
@@ -120,7 +120,7 @@ export default function MultiAgent() {
 
         {/* Description */}
         <p className="text-center text-nova-textSecondary text-sm md:text-base mt-14 max-w-xl mx-auto leading-relaxed">
-          Instead of forcing one agent to handle every task, NOVA can divide complex work into specialized responsibilities.
+          Instead of forcing one agent to handle every task, AEVRIX can divide complex work into specialized responsibilities.
         </p>
 
         {/* In Development Badge */}

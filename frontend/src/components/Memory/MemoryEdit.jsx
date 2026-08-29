@@ -70,7 +70,7 @@ export function MemoryEdit({ isOpen, onClose, onSave, memory }) {
             rows={4}
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="e.g. Project NOVA uses PostgreSQL database."
+            placeholder="e.g. Project AEVRIX uses PostgreSQL database."
             className="w-full p-2.5 bg-[#050505] border border-white/[0.08] text-white placeholder:text-gray-600 focus:outline-none focus:border-white/[0.2] leading-relaxed resize-none"
           />
         </div>

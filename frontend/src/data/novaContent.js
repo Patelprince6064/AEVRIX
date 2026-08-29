@@ -252,32 +252,32 @@ export const TECHNOLOGY_STACK = {
 
 export const FAQ_ITEMS = [
   {
-    question: "What is NOVA?",
-    answer: "NOVA is an autonomous AI agent platform designed to transform natural-language goals into controlled multi-step task execution."
+    question: "What is AEVRIX?",
+    answer: "AEVRIX is an autonomous AI agent platform designed to transform natural-language goals into controlled multi-step task execution."
   },
   {
-    question: "Is NOVA just another chatbot?",
-    answer: "No. NOVA is designed around planning, tool use, execution, verification, and automation."
+    question: "Is AEVRIX just another chatbot?",
+    answer: "No. AEVRIX is designed around planning, tool use, execution, verification, and automation."
   },
   {
-    question: "Can NOVA use tools?",
+    question: "Can AEVRIX use tools?",
     answer: "Yes, where supported and authorized."
   },
   {
-    question: "Can NOVA remember information?",
-    answer: "NOVA includes memory capabilities for relevant context."
+    question: "Can AEVRIX remember information?",
+    answer: "AEVRIX includes memory capabilities for relevant context."
   },
   {
-    question: "Can NOVA work with private documents?",
+    question: "Can AEVRIX work with private documents?",
     answer: "This is part of the RAG/file-processing roadmap."
   },
   {
-    question: "Is NOVA fully autonomous?",
-    answer: "NOVA is designed for controlled autonomy. Sensitive operations require appropriate permissions or approval."
+    question: "Is AEVRIX fully autonomous?",
+    answer: "AEVRIX is designed for controlled autonomy. Sensitive operations require appropriate permissions or approval."
   },
   {
-    question: "Is NOVA production-ready?",
-    answer: "NOVA is currently in active development with core capabilities available."
+    question: "Is AEVRIX production-ready?",
+    answer: "AEVRIX is currently in active development with core capabilities available."
   }
 ];
 

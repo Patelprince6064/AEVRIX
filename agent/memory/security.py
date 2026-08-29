@@ -1,4 +1,4 @@
-"""Security, secret detection, and privacy validation for NOVA Memory System."""
+"""Security, secret detection, and privacy validation for AEVRIX Memory System."""
 import re
 from dataclasses import dataclass
 from typing import List, Tuple

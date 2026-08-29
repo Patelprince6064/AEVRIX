@@ -1,4 +1,4 @@
-"""Observation model for NOVA Agent actions and tool results."""
+"""Observation model for AEVRIX Agent actions and tool results."""
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone

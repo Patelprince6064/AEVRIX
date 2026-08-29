@@ -1,1 +1,1 @@
-"""NOVA Backend App Package."""
+"""AEVRIX Backend App Package."""

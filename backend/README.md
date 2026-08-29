@@ -1,6 +1,6 @@
-# NOVA Backend Service
+# AEVRIX Backend Service
 
-FastAPI-powered asynchronous backend for NOVA Agent.
+FastAPI-powered asynchronous backend for AEVRIX Agent.
 
 ## Features
 - **Clean Separation of Concerns**: Agent logic is isolated from HTTP routes.

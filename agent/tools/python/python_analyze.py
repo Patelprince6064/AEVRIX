@@ -1,4 +1,4 @@
-"""Python Data Analysis Tool for NOVA Agent."""
+"""Python Data Analysis Tool for AEVRIX Agent."""
 import os
 from typing import Any, Dict, List, Optional
 

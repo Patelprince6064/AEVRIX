@@ -1,4 +1,4 @@
-"""Source Tracking and Citation Management for NOVA Agent."""
+"""Source Tracking and Citation Management for AEVRIX Agent."""
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import re

@@ -1,5 +1,5 @@
 /**
- * Computer Use API Service for NOVA Agent frontend.
+ * Computer Use API Service for AEVRIX Agent frontend.
  */
 
 const API_BASE = '/api';

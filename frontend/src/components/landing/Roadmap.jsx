@@ -32,7 +32,7 @@ const Roadmap = () => {
     <section id="roadmap" className="py-24 section-reveal">
       <div className="max-w-6xl mx-auto">
         <h2 className="font-display text-3xl md:text-4xl text-center mb-4">
-          Where NOVA Goes Next
+          Where AEVRIX Goes Next
         </h2>
         <p className="nova-textSecondary text-center mb-16 max-w-2xl mx-auto">
           A transparent view of what is available today and what is coming soon.

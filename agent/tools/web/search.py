@@ -1,4 +1,4 @@
-"""Web Search Tool for NOVA Agent."""
+"""Web Search Tool for AEVRIX Agent."""
 import logging
 import time
 from typing import Any, Dict, List, Optional
@@ -19,7 +19,7 @@ logger = logging.getLogger("nova.tools.web.search_tool")
 
 
 class WebSearchTool(BaseTool):
-    """Tool enabling NOVA Agent to query the internet and return normalized search results."""
+    """Tool enabling AEVRIX Agent to query the internet and return normalized search results."""
 
     name = "web_search"
     description = (

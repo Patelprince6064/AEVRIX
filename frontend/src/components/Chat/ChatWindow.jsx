@@ -42,7 +42,7 @@ export function ChatWindow({ onToggleSidebar }) {
 
         <div className="hidden sm:flex items-center gap-2.5">
           <span className="font-serif italic text-lg font-light text-white tracking-wide">
-            Nova
+            AEVRIX
           </span>
           {isStreaming && (
             <div className="flex items-center gap-1.5">

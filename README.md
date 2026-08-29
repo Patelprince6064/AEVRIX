@@ -1,11 +1,11 @@
-# NOVA Agent — Production AI Agent Platform
+# AEVRIX — Autonomous AI Agent
 
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-18+-61DAFB?logo=react&logoColor=black)](https://reactjs.org/)
 [![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-3.4+-38B2AC?logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> **NOVA Agent** is a production-grade AI Agent platform that combines conversational AI, autonomous agents, multi-agent orchestration, workflows, computer use, and advanced intelligence features.
+> **AEVRIX** is an autonomous AI Agent platform designed to transform natural-language goals into controlled multi-step task execution, combining conversational AI, autonomous agents, multi-agent orchestration, workflows, computer use, and advanced intelligence features.
 
 ---
 
@@ -94,7 +94,7 @@ User Response
 ## Project Structure
 
 ```text
-NOVA/
+AEVRIX/
 │
 ├── frontend/                     # React + Vite Frontend
 │   ├── src/
@@ -145,7 +145,7 @@ NOVA/
 1. **Clone Repository**
    ```bash
    git clone <repository-url>
-   cd nova-agent
+    cd aevrix-agent
    ```
 
 2. **Configure Environment**

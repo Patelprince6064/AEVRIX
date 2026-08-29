@@ -164,7 +164,7 @@ export default function AutonomousDemo() {
             {/* Task ID */}
             <div className="flex items-center justify-between font-mono text-xs md:text-sm">
               <span className="text-neutral-500">Task ID</span>
-              <span className="text-neutral-300 tracking-wider">NOVA-7F29A</span>
+              <span className="text-neutral-300 tracking-wider">AEVRIX-7F29A</span>
             </div>
 
             {/* Status */}

@@ -5,7 +5,7 @@ export default function RAG() {
     { icon: "🧠", label: "Embeddings" },
     { icon: "🔍", label: "Vector Search" },
     { icon: "🔗", label: "Relevant Context" },
-    { icon: "⚡", label: "NOVA" },
+    { icon: "⚡", label: "AEVRIX" },
   ];
 
   return (
@@ -58,7 +58,7 @@ export default function RAG() {
         </div>
 
         <p className="text-nova-textSecondary text-center text-base leading-relaxed">
-          RAG will enable NOVA to work with project documents, PDFs, knowledge
+          RAG will enable AEVRIX to work with project documents, PDFs, knowledge
           bases, internal documentation, and structured project knowledge.
         </p>
       </div>

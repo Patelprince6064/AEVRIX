@@ -1,4 +1,4 @@
-"""Chat Service coordinating FastAPI, NovaAgent, Planning, Tool Execution, and Persistence."""
+"""Chat Service coordinating FastAPI, AevrixAgent, Planning, Tool Execution, and Persistence."""
 import asyncio
 import json
 import time
@@ -177,7 +177,7 @@ class ChatService:
 
         # 5. Extract and store memories from turn
         try:
-            turn_text = f"User: {data.message.strip()}\nNOVA: {response_msg.content}"
+            turn_text = f"User: {data.message.strip()}\nAEVRIX: {response_msg.content}"
             await self.memory_service.extract_and_store(
                 user_id="default_user",
                 conversation_turn=turn_text,

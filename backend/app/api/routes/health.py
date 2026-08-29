@@ -9,5 +9,5 @@ async def health_check():
     """Health check endpoint to verify backend service readiness."""
     return {
         "status": "ok",
-        "service": "nova-backend",
+        "service": "aevrix-backend",
     }

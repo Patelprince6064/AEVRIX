@@ -38,11 +38,11 @@ export function MessageList({
     return (
       <div className="flex-1 flex flex-col justify-center px-4 md:px-12 py-10 max-w-3xl mx-auto w-full animate-fade-in">
         <h1 className="font-serif text-3xl sm:text-4xl font-light text-white mb-3">
-          What can NOVA help you with?
+          What can AEVRIX help you with?
         </h1>
 
         <p className="text-sm text-gray-400 max-w-lg mb-10 leading-relaxed">
-          Give NOVA a goal. It can plan, reason, use tools, and verify results.
+          Give AEVRIX a goal. It can plan, reason, use tools, and verify results.
         </p>
 
         {/* Quick Actions */}

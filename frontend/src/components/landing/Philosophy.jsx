@@ -50,7 +50,7 @@ export default function Philosophy() {
         {/* Headline */}
         <div className="text-center">
           <h2 className="font-display font-bold text-3xl md:text-4xl leading-tight tracking-tight">
-            AI Has Learned to Answer. NOVA Is{' '}
+            AI Has Learned to Answer. AEVRIX Is{' '}
             <span className="nova-accent-text">Built to Act</span>
           </h2>
         </div>
@@ -79,7 +79,7 @@ export default function Philosophy() {
           {/* RIGHT — NOVA */}
           <div className="space-y-6">
             <p className="text-xs uppercase tracking-[0.2em] font-bold text-nova-accent">
-              NOVA
+              AEVRIX
             </p>
             <div className="nova-card rounded-2xl p-8 flex flex-col items-center border-accent/20 relative overflow-hidden">
               {/* Animated glow background */}
@@ -136,7 +136,7 @@ export default function Philosophy() {
         {/* Below paragraph */}
         <p className="text-nova-textSecondary text-base md:text-lg leading-relaxed max-w-3xl mx-auto text-center">
           Complex work often requires research, tools, files, code, analysis,
-          verification, and multiple steps. NOVA is designed to coordinate those
+          verification, and multiple steps. AEVRIX is designed to coordinate those
           capabilities around a single objective.
         </p>
       </div>

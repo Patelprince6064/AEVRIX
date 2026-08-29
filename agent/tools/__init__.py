@@ -1,4 +1,4 @@
-"""NOVA Agent Tool System Package."""
+"""AEVRIX Agent Tool System Package."""
 from agent.tools.base import BaseTool
 from agent.tools.context import ToolContext
 from agent.tools.executor import ToolExecutor

@@ -9,7 +9,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """NOVA Backend Settings."""
+    """AEVRIX Backend Settings."""
 
     APP_ENV: str = "development"
     APP_HOST: str = "0.0.0.0"

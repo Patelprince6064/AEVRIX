@@ -19,7 +19,7 @@ logger = logging.getLogger("nova.agent.loop")
 
 
 class AgentLoop:
-    """Central multi-step autonomous execution loop for NOVA Agent."""
+    """Central multi-step autonomous execution loop for AEVRIX Agent."""
 
     def __init__(
         self,
@@ -277,7 +277,7 @@ class AgentLoop:
                 # Post-response memory extraction
                 if context.memory_service and action.content:
                     try:
-                        turn_text = f"User: {task.user_goal}\nNOVA: {action.content}"
+                        turn_text = f"User: {task.user_goal}\nAEVRIX: {action.content}"
                         await context.memory_service.extract_and_store(
                             user_id=context.user_id,
                             conversation_turn=turn_text,

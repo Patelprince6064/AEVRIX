@@ -39,7 +39,7 @@ export default function CTA() {
       <div className="relative z-10 max-w-4xl mx-auto px-6 text-center">
         {/* Main headline */}
         <h2 className="font-display font-bold text-4xl md:text-5xl lg:text-6xl text-white mb-6">
-          Give NOVA a Goal.
+          Give AEVRIX a Goal.
         </h2>
 
         {/* Subheading */}
@@ -53,7 +53,7 @@ export default function CTA() {
             to="/agent"
             className="btn-nova-primary inline-flex items-center gap-2 px-8 py-4 text-base font-semibold bg-nova-accent text-white rounded-xl group"
           >
-            Launch NOVA
+            Launch AEVRIX
             <span className="text-lg transition-transform duration-300 group-hover:translate-x-1">→</span>
           </Link>
           <a

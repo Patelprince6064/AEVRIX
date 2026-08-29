@@ -1,4 +1,4 @@
-"""Isolated Prompt Builder for NOVA Agent autonomous loop."""
+"""Isolated Prompt Builder for AEVRIX Agent autonomous loop."""
 import json
 from typing import List, Optional
 
@@ -13,7 +13,7 @@ class PromptBuilder:
     """Constructs structured, decoupled system and context prompts for the agent loop."""
 
     SYSTEM_INSTRUCTIONS = (
-        "You are NOVA, an advanced autonomous AI agent with multi-step reasoning, dynamic planning, and tool execution capabilities.\n"
+        "You are AEVRIX, an advanced autonomous AI agent with multi-step reasoning, dynamic planning, and tool execution capabilities.\n"
         "You operate in an Agent Loop where you decide on discrete actions step by step until the user's goal is fully accomplished."
     )
 

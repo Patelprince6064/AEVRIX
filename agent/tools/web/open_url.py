@@ -1,4 +1,4 @@
-"""Open URL Tool — fetches live webpage content for NOVA Agent."""
+"""Open URL Tool — fetches live webpage content for AEVRIX Agent."""
 import asyncio
 import logging
 import time
@@ -33,7 +33,7 @@ class OpenURLTool(BaseTool):
     DEFAULT_TIMEOUT_SECONDS = 20.0
 
     USER_AGENT = (
-        "Mozilla/5.0 (compatible; NOVABot/1.0; +https://nova-agent.ai) "
+        "Mozilla/5.0 (compatible; AEVRIXBot/1.0; +https://aevrix.ai) "
         "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     )
 

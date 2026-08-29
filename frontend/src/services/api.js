@@ -1,5 +1,5 @@
 /**
- * API Service for NOVA Agent backend with Tool Calling SSE support.
+ * API Service for AEVRIX Agent backend with Tool Calling SSE support.
  */
 
 const API_BASE = '/api';

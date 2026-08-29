@@ -1,4 +1,4 @@
-"""Web Security and SSRF Protection Layer for NOVA Agent.
+"""Web Security and SSRF Protection Layer for AEVRIX Agent.
 
 Guarantees:
 - Protocol validation (only http and https allowed).

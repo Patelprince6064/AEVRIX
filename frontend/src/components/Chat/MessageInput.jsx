@@ -142,8 +142,8 @@ export function MessageInput({
             disabled={disabled}
             placeholder={
               isStreaming
-                ? 'NOVA is working...'
-                : 'Give NOVA a goal...'
+                ? 'AEVRIX is working...'
+                : 'Give AEVRIX a goal...'
             }
             className="flex-1 max-h-48 min-h-[36px] py-1.5 bg-transparent text-sm text-white placeholder:text-gray-600 resize-none focus:outline-none leading-relaxed"
           />
@@ -175,7 +175,7 @@ export function MessageInput({
         <div className="flex items-center justify-between pt-2 px-1">
           <div className="flex items-center gap-2 text-[10px] text-gray-600">
             <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
-            <span>NOVA Ready</span>
+            <span>AEVRIX Ready</span>
           </div>
           <span className="hidden sm:inline text-[10px] text-gray-600">
             Enter to send · Shift+Enter for newline

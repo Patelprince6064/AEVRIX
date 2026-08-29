@@ -1,4 +1,4 @@
-"""SQLAlchemy database models for NOVA Agent."""
+"""SQLAlchemy database models for AEVRIX Agent."""
 import uuid
 from datetime import datetime, timezone
 from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, String, Text

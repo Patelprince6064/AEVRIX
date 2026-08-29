@@ -1,4 +1,4 @@
-"""NOVA Agent Core with Autonomous AgentLoop, Planning, and Execution Guards."""
+"""AEVRIX Agent Core with Autonomous AgentLoop, Planning, and Execution Guards."""
 import logging
 from typing import Any, AsyncIterator, Dict, List, Optional
 
@@ -18,7 +18,7 @@ from agent.tools.registry import ToolRegistry
 logger = logging.getLogger("nova.agent")
 
 DEFAULT_SYSTEM_PROMPT = (
-    "You are NOVA, an intelligent, tool-capable AI assistant platform. "
+    "You are AEVRIX, an intelligent, tool-capable AI assistant platform. "
     "You have access to tools for: mathematical calculations, retrieving real-time dates/timezones, and analyzing text. "
     "\n\n"
     "TOOL USE RULES — follow these strictly:\n"
@@ -33,7 +33,7 @@ DEFAULT_SYSTEM_PROMPT = (
 
 
 class NovaAgent:
-    """Central agent orchestrator for NOVA Agent with autonomous Agent Loop and Planning."""
+    """Central agent orchestrator for AEVRIX Agent with autonomous Agent Loop and Planning."""
 
     def __init__(
         self,

@@ -69,7 +69,7 @@ export default function Verification() {
         </div>
 
         <p className="text-nova-textSecondary text-base md:text-lg leading-relaxed text-center">
-          NOVA is designed to validate important outputs rather than blindly trust the first generated response.
+          AEVRIX is designed to validate important outputs rather than blindly trust the first generated response.
         </p>
       </div>
     </section>

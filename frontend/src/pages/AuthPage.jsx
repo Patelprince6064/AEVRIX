@@ -100,7 +100,7 @@ export function AuthPage() {
             <Sparkles className="w-4.5 h-4.5 text-white" />
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="font-display text-2xl font-bold text-white tracking-tight">NOVA</span>
+            <span className="font-display text-2xl font-bold text-white tracking-tight">AEVRIX</span>
             <span className="font-mono text-[9px] uppercase tracking-[0.15em] text-black bg-white/90 px-2 py-0.5 font-bold rounded">
               CORE
             </span>
@@ -214,7 +214,7 @@ export function AuthPage() {
                   <input
                     type="email"
                     required
-                    placeholder="operator@nova.ai"
+                    placeholder="operator@aevrix.ai"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full pl-10 pr-4 py-3 bg-black/40 border border-white/[0.08] rounded-xl text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-violet-500/50 focus:ring-1 focus:ring-violet-500/20 focus:bg-black/60 transition-all duration-300"
@@ -403,7 +403,7 @@ export function AuthPage() {
       <footer className={`relative z-10 w-full flex items-center justify-between px-6 sm:px-10 py-4 border-t border-white/[0.06] text-[10px] font-mono text-zinc-600 transition-all duration-700 delay-500 ${isLoaded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
         <div className="flex items-center gap-2">
           <span className="w-1.5 h-1.5 rounded-full bg-violet-500 animate-pulse" />
-          NOVA AUTONOMOUS FRAMEWORK v2.4.0
+          AEVRIX AUTONOMOUS FRAMEWORK v2.4.0
         </div>
         <div className="flex items-center gap-6">
           <a href="#terms" className="hover:text-zinc-400 transition-colors">SECURITY PROTOCOLS</a>
