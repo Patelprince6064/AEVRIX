@@ -22,6 +22,13 @@ async function apiRequest(path, options = {}, isGuest = false) {
   });
 
   if (!response.ok) {
+    if (response.status === 401) {
+      localStorage.removeItem('nova_token');
+      localStorage.removeItem('nova_user');
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
+    }
     const error = await response.json().catch(() => ({ error: { message: 'Request failed' } }));
     let msg = 'Request failed';
     if (error.error?.message) {

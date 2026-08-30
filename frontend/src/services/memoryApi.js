@@ -14,6 +14,14 @@ export class MemoryApiError extends Error {
   }
 }
 
+function handleAuthError() {
+  localStorage.removeItem('nova_token');
+  localStorage.removeItem('nova_user');
+  if (window.location.pathname !== '/login') {
+    window.location.href = '/login';
+  }
+}
+
 async function request(endpoint, options = {}) {
   const url = `${API_BASE}${endpoint}`;
   const defaultHeaders = {
@@ -42,6 +50,9 @@ async function request(endpoint, options = {}) {
 
   if (!response.ok) {
     const errorInfo = data?.error || {};
+    if (response.status === 401) {
+      handleAuthError();
+    }
     throw new MemoryApiError(
       errorInfo.message || `Request failed with status ${response.status}`,
       response.status,

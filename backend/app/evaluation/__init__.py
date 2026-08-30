@@ -1,4 +1,5 @@
 """Phase 7: Self-Evaluation, Verification, Reflection & Quality Control."""
+from backend.app.evaluation.consistency import ConsistencyChecker
 from backend.app.evaluation.critic import Critic
 from backend.app.evaluation.evaluator import TaskEvaluator
 from backend.app.evaluation.evidence import EvidenceCollector
