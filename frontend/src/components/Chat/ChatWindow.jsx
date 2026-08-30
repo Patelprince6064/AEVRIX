@@ -1,10 +1,10 @@
 import React from 'react';
-import { Menu, AlertTriangle } from 'lucide-react';
+import { PanelLeftOpen, PanelLeftClose, AlertTriangle } from 'lucide-react';
 import { MessageList } from './MessageList';
 import { MessageInput } from './MessageInput';
 import { useChat } from '../../hooks/useChat';
 
-export function ChatWindow({ onToggleSidebar }) {
+export function ChatWindow({ isSidebarOpen, onToggleSidebar }) {
   const {
     conversation,
     messages,
@@ -24,13 +24,17 @@ export function ChatWindow({ onToggleSidebar }) {
     <main className="flex-1 flex flex-col h-full bg-black overflow-hidden relative">
       {/* Header */}
       <header className="h-14 flex items-center justify-between px-4 md:px-8 border-b border-white/[0.12] bg-black shrink-0">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           <button
             onClick={onToggleSidebar}
-            className="p-1.5 text-gray-400 hover:text-white border border-white/20 hover:border-white md:hidden"
-            title="Toggle sidebar"
+            className="p-1.5 text-gray-400 hover:text-white border border-white/20 hover:border-white/40 transition-colors"
+            title={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'}
           >
-            <Menu className="w-4 h-4" />
+            {isSidebarOpen ? (
+              <PanelLeftClose className="w-4 h-4" />
+            ) : (
+              <PanelLeftOpen className="w-4 h-4" />
+            )}
           </button>
 
           <div className="flex items-center gap-3">

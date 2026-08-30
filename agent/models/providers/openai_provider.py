@@ -46,6 +46,33 @@ class OpenAIProvider(LLMProvider):
             timeout=timeout,
         )
 
+    @staticmethod
+    def _reconstruct_tool_name(chunks: list[str]) -> str:
+        """Reconstruct tool name from streaming chunks, handling duplicates and partials."""
+        if not chunks:
+            return ""
+        if len(chunks) == 1:
+            return chunks[0]
+
+        # Find the longest chunk (most complete name)
+        longest = max(chunks, key=len)
+
+        # If any chunk equals the longest, the API sent the full name repeatedly
+        if chunks.count(longest) > 1:
+            return longest
+
+        # Try building by concatenation
+        result = ""
+        for chunk in chunks:
+            if not result:
+                result = chunk
+            elif chunk.startswith(result):
+                result = chunk
+            elif not result.endswith(chunk):
+                result += chunk
+
+        return result
+
     def _format_messages(self, messages: List[Message]) -> List[dict]:
         """Convert internal Message representations to OpenAI API message dicts."""
         formatted = []
@@ -182,15 +209,21 @@ class OpenAIProvider(LLMProvider):
                         if idx not in accumulated_tool_calls:
                             accumulated_tool_calls[idx] = {
                                 "id": tc_chunk.id or f"call_{idx}",
-                                "name": tc_chunk.function.name or "",
+                                "name": "",
+                                "name_chunks": [],
                                 "arguments_str": "",
                             }
                         if tc_chunk.id:
                             accumulated_tool_calls[idx]["id"] = tc_chunk.id
                         if tc_chunk.function and tc_chunk.function.name:
-                            accumulated_tool_calls[idx]["name"] += tc_chunk.function.name
+                            accumulated_tool_calls[idx]["name_chunks"].append(tc_chunk.function.name)
                         if tc_chunk.function and tc_chunk.function.arguments:
                             accumulated_tool_calls[idx]["arguments_str"] += tc_chunk.function.arguments
+
+            # Reconstruct tool call names from accumulated chunks
+            if accumulated_tool_calls:
+                for idx, tc_data in accumulated_tool_calls.items():
+                    tc_data["name"] = self._reconstruct_tool_name(tc_data["name_chunks"])
 
             # If tool calls were accumulated, emit them
             if accumulated_tool_calls:

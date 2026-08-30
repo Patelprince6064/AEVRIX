@@ -36,7 +36,7 @@ export function MessageList({
 
   if (messages.length === 0 && !isStreaming) {
     return (
-      <div className="flex-1 flex flex-col justify-center px-4 md:px-12 py-10 max-w-3xl mx-auto w-full animate-fade-in">
+      <div className="flex-1 flex flex-col items-center justify-center px-4 md:px-12 py-10 max-w-3xl mx-auto w-full animate-fade-in text-center">
         <h1 className="font-serif text-3xl sm:text-4xl font-light text-white mb-3">
           What can AEVRIX help you with?
         </h1>

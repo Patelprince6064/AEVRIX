@@ -75,11 +75,11 @@ class ActionSelector:
 
         except Exception as e:
             logger.error(f"ActionSelector error: {str(e)}")
-            # If consecutive errors, return final response with explanation
+            error_msg = f"I encountered an issue connecting to the AI provider. Please check your API key and model configuration. (Error: {str(e)[:200]})"
             if state.consecutive_retries >= context.config.max_retries_per_action:
                 return Action(
                     type=ActionType.FINAL_RESPONSE,
-                    content="I encountered an issue selecting the next step and could not complete the operation safely.",
+                    content=error_msg,
                 )
             return Action(
                 type=ActionType.REPLAN,
@@ -138,15 +138,23 @@ class ActionSelector:
             yield ("action", None, Action(type=ActionType.FINAL_RESPONSE, content=full_content))
 
         except Exception as e:
-            logger.warning(f"Streaming action selection failed, falling back to batch: {e}")
-            fallback_action = await self.select_action(
-                state=state,
-                context=context,
-                tools=tools,
-                conversation_history=conversation_history,
-                memory_context=memory_context,
-            )
-            yield ("action", None, fallback_action)
+            logger.error(f"Streaming action selection failed, falling back to batch: {e}")
+            try:
+                fallback_action = await self.select_action(
+                    state=state,
+                    context=context,
+                    tools=tools,
+                    conversation_history=conversation_history,
+                    memory_context=memory_context,
+                )
+                yield ("action", None, fallback_action)
+            except Exception as batch_err:
+                logger.error(f"Batch fallback also failed: {batch_err}")
+                error_msg = f"I'm unable to generate a response right now. Please check your API configuration and try again. (Error: {str(e)[:200]})"
+                yield ("action", None, Action(
+                    type=ActionType.FINAL_RESPONSE,
+                    content=error_msg,
+                ))
 
     def _try_parse_structured_action(
         self, content: str, available_tools: Optional[List[ToolSchema]]

@@ -203,9 +203,15 @@ class AgentLoop:
                         "Forcing final synthesis to avoid infinite loop."
                     )
                     # Build a synthesis action from accumulated observations
-                    obs_summary = "\n".join(
-                        f"- Step {o.step_number}: {o.output}" for o in state.observations[-MAX_SAME_TOOL:]
-                    )
+                    obs_lines = []
+                    for o in state.observations[-MAX_SAME_TOOL:]:
+                        if o.success and o.output is not None:
+                            obs_lines.append(f"- Step {o.step_number}: {o.output}")
+                        elif o.error:
+                            obs_lines.append(f"- Step {o.step_number} (failed): {o.error}")
+                        else:
+                            obs_lines.append(f"- Step {o.step_number}: No result")
+                    obs_summary = "\n".join(obs_lines)
                     synth_content = (
                         f"Based on my research, here is what I found:\n\n{obs_summary}\n\n"
                         "I've gathered sufficient information to answer your question."
@@ -300,8 +306,20 @@ class AgentLoop:
             elif action.type == ActionType.REPLAN or (not observation.success and context.config.enable_replanning):
                 state.consecutive_retries += 1
                 if state.consecutive_retries > context.config.max_retries_per_action:
-                    logger.warning(f"Exceeded max retries per action ({context.config.max_retries_per_action})")
-                    # Force final response on next iteration or conclude gracefully
+                    logger.warning(f"Exceeded max retries per action ({context.config.max_retries_per_action}). Forcing completion.")
+                    error_msg = f"Unable to complete the task after {context.config.max_retries_per_action} attempts. Last error: {observation.error or 'Unknown error'}"
+                    state.update_status(TaskStatus.FAILED)
+                    task.mark_failed()
+                    yield AgentEvent(type="chunk", task_id=task.id, content=error_msg)
+                    yield AgentEvent(
+                        type="agent_failed",
+                        task_id=task.id,
+                        content=error_msg,
+                        error={"code": "MAX_RETRIES_EXCEEDED", "message": error_msg},
+                        status=TaskStatus.FAILED.value,
+                    )
+                    yield AgentEvent(type="message_complete", task_id=task.id)
+                    return
                 else:
                     yield AgentEvent(type="retry_start", task_id=task.id, step_number=step_num)
                     if state.current_plan:
