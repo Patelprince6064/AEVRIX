@@ -73,8 +73,11 @@ export function Sidebar({ isOpen, onClose, onNavigateMemory }) {
           {/* Header */}
           <div className="h-14 flex items-center justify-between px-4 border-b border-white/[0.12] shrink-0">
             <div className="flex items-center gap-2.5">
-              <span className="font-serif italic text-lg font-light text-white">AEVRIX</span>
-              <span className="font-mono text-[8px] uppercase tracking-[0.2em] text-gray-500">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-500 to-purple-700 flex items-center justify-center p-1">
+                <img src="/logo.png?v=2" alt="AEVRIX Logo" className="w-full h-full object-contain" />
+              </div>
+              <span className="font-semibold text-base text-white tracking-wide">AEVRIX</span>
+              <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-black bg-white rounded">
                 Core
               </span>
             </div>

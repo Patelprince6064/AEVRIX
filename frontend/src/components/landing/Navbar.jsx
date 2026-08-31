@@ -32,9 +32,9 @@ export default function Navbar() {
     >
       <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
         {/* Logo */}
-        <a href="#" className="font-display text-xl font-semibold text-nova-text tracking-tight flex items-center gap-1.5 group">
-          <span className="text-nova-accent logo-pulse transition-all duration-300 group-hover:scale-110 group-hover:text-nova-accentDeep">✦</span>
-          <span className="transition-colors duration-300 group-hover:text-white">AEVRIX</span>
+        <a href="#" className="flex items-center gap-2 group">
+          <img src="/logo.png?v=2" alt="AEVRIX Logo" className="w-8 h-8 transition-transform duration-300 group-hover:scale-110" />
+          <span className="font-display text-xl font-semibold text-nova-text tracking-tight transition-colors duration-300 group-hover:text-white">AEVRIX</span>
         </a>
 
         {/* Desktop Navigation */}

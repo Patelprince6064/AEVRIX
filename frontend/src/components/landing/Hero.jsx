@@ -282,9 +282,9 @@ export default function Hero() {
                 {/* Header bar */}
                 <div className="flex items-center justify-between px-5 py-3 border-b border-white/[0.06]">
                   <div className="flex items-center gap-2">
-                    <Terminal className="w-4 h-4 text-nova-accent" />
-                    <span className="font-mono text-xs text-nova-text font-semibold tracking-wide logo-pulse">
-                      ✦ AEVRIX
+                    <img src="/logo.png?v=2" alt="AEVRIX Logo" className="w-5 h-5" />
+                    <span className="font-mono text-xs text-nova-text font-semibold tracking-wide">
+                      AEVRIX
                     </span>
                   </div>
                   <div className="flex items-center gap-2">

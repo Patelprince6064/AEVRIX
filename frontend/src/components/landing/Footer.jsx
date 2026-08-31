@@ -36,8 +36,9 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12">
           {/* Brand */}
           <div>
-            <Link to="/" className="font-display text-xl font-semibold text-nova-text tracking-tight flex items-center gap-1.5 mb-3">
-              <span className="text-nova-accent">✦</span> AEVRIX
+            <Link to="/" className="flex items-center gap-2 mb-3">
+              <img src="/logo.png?v=2" alt="AEVRIX Logo" className="w-8 h-8" />
+              <span className="font-display text-xl font-semibold text-nova-text tracking-tight">AEVRIX</span>
             </Link>
             <p className="text-nova-textSecondary text-sm leading-relaxed">
               Autonomous AI Agent Platform
