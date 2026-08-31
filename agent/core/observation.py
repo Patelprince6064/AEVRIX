@@ -27,7 +27,7 @@ class ObservationType(str, Enum):
 @dataclass
 class Observation:
     """Standardized record of the outcome of an action or tool execution."""
-    type: ObservationType = ObservationType.TOOL_RESULT
+    type: ObservationType = field(default=ObservationType.TOOL_RESULT)
     id: str = field(default_factory=generate_observation_id)
     step_number: int = 1
     tool_name: Optional[str] = None

@@ -68,7 +68,7 @@ class LLMProvider(ABC):
         raise NotImplementedError("Subclasses must implement generate()")
 
     @abstractmethod
-    async def stream(
+    def stream(
         self,
         messages: List[Message],
         tools: Optional[List[ToolSchema]] = None,
