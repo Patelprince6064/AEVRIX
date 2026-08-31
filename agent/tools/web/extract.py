@@ -222,8 +222,8 @@ class ExtractPageTool(BaseTool):
         "Extract, clean, and structure the readable text, headings, and links from webpage HTML content. "
         "Strips out ads, scripts, navigation, and noise."
     )
-    permission_level = PermissionLevel.SAFE
-    category = "web"
+    permission_level: PermissionLevel = PermissionLevel.SAFE
+    category: str = "web"
 
     def __init__(self, max_page_chars: int = 30000):
         self.max_page_chars = max_page_chars

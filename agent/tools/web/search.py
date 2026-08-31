@@ -26,8 +26,8 @@ class WebSearchTool(BaseTool):
         "Search the internet for relevant webpages, articles, documentation, facts, and current information. "
         "Returns a structured list of titles, URLs, and text snippets."
     )
-    permission_level = PermissionLevel.SAFE
-    category = "web"
+    permission_level: PermissionLevel = PermissionLevel.SAFE
+    category: str = "web"
 
     MAX_QUERY_LENGTH = 300
     DEFAULT_MAX_RESULTS = 5

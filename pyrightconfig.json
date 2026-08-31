@@ -20,7 +20,7 @@
   "pythonPlatform": "Windows",
   "typeCheckingMode": "off",
   "reportMissingImports": "none",
-  "reportMissingTypeStubs": false,
+  "reportMissingTypeStubs": "none",
   "reportUndefinedVariable": "error",
   "reportGeneralTypeIssues": "none",
   "reportOptionalMemberAccess": "none",

@@ -43,7 +43,7 @@ class PlanStep:
         self.status = StepStatus.COMPLETED
         self.result = result
         self.completed_at = utc_now()
-
+        
     def mark_failed(self, error: str) -> None:
         self.status = StepStatus.FAILED
         self.error = error

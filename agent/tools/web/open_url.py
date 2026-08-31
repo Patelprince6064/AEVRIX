@@ -24,8 +24,8 @@ class OpenURLTool(BaseTool):
         "Open a URL and retrieve its full readable content. "
         "Strips HTML markup and extracts clean text, headings, and links from the page."
     )
-    permission_level = PermissionLevel.SAFE
-    category = "web"
+    permission_level: PermissionLevel = PermissionLevel.SAFE
+    category: str = "web"
 
     MAX_CONTENT_LENGTH = 5 * 1024 * 1024  # 5 MB
     DEFAULT_MAX_PAGE_CHARS = 30000

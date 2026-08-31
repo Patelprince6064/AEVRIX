@@ -1,6 +1,6 @@
 import os
 import sys
-from typing import AsyncGenerator
+from typing import Any, AsyncGenerator
 
 # Ensure workspace root is in sys.path
 workspace_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
@@ -21,7 +21,7 @@ from backend.app.core.logging import logger
 settings = get_settings()
 
 # Configure engine arguments
-engine_kwargs = {
+engine_kwargs: dict[str, Any] = {
     "echo": False,
     "future": True,
 }

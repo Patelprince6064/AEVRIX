@@ -1,4 +1,3 @@
-"""Tool Permission classifications and policy checker."""
 from enum import Enum
 from typing import List, Optional
 
