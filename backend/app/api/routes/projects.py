@@ -121,6 +121,7 @@ async def list_projects(
     if not project_ids:
         return []
 
+    owner_id = current_user.get("user_id", "")
     return [
         ProjectResponse(
             id=pid,

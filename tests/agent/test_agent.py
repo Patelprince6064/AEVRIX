@@ -15,7 +15,7 @@ async def test_nova_agent_chat():
 
     assert response.role == Role.ASSISTANT
     assert len(response.content) > 0
-    assert "NOVA" in response.content
+    assert "AEVRIX" in response.content or "NOVA" in response.content
 
 
 @pytest.mark.asyncio

@@ -73,7 +73,7 @@ class EvaluationRepository:
         if summary is not None:
             eval_obj.summary = summary
         if completed:
-            eval_obj.completed_at = datetime.now(timezone.utc)
+            eval_obj.completed_at = datetime.now(tz=timezone.utc)
 
         await self.session.commit()
         await self.session.refresh(eval_obj)

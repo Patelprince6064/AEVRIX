@@ -32,7 +32,7 @@ class ProjectEntity:
     status: str = "active"
 
     def __post_init__(self):
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(tz=timezone.utc).isoformat()
         if not self.created_at:
             self.created_at = now
         if not self.updated_at:
@@ -116,7 +116,7 @@ class ProjectKnowledgeManager:
             entity.metadata.update(metadata)
         if status:
             entity.status = status
-        entity.updated_at = datetime.now(timezone.utc).isoformat()
+        entity.updated_at = datetime.now(tz=timezone.utc).isoformat()
 
         return entity
 

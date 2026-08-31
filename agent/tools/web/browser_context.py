@@ -3,16 +3,14 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import logging
 from typing import Any, Dict, List, Optional, Set
-from urllib.parse import urlparse
 
 from agent.tools.web.extract import ContentExtractor, ExtractedContent
-from agent.tools.web.security import URLValidator
 
 logger = logging.getLogger("nova.tools.web.browser_context")
 
 
 def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(tz=timezone.utc)
 
 
 class BrowserLimitExceededError(Exception):

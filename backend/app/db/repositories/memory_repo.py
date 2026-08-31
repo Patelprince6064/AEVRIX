@@ -90,7 +90,7 @@ class MemoryRepository:
                     v = json.dumps(v)
                 setattr(memory, k, v)
 
-        memory.updated_at = datetime.now(timezone.utc)
+        memory.updated_at = datetime.now(tz=timezone.utc)
         await self.session.flush()
         await self.session.refresh(memory)
         return memory
@@ -101,7 +101,7 @@ class MemoryRepository:
         if not memory:
             return False
         memory.status = "deleted"
-        memory.updated_at = datetime.now(timezone.utc)
+        memory.updated_at = datetime.now(tz=timezone.utc)
         await self.session.flush()
         return True
 

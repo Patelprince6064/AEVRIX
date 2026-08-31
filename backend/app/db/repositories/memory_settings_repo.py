@@ -40,7 +40,7 @@ class MemorySettingsRepository:
             if hasattr(settings, k) and k != "user_id":
                 setattr(settings, k, v)
 
-        settings.updated_at = datetime.now(timezone.utc)
+        settings.updated_at = datetime.now(tz=timezone.utc)
         await self.session.flush()
         await self.session.refresh(settings)
         return settings

@@ -164,13 +164,13 @@ class TestConditionEngine:
     async def test_should_check(self, engine):
         assert await engine.should_check("cond1", check_interval_minutes=15) is True
 
-        engine._last_check_times["cond1"] = datetime.now(timezone.utc)
+        engine._last_check_times["cond1"] = datetime.now(tz=timezone.utc)
         assert await engine.should_check("cond1", check_interval_minutes=15) is False
 
     async def test_should_trigger(self, engine):
         assert await engine.should_trigger("cond1", debounce_minutes=30) is True
 
-        engine._last_triggered_times["cond1"] = datetime.now(timezone.utc)
+        engine._last_triggered_times["cond1"] = datetime.now(tz=timezone.utc)
         assert await engine.should_trigger("cond1", debounce_minutes=30) is False
 
     async def test_check_workflow_conditions(self, engine):

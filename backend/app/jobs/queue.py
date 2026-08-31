@@ -51,7 +51,7 @@ class JobQueue:
             return False
         
         job.status = JobStatus.RUNNING
-        job.started_at = datetime.now(timezone.utc)
+        job.started_at = datetime.now(tz=timezone.utc)
         
         # Find handler
         job_type = job.metadata.get("type", "default")
@@ -63,13 +63,13 @@ class JobQueue:
                     result = await handler(job)
                     job.status = JobStatus.COMPLETED
                     job.result = result
-                    job.completed_at = datetime.now(timezone.utc)
+                    job.completed_at = datetime.now(tz=timezone.utc)
                 except asyncio.CancelledError:
                     job.status = JobStatus.CANCELLED
                 except Exception as e:
                     job.status = JobStatus.FAILED
                     job.error = str(e)
-                    job.completed_at = datetime.now(timezone.utc)
+                    job.completed_at = datetime.now(tz=timezone.utc)
                 finally:
                     self._running.pop(job.id, None)
                     self._completed[job.id] = job
@@ -79,7 +79,7 @@ class JobQueue:
         else:
             job.status = JobStatus.FAILED
             job.error = f"No handler for job type '{job_type}'"
-            job.completed_at = datetime.now(timezone.utc)
+            job.completed_at = datetime.now(tz=timezone.utc)
             self._completed[job.id] = job
         
         return True

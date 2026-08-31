@@ -4,7 +4,7 @@ from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from backend.app.db.models import Conversation, Message
+from backend.app.db.models import Conversation
 
 
 class ConversationRepository:

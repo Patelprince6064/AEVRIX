@@ -80,12 +80,12 @@ class ComputerController:
                     return
         if plan.get_current_step() is None:
             session.status = SessionStatus.COMPLETED
-            session.ended_at = datetime.now(timezone.utc)
+            session.ended_at = datetime.now(tz=timezone.utc)
             yield {"type": "session_completed", "session_id": session_id,
                    "summary": f"Goal achieved: {goal}"}
         else:
             session.status = SessionStatus.COMPLETED
-            session.ended_at = datetime.now(timezone.utc)
+            session.ended_at = datetime.now(tz=timezone.utc)
             yield {"type": "session_completed", "session_id": session_id,
                    "summary": f"Plan steps executed: {iteration}/{len(plan.steps)}"}
 
@@ -123,7 +123,7 @@ class ComputerController:
         plan = self.session_manager.get_plan(session_id)
         elapsed = 0.0
         if session.started_at:
-            end = session.ended_at or datetime.now(timezone.utc)
+            end = session.ended_at or datetime.now(tz=timezone.utc)
             elapsed = (end - session.started_at).total_seconds()
         return {
             **session.to_dict(),

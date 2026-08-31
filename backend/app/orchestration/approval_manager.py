@@ -27,19 +27,19 @@ class ApprovalRequest:
         self.reason = reason
         self.risk_level = risk_level
         self.status = "pending"
-        self.created_at = datetime.now(timezone.utc)
+        self.created_at = datetime.now(tz=timezone.utc)
         self.expires_at = self.created_at + timedelta(seconds=expiry_seconds)
         self.resolved_at: Optional[datetime] = None
         self._event = asyncio.Event()
     
     def approve(self) -> None:
         self.status = "approved"
-        self.resolved_at = datetime.now(timezone.utc)
+        self.resolved_at = datetime.now(tz=timezone.utc)
         self._event.set()
     
     def reject(self) -> None:
         self.status = "rejected"
-        self.resolved_at = datetime.now(timezone.utc)
+        self.resolved_at = datetime.now(tz=timezone.utc)
         self._event.set()
     
     async def wait_for_response(self, timeout: Optional[float] = None) -> str:
@@ -47,7 +47,7 @@ class ApprovalRequest:
             await asyncio.wait_for(self._event.wait(), timeout=timeout)
         except asyncio.TimeoutError:
             self.status = "expired"
-            self.resolved_at = datetime.now(timezone.utc)
+            self.resolved_at = datetime.now(tz=timezone.utc)
         return self.status
     
     def to_dict(self) -> Dict[str, Any]:
@@ -125,7 +125,7 @@ class ApprovalManager:
         return None
     
     def check_expired(self) -> List[str]:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(tz=timezone.utc)
         expired = []
         for req_id, req in list(self._pending.items()):
             if now > req.expires_at:

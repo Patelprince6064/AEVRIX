@@ -21,7 +21,7 @@ class TestRecoveryManager:
 
     @pytest.mark.asyncio
     async def test_detect_stale_executions(self, mgr):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(tz=timezone.utc)
         executions = [
             {
                 "id": "exec_1",
@@ -65,7 +65,7 @@ class TestRecoveryManager:
 
     @pytest.mark.asyncio
     async def test_detect_stale_heartbeat_recent(self, mgr):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(tz=timezone.utc)
         executions = [
             {
                 "id": "exec_1",

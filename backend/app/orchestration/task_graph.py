@@ -49,7 +49,7 @@ class TaskNode:
     outputs: Dict[str, Any] = field(default_factory=dict)
     error: Optional[str] = None
     idempotency_key: Optional[str] = None
-    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(tz=timezone.utc))
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
     last_heartbeat: Optional[datetime] = None
@@ -126,7 +126,7 @@ class TaskGraph:
         node = self._nodes.get(task_id)
         if node:
             node.status = TaskStatus.COMPLETED
-            node.completed_at = datetime.now(timezone.utc)
+            node.completed_at = datetime.now(tz=timezone.utc)
             if outputs:
                 node.outputs = outputs
 
@@ -135,7 +135,7 @@ class TaskGraph:
         if node:
             node.status = TaskStatus.FAILED
             node.error = error
-            node.completed_at = datetime.now(timezone.utc)
+            node.completed_at = datetime.now(tz=timezone.utc)
             for dep_id in self._reverse_edges.get(task_id, []):
                 dep_node = self._nodes.get(dep_id)
                 if dep_node and dep_node.status in (TaskStatus.PENDING, TaskStatus.QUEUED, TaskStatus.WAITING):

@@ -136,7 +136,7 @@ class MockMemoryStore(MemoryStore):
         for k, v in updates.items():
             if hasattr(mem, k):
                 setattr(mem, k, v)
-        mem.updated_at = datetime.now(timezone.utc)
+        mem.updated_at = datetime.now(tz=timezone.utc)
         return mem
 
     async def delete(self, memory_id: str, user_id: str) -> bool:
@@ -144,7 +144,7 @@ class MockMemoryStore(MemoryStore):
         if not mem:
             return False
         mem.status = MemoryStatus.DELETED
-        mem.updated_at = datetime.now(timezone.utc)
+        mem.updated_at = datetime.now(tz=timezone.utc)
         return True
 
     async def list(
@@ -214,6 +214,6 @@ class MockMemoryStore(MemoryStore):
                 and topic_lower in mem.content.lower()
             ):
                 mem.status = MemoryStatus.ARCHIVED
-                mem.updated_at = datetime.now(timezone.utc)
+                mem.updated_at = datetime.now(tz=timezone.utc)
                 archived_count += 1
         return archived_count

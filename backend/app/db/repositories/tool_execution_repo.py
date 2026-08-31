@@ -36,7 +36,7 @@ class ToolExecutionRepository:
             else (str(result) if result is not None else None)
         )
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(tz=timezone.utc)
         record = ToolExecution(
             conversation_id=conversation_id,
             tool_name=tool_name,

@@ -69,8 +69,8 @@ class SessionManager:
         session.status = SessionStatus.INITIALIZING
         self.environment_manager.start_environment(session.environment_id)
         session.status = SessionStatus.READY
-        session.started_at = datetime.now(timezone.utc)
-        session.last_activity_at = datetime.now(timezone.utc)
+        session.started_at = datetime.now(tz=timezone.utc)
+        session.last_activity_at = datetime.now(tz=timezone.utc)
         logger.info(f"Started session: {session_id}")
         return session
 
@@ -79,7 +79,7 @@ class SessionManager:
         if not session or session.status not in (SessionStatus.RUNNING, SessionStatus.READY):
             return None
         session.status = SessionStatus.PAUSED
-        session.last_activity_at = datetime.now(timezone.utc)
+        session.last_activity_at = datetime.now(tz=timezone.utc)
         logger.info(f"Paused session: {session_id}")
         return session
 
@@ -88,7 +88,7 @@ class SessionManager:
         if not session or session.status != SessionStatus.PAUSED:
             return None
         session.status = SessionStatus.RUNNING
-        session.last_activity_at = datetime.now(timezone.utc)
+        session.last_activity_at = datetime.now(tz=timezone.utc)
         logger.info(f"Resumed session: {session_id}")
         return session
 
@@ -97,7 +97,7 @@ class SessionManager:
         if not session:
             return None
         session.status = SessionStatus.CANCELLED
-        session.ended_at = datetime.now(timezone.utc)
+        session.ended_at = datetime.now(tz=timezone.utc)
         self.environment_manager.stop_environment(session.environment_id)
         logger.info(f"Cancelled session: {session_id}")
         return session
@@ -107,7 +107,7 @@ class SessionManager:
         if not session:
             return None
         session.status = SessionStatus.TERMINATED
-        session.ended_at = datetime.now(timezone.utc)
+        session.ended_at = datetime.now(tz=timezone.utc)
         self.environment_manager.destroy_environment(session.environment_id)
         self.screenshot_manager.cleanup_session(session_id)
         self.observer.clear_history(session_id)
@@ -146,7 +146,7 @@ class SessionManager:
             "session_id": session_id,
             "state": session.to_dict(),
             "plan": plan.to_dict() if plan else None,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(tz=timezone.utc).isoformat(),
         }
 
     def restore_checkpoint(self, checkpoint: Dict[str, Any]) -> Optional[ComputerSessionState]:
@@ -159,5 +159,5 @@ class SessionManager:
         session.current_step = state_data.get("current_step", 0)
         session.action_count = state_data.get("action_count", 0)
         session.status = SessionStatus.RUNNING
-        session.last_activity_at = datetime.now(timezone.utc)
+        session.last_activity_at = datetime.now(tz=timezone.utc)
         return session

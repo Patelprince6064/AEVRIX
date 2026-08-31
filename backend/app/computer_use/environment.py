@@ -29,7 +29,7 @@ class IsolatedEnvironment:
             "max_memory_mb": 512,
             "max_storage_mb": 256,
         }
-        self.created_at = datetime.now(timezone.utc)
+        self.created_at = datetime.now(tz=timezone.utc)
         self.destroyed_at: Optional[datetime] = None
 
     def to_dict(self) -> Dict[str, Any]:
@@ -115,7 +115,7 @@ class EnvironmentManager:
         if os.path.exists(env_dir):
             shutil.rmtree(env_dir, ignore_errors=True)
         env.status = "destroyed"
-        env.destroyed_at = datetime.now(timezone.utc)
+        env.destroyed_at = datetime.now(tz=timezone.utc)
         logger.info(f"Destroyed environment: {env_id}")
         return True
 

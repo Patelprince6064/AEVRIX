@@ -64,7 +64,7 @@ class MemoryScorer:
         if not ref_time:
             return 0.5
 
-        current_time = now or datetime.now(timezone.utc)
+        current_time = now or datetime.now(tz=timezone.utc)
         if ref_time.tzinfo is None:
             ref_time = ref_time.replace(tzinfo=timezone.utc)
         if current_time.tzinfo is None:

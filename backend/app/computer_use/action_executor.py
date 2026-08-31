@@ -40,14 +40,14 @@ class ActionExecutor:
         try:
             result = await self._dispatch_action(action, session_state)
             action.status = "completed" if result.get("success") else "failed"
-            action.completed_at = datetime.now(timezone.utc)
+            action.completed_at = datetime.now(tz=timezone.utc)
             if not result.get("success"):
                 action.error = result.get("error")
             return result
         except Exception as e:
             action.status = "failed"
             action.error = str(e)
-            action.completed_at = datetime.now(timezone.utc)
+            action.completed_at = datetime.now(tz=timezone.utc)
             logger.error(f"Action execution error: {e}")
             return {"success": False, "error": str(e), "action_id": action.id}
 

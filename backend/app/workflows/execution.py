@@ -41,7 +41,7 @@ class CheckpointManager:
             "execution_id": execution_id,
             "step_index": step_index,
             "state": state,
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": datetime.now(tz=timezone.utc).isoformat(),
         }
         if execution_id not in self._checkpoints:
             self._checkpoints[execution_id] = []
@@ -72,7 +72,7 @@ class WorkflowExecutionManager:
 
     async def execute_step(self, execution_id: str, step: WorkflowStep, step_index: int, context: Dict[str, Any]) -> StepResult:
         """Execute a single workflow step."""
-        start_time = datetime.now(timezone.utc)
+        start_time = datetime.now(tz=timezone.utc)
         
         try:
             # Simulate agent execution (in real implementation, would dispatch to AgentRegistry)
@@ -85,7 +85,7 @@ class WorkflowExecutionManager:
                 "status": "completed",
             }
             
-            duration = (datetime.now(timezone.utc) - start_time).total_seconds()
+            duration = (datetime.now(tz=timezone.utc) - start_time).total_seconds()
             result = StepResult(step_id=step.step_id, status="completed", output=output, duration_seconds=duration)
             
             # Save checkpoint
@@ -97,11 +97,11 @@ class WorkflowExecutionManager:
             return result
 
         except asyncio.CancelledError:
-            duration = (datetime.now(timezone.utc) - start_time).total_seconds()
+            duration = (datetime.now(tz=timezone.utc) - start_time).total_seconds()
             return StepResult(step_id=step.step_id, status="cancelled", error="Cancelled by user", duration_seconds=duration)
 
         except Exception as e:
-            duration = (datetime.now(timezone.utc) - start_time).total_seconds()
+            duration = (datetime.now(tz=timezone.utc) - start_time).total_seconds()
             logger.error(f"Step {step.step_id} failed: {e}")
             return StepResult(step_id=step.step_id, status="failed", error=str(e), duration_seconds=duration)
 

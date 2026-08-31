@@ -6,7 +6,7 @@ from typing import Any, Dict, Optional
 
 
 def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(tz=timezone.utc)
 
 
 @dataclass

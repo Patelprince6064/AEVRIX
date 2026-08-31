@@ -46,7 +46,7 @@ class WorkflowStateManager:
 
     async def get_due_workflows(self, current_time: Optional[datetime] = None) -> List[Dict[str, Any]]:
         """Get active workflows whose next_run_at <= current_time."""
-        now = current_time or datetime.now(timezone.utc)
+        now = current_time or datetime.now(tz=timezone.utc)
         async with self._lock:
             due = []
             for wf in self._workflows.values():

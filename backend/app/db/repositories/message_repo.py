@@ -26,7 +26,7 @@ class MessageRepository:
         result = await self.session.execute(query)
         conversation = result.scalar_one_or_none()
         if conversation:
-            conversation.updated_at = datetime.now(timezone.utc)
+            conversation.updated_at = datetime.now(tz=timezone.utc)
 
         await self.session.flush()
         await self.session.refresh(message)

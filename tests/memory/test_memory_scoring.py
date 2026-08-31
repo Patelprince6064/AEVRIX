@@ -34,7 +34,7 @@ def test_confidence_from_source():
 
 
 def test_recency_scoring():
-    now = datetime.now(timezone.utc)
+    now = datetime.now(tz=timezone.utc)
     recent = MemoryScorer.recency_score(last_accessed_at=now, now=now)
     assert recent == 1.0
 

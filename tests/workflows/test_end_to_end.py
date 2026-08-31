@@ -250,7 +250,7 @@ class TestCompleteWorkflowLifecycle:
         recovery = RecoveryManager(settings)
 
         # Detect stale
-        now = datetime.now(timezone.utc)
+        now = datetime.now(tz=timezone.utc)
         executions = [
             {"id": "exec_1", "status": "running", "last_heartbeat": None},
         ]

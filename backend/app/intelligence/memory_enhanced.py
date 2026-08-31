@@ -49,7 +49,7 @@ class EnhancedMemory:
             return False
         try:
             exp = datetime.fromisoformat(self.expires_at)
-            return datetime.now(timezone.utc) > exp
+            return datetime.now(tz=timezone.utc) > exp
         except (ValueError, TypeError):
             return False
 
@@ -229,14 +229,14 @@ class MemoryExpirationManager:
         custom_days: Optional[int] = None,
     ) -> Optional[datetime]:
         if custom_days:
-            return datetime.now(timezone.utc) + timedelta(days=custom_days)
+            return datetime.now(tz=timezone.utc) + timedelta(days=custom_days)
 
         if memory_type == EnhancedMemoryType.TEMPORARY:
-            return datetime.now(timezone.utc) + timedelta(hours=self.temp_retention_hours)
+            return datetime.now(tz=timezone.utc) + timedelta(hours=self.temp_retention_hours)
         elif memory_type == EnhancedMemoryType.WORKFLOW:
-            return datetime.now(timezone.utc) + timedelta(days=90)
+            return datetime.now(tz=timezone.utc) + timedelta(days=90)
         elif memory_type == EnhancedMemoryType.TASK:
-            return datetime.now(timezone.utc) + timedelta(days=30)
+            return datetime.now(tz=timezone.utc) + timedelta(days=30)
 
         return None
 

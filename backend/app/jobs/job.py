@@ -22,7 +22,7 @@ class Job:
     metadata: Dict[str, Any] = field(default_factory=dict)
     result: Optional[Dict[str, Any]] = None
     error: Optional[str] = None
-    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(tz=timezone.utc))
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
     

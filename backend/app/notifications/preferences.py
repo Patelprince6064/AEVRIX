@@ -41,7 +41,7 @@ class NotificationPreferences:
         end = prefs.get("quiet_hours_end")
         if not start or not end:
             return False
-        now = datetime.now(timezone.utc)
+        now = datetime.now(tz=timezone.utc)
         hour = now.hour
         if start <= end:
             return start <= hour <= end

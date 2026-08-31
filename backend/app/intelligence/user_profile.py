@@ -25,7 +25,7 @@ class UserPreference:
     project_id: Optional[str] = None
 
     def __post_init__(self):
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(tz=timezone.utc).isoformat()
         if not self.created_at:
             self.created_at = now
         if not self.updated_at:
@@ -57,7 +57,7 @@ class UserProfile:
         confidence: float = 1.0,
         project_id: Optional[str] = None,
     ) -> None:
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(tz=timezone.utc).isoformat()
         existing = self.preferences.get(key)
 
         if existing and existing.source == PreferenceSource.EXPLICIT and source != PreferenceSource.EXPLICIT:

@@ -32,7 +32,7 @@ class Message:
     """Core message representation for AEVRIX Agent."""
     role: Role | str
     content: str = ""
-    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(tz=timezone.utc))
     tool_calls: Optional[List[Dict[str, Any]]] = None
     tool_call_id: Optional[str] = None
     name: Optional[str] = None
@@ -60,7 +60,7 @@ class Message:
         created_at = (
             datetime.fromisoformat(data["created_at"])
             if "created_at" in data and isinstance(data["created_at"], str)
-            else datetime.now(timezone.utc)
+            else datetime.now(tz=timezone.utc)
         )
         return cls(
             role=role,

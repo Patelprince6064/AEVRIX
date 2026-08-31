@@ -138,7 +138,7 @@ class MemoryManager:
         expires_at = None
         exp_days = expires_days or self.config.default_expiration_days
         if exp_days and exp_days > 0:
-            expires_at = datetime.now(timezone.utc) + timedelta(days=exp_days)
+            expires_at = datetime.now(tz=timezone.utc) + timedelta(days=exp_days)
 
         # 5. Build MemoryEntry & Source
         entry = MemoryEntry(
@@ -274,7 +274,7 @@ class MemoryManager:
 
         # Update last_accessed_at asynchronously
         for sm in top_results:
-            await self.store.update(sm.memory.id, user_id=user_id, last_accessed_at=datetime.now(timezone.utc))
+            await self.store.update(sm.memory.id, user_id=user_id, last_accessed_at=datetime.now(tz=timezone.utc))
 
         return top_results
 

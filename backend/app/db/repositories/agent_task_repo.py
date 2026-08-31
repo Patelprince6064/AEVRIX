@@ -9,7 +9,7 @@ from backend.app.db.models import AgentObservationDB, AgentStepDB, AgentTaskDB
 
 
 def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(tz=timezone.utc)
 
 
 class AgentTaskRepository:

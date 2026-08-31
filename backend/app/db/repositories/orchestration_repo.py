@@ -63,9 +63,9 @@ class OrchestrationRepository:
 
         task.status = status
         if status == "running" and task.started_at is None:
-            task.started_at = datetime.now(timezone.utc)
+            task.started_at = datetime.now(tz=timezone.utc)
         if status in ("completed", "failed", "cancelled"):
-            task.completed_at = datetime.now(timezone.utc)
+            task.completed_at = datetime.now(tz=timezone.utc)
         if result_json is not None:
             task.result_json = result_json
         if error is not None:
@@ -130,9 +130,9 @@ class OrchestrationRepository:
 
         subtask.status = status
         if status == "running" and subtask.started_at is None:
-            subtask.started_at = datetime.now(timezone.utc)
+            subtask.started_at = datetime.now(tz=timezone.utc)
         if status in ("completed", "failed", "cancelled"):
-            subtask.completed_at = datetime.now(timezone.utc)
+            subtask.completed_at = datetime.now(tz=timezone.utc)
         if outputs_json is not None:
             subtask.outputs_json = outputs_json
         if error is not None:
@@ -243,7 +243,7 @@ class OrchestrationRepository:
 
         approval.status = status
         if status in ("approved", "rejected"):
-            approval.resolved_at = datetime.now(timezone.utc)
+            approval.resolved_at = datetime.now(tz=timezone.utc)
 
         await self.session.commit()
         await self.session.refresh(approval)
@@ -290,9 +290,9 @@ class OrchestrationRepository:
 
         job.status = status
         if status == "running" and job.started_at is None:
-            job.started_at = datetime.now(timezone.utc)
+            job.started_at = datetime.now(tz=timezone.utc)
         if status in ("completed", "failed", "cancelled"):
-            job.completed_at = datetime.now(timezone.utc)
+            job.completed_at = datetime.now(tz=timezone.utc)
         if error is not None:
             job.error = error
 

@@ -20,7 +20,7 @@ async def get_usage_summary(
 ):
     """Get usage summary for current user."""
     user_id = current_user["user_id"]
-    since = datetime.now(timezone.utc) - timedelta(days=days)
+    since = datetime.now(tz=timezone.utc) - timedelta(days=days)
 
     result = await db.execute(
         select(

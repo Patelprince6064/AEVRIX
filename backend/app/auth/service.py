@@ -109,7 +109,7 @@ class AuthService:
         # Create session
         import secrets
         jti = secrets.token_hex(16)
-        expires_at = datetime.now(timezone.utc) + timedelta(hours=24)
+        expires_at = datetime.now(tz=timezone.utc) + timedelta(hours=24)
 
         session = UserSession(
             user_id=user.id,
@@ -122,7 +122,7 @@ class AuthService:
         self.session.add(session)
 
         # Update last login
-        user.last_login_at = datetime.now(timezone.utc)
+        user.last_login_at = datetime.now(tz=timezone.utc)
         await self.session.commit()
 
         token = create_access_token(user.id, user.email, role_name, jti=jti)
@@ -203,11 +203,11 @@ class AuthService:
         if not api_key:
             return None
 
-        if api_key.expires_at and api_key.expires_at < datetime.now(timezone.utc):
+        if api_key.expires_at and api_key.expires_at < datetime.now(tz=timezone.utc):
             return None
 
         # Update last used
-        api_key.last_used_at = datetime.now(timezone.utc)
+        api_key.last_used_at = datetime.now(tz=timezone.utc)
         await self.session.commit()
 
         # Get user

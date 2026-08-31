@@ -15,7 +15,7 @@ class ScreenshotRecord:
         self.data_b64 = data_b64
         self.checksum = hashlib.sha256(data_b64.encode()).hexdigest()[:16] if data_b64 else ""
         self.metadata = metadata or {}
-        self.created_at = datetime.now(timezone.utc)
+        self.created_at = datetime.now(tz=timezone.utc)
 
     def to_dict(self) -> Dict[str, Any]:
         return {

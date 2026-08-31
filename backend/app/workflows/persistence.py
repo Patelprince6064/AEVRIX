@@ -1,9 +1,12 @@
 """Workflow persistence helpers - bridges in-memory state with database."""
 import json
 from datetime import datetime, timezone
-from typing import Dict, List, Optional, Any
+from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
 from backend.app.core.logging import logger
+
+if TYPE_CHECKING:
+    from backend.app.workflows.definition import WorkflowDefinition
 
 
 class WorkflowPersistence:

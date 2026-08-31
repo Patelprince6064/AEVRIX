@@ -77,7 +77,7 @@ class SubTaskExecutor:
         
         # Execute with timeout
         node.status = TaskStatus.RUNNING
-        node.started_at = datetime.now(timezone.utc)
+        node.started_at = datetime.now(tz=timezone.utc)
         
         try:
             result = await asyncio.wait_for(
@@ -94,7 +94,7 @@ class SubTaskExecutor:
                 )
             
             # Update node with result
-            node.completed_at = datetime.now(timezone.utc)
+            node.completed_at = datetime.now(tz=timezone.utc)
             node.outputs = result.to_dict()
             
             elapsed = (node.completed_at - node.started_at).total_seconds()
@@ -105,7 +105,7 @@ class SubTaskExecutor:
         except asyncio.TimeoutError:
             node.status = TaskStatus.FAILED
             node.error = f"Agent execution timed out after {self.agent_timeout}s"
-            node.completed_at = datetime.now(timezone.utc)
+            node.completed_at = datetime.now(tz=timezone.utc)
             return AgentResult(
                 status="failed",
                 summary=f"Agent '{node.agent_type}' timed out",
@@ -113,7 +113,7 @@ class SubTaskExecutor:
             )
         except asyncio.CancelledError:
             node.status = TaskStatus.CANCELLED
-            node.completed_at = datetime.now(timezone.utc)
+            node.completed_at = datetime.now(tz=timezone.utc)
             return AgentResult(
                 status="cancelled",
                 summary=f"Agent '{node.agent_type}' was cancelled",
@@ -122,7 +122,7 @@ class SubTaskExecutor:
             logger.exception(f"Agent execution error: {e}")
             node.status = TaskStatus.FAILED
             node.error = str(e)
-            node.completed_at = datetime.now(timezone.utc)
+            node.completed_at = datetime.now(tz=timezone.utc)
             return AgentResult(
                 status="failed",
                 summary=f"Agent '{node.agent_type}' failed: {str(e)[:200]}",

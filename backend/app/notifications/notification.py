@@ -37,7 +37,7 @@ class Notification:
         self.execution_id = execution_id
         self.metadata = metadata or {}
         self.read = False
-        self.sent_at = datetime.now(timezone.utc)
+        self.sent_at = datetime.now(tz=timezone.utc)
 
     def to_dict(self) -> Dict[str, Any]:
         return {

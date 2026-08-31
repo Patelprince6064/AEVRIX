@@ -20,7 +20,7 @@ class TriggerEngine:
             return None  # Manual triggers don't have scheduled next_run
         
         if trigger.type == TriggerType.CONDITION:
-            return reference_time or datetime.now(timezone.utc)  # Check immediately
+            return reference_time or datetime.now(tz=timezone.utc)  # Check immediately
         
         if trigger.type == TriggerType.EVENT:
             return None  # Event triggers are checked on-demand
@@ -32,7 +32,7 @@ class TriggerEngine:
 
     def _calculate_schedule_next(self, trigger: TriggerConfig, last_run: Optional[datetime], reference_time: Optional[datetime]) -> Optional[datetime]:
         """Calculate next run time for schedule triggers."""
-        now = reference_time or datetime.now(timezone.utc)
+        now = reference_time or datetime.now(tz=timezone.utc)
         
         if trigger.schedule_frequency == ScheduleFrequency.ONE_TIME:
             if last_run is not None:
@@ -118,7 +118,7 @@ class TriggerEngine:
         if trigger.allowed_hours_start is None or trigger.allowed_hours_end is None:
             return True  # No restriction
         
-        now = current_time or datetime.now(timezone.utc)
+        now = current_time or datetime.now(tz=timezone.utc)
         hour = now.hour
         
         if trigger.allowed_hours_start <= trigger.allowed_hours_end:
@@ -137,7 +137,7 @@ class TriggerEngine:
         """Check if trigger has expired."""
         if trigger.end_date is None:
             return False
-        now = current_time or datetime.now(timezone.utc)
+        now = current_time or datetime.now(tz=timezone.utc)
         end = datetime.fromisoformat(trigger.end_date)
         if end.tzinfo is None:
             end = end.replace(tzinfo=timezone.utc)

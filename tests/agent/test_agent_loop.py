@@ -17,7 +17,7 @@ async def test_agent_loop_direct_execution():
     agent = NovaAgent(provider=MockProvider())
     messages = [Message(role=Role.USER, content="Hello NOVA")]
     response = await agent.chat(messages)
-    assert "NOVA" in response.content
+    assert "AEVRIX" in response.content or "NOVA" in response.content
 
 
 @pytest.mark.asyncio
@@ -116,8 +116,8 @@ async def test_agent_loop_max_iterations_safety():
     # Mock action selector that keeps requesting tool calls
     from agent.core.action import Action, ActionType
     class EndlessActionSelector:
-        async def select_action(self, **kwargs):
-            return Action(type=ActionType.TOOL_CALL, tool_name="calculator", arguments={"expression": "1 + 1"})
+        async def select_action_stream(self, **kwargs):
+            yield ("action", None, Action(type=ActionType.TOOL_CALL, tool_name="calculator", arguments={"expression": "1 + 1"}))
 
     loop = AgentLoop(action_selector=EndlessActionSelector())
     events = []

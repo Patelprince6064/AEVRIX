@@ -81,7 +81,7 @@ class ConditionEngine:
 
     async def should_check(self, condition_id: str, check_interval_minutes: int = 15) -> bool:
         """Determine if enough time has passed since last check."""
-        now = datetime.now(timezone.utc)
+        now = datetime.now(tz=timezone.utc)
         last_check = self._last_check_times.get(condition_id)
         
         if last_check is None:
@@ -92,7 +92,7 @@ class ConditionEngine:
 
     async def should_trigger(self, condition_id: str, debounce_minutes: int = 30) -> bool:
         """Determine if enough time has passed since last trigger (debouncing)."""
-        now = datetime.now(timezone.utc)
+        now = datetime.now(tz=timezone.utc)
         last_triggered = self._last_triggered_times.get(condition_id)
         
         if last_triggered is None:
@@ -109,14 +109,14 @@ class ConditionEngine:
             return {"triggered": False, "reason": "check_interval_not_reached"}
         
         # Rate limiting
-        hour_key = f"{condition_id}_{datetime.now(timezone.utc).hour}"
+        hour_key = f"{condition_id}_{datetime.now(tz=timezone.utc).hour}"
         count = self._check_count.get(hour_key, 0)
         if count >= self.settings.MAX_CONDITION_CHECKS_PER_HOUR:
             return {"triggered": False, "reason": "rate_limit_exceeded"}
         self._check_count[hour_key] = count + 1
         
         # Record check time
-        self._last_check_times[condition_id] = datetime.now(timezone.utc)
+        self._last_check_times[condition_id] = datetime.now(tz=timezone.utc)
         
         # Evaluate
         is_met = self._evaluator.evaluate(condition, current_value, previous_state)
@@ -129,12 +129,12 @@ class ConditionEngine:
             return {"triggered": False, "reason": "debounce_active"}
         
         # Record trigger
-        self._last_triggered_times[condition_id] = datetime.now(timezone.utc)
+        self._last_triggered_times[condition_id] = datetime.now(tz=timezone.utc)
         
         # Build new state
         new_state = {
             "value": current_value,
-            "checked_at": datetime.now(timezone.utc).isoformat(),
+            "checked_at": datetime.now(tz=timezone.utc).isoformat(),
             "triggered": True,
         }
         if isinstance(current_value, list):

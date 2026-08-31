@@ -29,8 +29,8 @@ async def test_mock_provider_streaming():
         if chunk.type == "delta" and chunk.content:
             chunks.append(chunk.content)
 
-    assert len(chunks) > 0
-    assert "NOVA" in "".join(chunks)
+    full_text = "".join(chunks)
+    assert "AEVRIX" in full_text or "NOVA" in full_text
 
 
 @pytest.mark.asyncio

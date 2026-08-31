@@ -58,7 +58,7 @@ def test_memory_entry_lifecycle_and_serialization():
 
 
 def test_memory_expiration():
-    now = datetime.now(timezone.utc)
+    now = datetime.now(tz=timezone.utc)
     entry_not_expired = MemoryEntry(
         content="Stable fact",
         expires_at=now + timedelta(days=10),

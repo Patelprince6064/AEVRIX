@@ -79,7 +79,7 @@ class Evidence:
     content: str = ""
     location: Optional[str] = None
     confidence: float = 1.0
-    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(tz=timezone.utc))
     metadata: Dict[str, Any] = field(default_factory=dict)
 
 

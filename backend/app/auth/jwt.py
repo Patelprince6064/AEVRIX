@@ -60,7 +60,7 @@ def create_access_token(
     if expires_delta is None:
         expires_delta = timedelta(hours=24)
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(tz=timezone.utc)
     payload = {
         "sub": user_id,
         "email": email,

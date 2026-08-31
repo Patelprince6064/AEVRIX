@@ -16,7 +16,7 @@ class RecoveryManager:
         """Find executions that are RUNNING but haven't sent a heartbeat recently."""
         stale = []
         timeout = self.settings.WORKFLOW_HEARTBEAT_TIMEOUT
-        now = datetime.now(timezone.utc)
+        now = datetime.now(tz=timezone.utc)
         
         for exec_data in executions:
             if exec_data.get("status") != "running":

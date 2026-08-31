@@ -52,7 +52,7 @@ class TaskScheduler:
     def register_running(self, task_id: str, asyncio_task: asyncio.Task) -> None:
         """Register a running async task."""
         self._running_tasks[task_id] = asyncio_task
-        self._task_start_times[task_id] = datetime.now(timezone.utc)
+        self._task_start_times[task_id] = datetime.now(tz=timezone.utc)
     
     def unregister_running(self, task_id: str) -> None:
         """Remove a completed task from running registry."""
@@ -81,7 +81,7 @@ class TaskScheduler:
     def check_timeouts(self, graph: TaskGraph) -> List[str]:
         """Check for timed-out tasks. Returns list of timed-out task IDs."""
         timed_out = []
-        now = datetime.now(timezone.utc)
+        now = datetime.now(tz=timezone.utc)
         for task_id, start_time in list(self._task_start_times.items()):
             elapsed = (now - start_time).total_seconds()
             if elapsed > self.max_task_duration:

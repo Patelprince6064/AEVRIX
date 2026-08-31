@@ -11,7 +11,7 @@ def generate_observation_id() -> str:
 
 
 def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(tz=timezone.utc)
 
 
 class ObservationType(str, Enum):

@@ -22,7 +22,7 @@ class NotificationService:
         if self._preferences.is_quiet_hours(user_id):
             return None
 
-        hour_key = f"{user_id}_{datetime.now(timezone.utc).hour}"
+        hour_key = f"{user_id}_{datetime.now(tz=timezone.utc).hour}"
         count = self._rate_counts.get(hour_key, 0)
         if count >= self._preferences.get_preferences(user_id).get("rate_limit_per_hour", 10):
             return None

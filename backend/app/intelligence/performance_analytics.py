@@ -24,7 +24,7 @@ class TaskOutcome:
 
     def __post_init__(self):
         if not self.created_at:
-            self.created_at = datetime.now(timezone.utc).isoformat()
+            self.created_at = datetime.now(tz=timezone.utc).isoformat()
 
 
 @dataclass
@@ -40,7 +40,7 @@ class AgentPerformance:
     last_updated: str = ""
 
     def __post_init__(self):
-        self.last_updated = datetime.now(timezone.utc).isoformat()
+        self.last_updated = datetime.now(tz=timezone.utc).isoformat()
 
 
 @dataclass
@@ -105,7 +105,7 @@ class PerformanceAnalyzer:
         perf.average_verification_score = total_verification / perf.task_count
 
         perf.retry_rate = sum(1 for o in self._outcomes if o.agent_id == agent_id and o.retry_count > 0) / perf.task_count
-        perf.last_updated = datetime.now(timezone.utc).isoformat()
+        perf.last_updated = datetime.now(tz=timezone.utc).isoformat()
 
     def _update_tool_stats(self, outcome: TaskOutcome) -> None:
         if not outcome.tool_name:
@@ -132,7 +132,7 @@ class PerformanceAnalyzer:
         if outcome.error_message and "timeout" in outcome.error_message.lower():
             perf.timeout_count += 1
 
-        perf.last_updated = datetime.now(timezone.utc).isoformat()
+        perf.last_updated = datetime.now(tz=timezone.utc).isoformat()
 
     def get_agent_performance(self, agent_id: str) -> Optional[AgentPerformance]:
         return self._agent_performance.get(agent_id)

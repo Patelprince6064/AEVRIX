@@ -1,5 +1,4 @@
 """Open URL Tool — fetches live webpage content for AEVRIX Agent."""
-import asyncio
 import logging
 import time
 from typing import Any, Dict, Optional

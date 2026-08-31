@@ -72,7 +72,7 @@ class WorkflowEngine:
             raise ValueError(f"Workflow validation failed: {'; '.join(errors)}")
 
         definition.status = WorkflowStatus.DRAFT
-        now = datetime.now(timezone.utc)
+        now = datetime.now(tz=timezone.utc)
         definition.created_at = now
         definition.updated_at = now
         definition.version = 1
@@ -97,7 +97,7 @@ class WorkflowEngine:
 
         definition.id = workflow_id
         definition.version = existing.version + 1
-        definition.updated_at = datetime.now(timezone.utc)
+        definition.updated_at = datetime.now(tz=timezone.utc)
         definition.created_at = existing.created_at
         definition.status = existing.status
 
@@ -142,10 +142,10 @@ class WorkflowEngine:
             )
 
         workflow.status = WorkflowStatus.ACTIVE
-        workflow.updated_at = datetime.now(timezone.utc)
+        workflow.updated_at = datetime.now(tz=timezone.utc)
 
         if workflow.trigger.type == TriggerType.SCHEDULE:
-            workflow.next_run_at = self.trigger_engine.calculate_next_run(workflow.trigger, datetime.now(timezone.utc))
+            workflow.next_run_at = self.trigger_engine.calculate_next_run(workflow.trigger, datetime.now(tz=timezone.utc))
 
         await self.state_manager.save_workflow(workflow)
         await self._audit_log("workflow.activated", workflow_id, user_id)
@@ -175,7 +175,7 @@ class WorkflowEngine:
                 pass
 
         workflow.status = WorkflowStatus.PAUSED
-        workflow.updated_at = datetime.now(timezone.utc)
+        workflow.updated_at = datetime.now(tz=timezone.utc)
         await self.state_manager.save_workflow(workflow)
         await self._audit_log("workflow.paused", workflow_id, user_id)
         logger.info("Workflow %s paused by %s", workflow_id, user_id)
@@ -196,10 +196,10 @@ class WorkflowEngine:
             )
 
         workflow.status = WorkflowStatus.ACTIVE
-        workflow.updated_at = datetime.now(timezone.utc)
+        workflow.updated_at = datetime.now(tz=timezone.utc)
 
         if workflow.trigger.type == TriggerType.SCHEDULE:
-            workflow.next_run_at = self.trigger_engine.calculate_next_run(workflow.trigger, datetime.now(timezone.utc))
+            workflow.next_run_at = self.trigger_engine.calculate_next_run(workflow.trigger, datetime.now(tz=timezone.utc))
 
         await self.state_manager.save_workflow(workflow)
         await self._audit_log("workflow.resumed", workflow_id, user_id)
@@ -229,7 +229,7 @@ class WorkflowEngine:
                 pass
 
         workflow.status = WorkflowStatus.CANCELLED
-        workflow.updated_at = datetime.now(timezone.utc)
+        workflow.updated_at = datetime.now(tz=timezone.utc)
         await self.state_manager.save_workflow(workflow)
         await self._audit_log("workflow.cancelled", workflow_id, user_id)
         logger.info("Workflow %s cancelled by %s", workflow_id, user_id)
@@ -252,7 +252,7 @@ class WorkflowEngine:
             )
 
         execution_id = str(uuid.uuid4())
-        now = datetime.now(timezone.utc)
+        now = datetime.now(tz=timezone.utc)
         execution = {
             "id": execution_id,
             "workflow_id": workflow_id,
@@ -295,7 +295,7 @@ class WorkflowEngine:
             raise ValueError(f"Workflow {execution['workflow_id']} not found")
 
         execution["status"] = ExecutionStatus.RUNNING.value
-        execution["started_at"] = datetime.now(timezone.utc).isoformat()
+        execution["started_at"] = datetime.now(tz=timezone.utc).isoformat()
         await self.state_manager.save_execution(execution)
 
         steps = workflow.steps
@@ -317,7 +317,7 @@ class WorkflowEngine:
                 execution["checkpoints"].append({
                     "step_index": current_index,
                     "step_id": step.step_id,
-                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "timestamp": datetime.now(tz=timezone.utc).isoformat(),
                 })
 
                 step_result = await self.execution_manager.execute_step(
@@ -354,7 +354,7 @@ class WorkflowEngine:
                 await self.state_manager.save_execution(execution)
 
             result["status"] = ExecutionStatus.COMPLETED.value
-            result["completed_at"] = datetime.now(timezone.utc).isoformat()
+            result["completed_at"] = datetime.now(tz=timezone.utc).isoformat()
             execution["status"] = ExecutionStatus.COMPLETED.value
             execution["completed_at"] = result["completed_at"]
             await self.state_manager.save_execution(execution)
@@ -371,7 +371,7 @@ class WorkflowEngine:
         except asyncio.CancelledError:
             result["status"] = ExecutionStatus.CANCELLED.value
             execution["status"] = ExecutionStatus.CANCELLED.value
-            execution["completed_at"] = datetime.now(timezone.utc).isoformat()
+            execution["completed_at"] = datetime.now(tz=timezone.utc).isoformat()
             result["completed_at"] = execution["completed_at"]
             await self.state_manager.save_execution(execution)
             await self._audit_log("workflow.execution.cancelled", workflow.id, execution_id, result)
@@ -382,7 +382,7 @@ class WorkflowEngine:
             result["error"] = str(exc)
             execution["status"] = ExecutionStatus.FAILED.value
             execution["error"] = str(exc)
-            execution["completed_at"] = datetime.now(timezone.utc).isoformat()
+            execution["completed_at"] = datetime.now(tz=timezone.utc).isoformat()
             result["completed_at"] = execution["completed_at"]
             await self.state_manager.save_execution(execution)
             await self._audit_log("workflow.execution.failed", workflow.id, execution_id, result)
@@ -428,7 +428,7 @@ class WorkflowEngine:
         if checkpoints:
             checkpoint_index = checkpoints[-1].get("step_index", 0)
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(tz=timezone.utc)
         new_execution = {
             "id": str(uuid.uuid4()),
             "workflow_id": workflow.id,
@@ -490,7 +490,7 @@ class WorkflowEngine:
             try:
                 await asyncio.sleep(self.settings.SCHEDULER_POLL_INTERVAL)
 
-                due_workflows = await self.state_manager.get_due_workflows(datetime.now(timezone.utc))
+                due_workflows = await self.state_manager.get_due_workflows(datetime.now(tz=timezone.utc))
                 for wf in due_workflows:
                     if wf.id in self._running_workflows:
                         logger.debug("Skipping due workflow %s — already running", wf.id)
@@ -551,7 +551,7 @@ class WorkflowEngine:
                 last_started = last.get("started_at")
                 if last_started is not None:
                     last_dt = datetime.fromisoformat(last_started)
-                    now = datetime.now(timezone.utc)
+                    now = datetime.now(tz=timezone.utc)
                     # If last execution was within the last poll interval, skip
                     diff = (now - last_dt).total_seconds()
                     if diff < self.settings.SCHEDULER_POLL_INTERVAL * 2:
@@ -571,7 +571,7 @@ class WorkflowEngine:
             logger.warning("Cannot duplicate — workflow %s not found", workflow_id)
             return None
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(tz=timezone.utc)
         new_id = str(uuid.uuid4())
 
         copied = WorkflowDefinition(
@@ -610,7 +610,7 @@ class WorkflowEngine:
             "action": action,
             "workflow_id": workflow_id,
             "user_id": user_id,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(tz=timezone.utc).isoformat(),
         }
         if extra is not None:
             entry.update(extra)
@@ -631,7 +631,7 @@ class WorkflowEngine:
             "execution_id": execution_id,
             "status": result.get("status"),
             "error": result.get("error"),
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(tz=timezone.utc).isoformat(),
         }
         try:
             await self.state_manager.save_notification(notification)

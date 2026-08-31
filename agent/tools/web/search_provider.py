@@ -14,7 +14,7 @@ logger = logging.getLogger("nova.tools.web.search")
 
 
 def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(tz=timezone.utc)
 
 
 @dataclass

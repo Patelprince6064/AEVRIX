@@ -28,7 +28,7 @@ class OrchestratorEvent:
     def __init__(self, event_type: str, data: Optional[Dict[str, Any]] = None):
         self.type = event_type
         self.data = data or {}
-        self.timestamp = datetime.now(timezone.utc)
+        self.timestamp = datetime.now(tz=timezone.utc)
     
     def to_dict(self) -> Dict[str, Any]:
         return {

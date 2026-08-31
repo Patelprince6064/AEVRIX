@@ -6,11 +6,10 @@ from typing import AsyncIterator, Dict, Optional, Tuple
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent.core.agent import NovaAgent
-from agent.core.context import AgentConfig, AgentContext
-from agent.core.events import AgentEvent
+from agent.core.context import AgentContext
 from agent.core.message import Message, Role
 from agent.core.state import AgentState
-from agent.core.task import AgentTask, TaskStatus
+from agent.core.task import AgentTask
 from agent.models.base import LLMProvider, LLMProviderError
 from agent.models.providers.mock_provider import MockProvider
 from agent.models.providers.openai_provider import OpenAIProvider
@@ -29,8 +28,7 @@ from backend.app.schemas.chat import ChatMessageCreate
 from backend.app.services.conversation_service import ConversationNotFoundError
 from backend.app.memory.service import MemoryService
 from backend.app.evaluation.service import EvaluationService
-from backend.app.orchestration.orchestrator import Orchestrator, OrchestratorEvent
-from backend.app.agents.registry import AgentRegistry
+from backend.app.orchestration.orchestrator import Orchestrator
 
 # In-memory registry for active task cancellation signals
 ACTIVE_TASK_CANCELLATIONS: Dict[str, asyncio.Event] = {}
@@ -225,6 +223,7 @@ class ChatService:
                     orchestrator = Orchestrator()
                     if orchestrator.needs_orchestration(data.message.strip()):
                         logger.info(f"Routing to multi-agent orchestration for conv_id={conversation.id}")
+                        orch_event = None
                         async for orch_event in orchestrator.execute(
                             user_goal=data.message.strip(),
                             conversation_id=conversation.id,

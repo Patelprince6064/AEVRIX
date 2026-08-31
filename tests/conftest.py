@@ -19,6 +19,9 @@ from backend.app.main import app
 from backend.app.auth.jwt import create_access_token
 from backend.app.auth.service import AuthService
 
+# Ensure testing environment for tests
+get_settings().APP_ENV = "testing"
+
 # Test In-Memory Database
 TEST_DB_URL = "sqlite+aiosqlite:///:memory:"
 
@@ -101,7 +104,7 @@ async def authenticated_client(test_session: AsyncSession) -> AsyncGenerator[Asy
         user_id=user_id,
         token_jti=jti,
         is_active=True,
-        expires_at=datetime.now(timezone.utc) + timedelta(hours=24),
+        expires_at=datetime.now(tz=timezone.utc) + timedelta(hours=24),
     )
     test_session.add(session)
     await test_session.commit()

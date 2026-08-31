@@ -87,7 +87,7 @@ class ComputerAction:
     risk_level: str = "read_only"
     status: str = "pending"
     error: Optional[str] = None
-    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(tz=timezone.utc))
     completed_at: Optional[datetime] = None
 
     def to_dict(self) -> Dict[str, Any]:
@@ -110,7 +110,7 @@ class Observation:
     observation_type: str = ""
     data: Dict[str, Any] = field(default_factory=dict)
     reference: str = ""
-    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(tz=timezone.utc))
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -144,7 +144,7 @@ class ComputerSessionState:
     last_action: Optional[ComputerAction] = None
     action_history: List[Dict[str, Any]] = field(default_factory=list)
     workflow_state: Dict[str, Any] = field(default_factory=dict)
-    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(tz=timezone.utc))
     started_at: Optional[datetime] = None
     last_activity_at: Optional[datetime] = None
     ended_at: Optional[datetime] = None
@@ -154,11 +154,11 @@ class ComputerSessionState:
         self.action_count += 1
         self.last_action = action
         self.action_history.append(action.to_dict())
-        self.last_activity_at = datetime.now(timezone.utc)
+        self.last_activity_at = datetime.now(tz=timezone.utc)
 
     def record_observation(self, obs: Observation) -> None:
         self.last_observation = obs
-        self.last_activity_at = datetime.now(timezone.utc)
+        self.last_activity_at = datetime.now(tz=timezone.utc)
 
     def increment_screenshot(self) -> int:
         self.screenshot_count += 1

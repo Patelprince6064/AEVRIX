@@ -77,7 +77,7 @@ class TestTriggerEngine:
     def test_next_run_one_time(self, engine):
         trigger = _trigger(schedule_frequency=ScheduleFrequency.ONE_TIME)
         # First run — no last_run
-        result = engine.calculate_next_run(trigger, last_run=None, reference_time=datetime.now(timezone.utc))
+        result = engine.calculate_next_run(trigger, last_run=None, reference_time=datetime.now(tz=timezone.utc))
         assert result is not None
 
     def test_next_run_one_time_already_ran(self, engine):
