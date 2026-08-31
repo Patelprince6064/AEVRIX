@@ -1,5 +1,12 @@
-"""Database engine and async session configuration."""
+import os
+import sys
 from typing import AsyncGenerator
+
+# Ensure workspace root is in sys.path
+workspace_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+if workspace_root not in sys.path:
+    sys.path.insert(0, workspace_root)
+
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -85,3 +92,10 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             raise
         finally:
             await session.close()
+
+
+if __name__ == "__main__":
+    import asyncio
+    print("Initializing database...")
+    asyncio.run(init_db())
+    print("Database initialization complete.")
