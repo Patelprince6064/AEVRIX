@@ -1,7 +1,14 @@
 """Open URL Tool — fetches live webpage content for AEVRIX Agent."""
 import logging
+import os
+import sys
 import time
 from typing import Any, Dict, Optional
+
+# Ensure project root is in sys.path when executed directly
+_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
 
 import httpx
 
@@ -164,3 +171,37 @@ class OpenURLTool(BaseTool):
                 code="UNEXPECTED_ERROR",
                 message=f"Unexpected error fetching '{url}': {str(e)}",
             )
+
+
+if __name__ == "__main__":
+    import asyncio
+    import json
+    import os
+    import sys
+
+    # Ensure workspace root is in sys.path when run directly
+    workspace_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+    if workspace_root not in sys.path:
+        sys.path.insert(0, workspace_root)
+
+    demo_url = sys.argv[1] if len(sys.argv) > 1 else "https://example.com"
+    print(f"[*] Running OpenURLTool on: {demo_url}\n" + "=" * 50)
+    
+    tool = OpenURLTool()
+    ctx = ToolContext()
+    result = asyncio.run(tool.execute({"url": demo_url}, ctx))
+
+    if result.success:
+        print("[+] Status: SUCCESS")
+        print(f"[-] Page Title: {result.output.get('title')}")
+        print(f"[-] Duration: {result.metadata.get('duration_ms')} ms")
+        print(f"[-] Extracted Characters: {result.metadata.get('chars')}")
+        print(f"[-] Links Found ({len(result.output.get('links', []))} shown): {result.output.get('links', [])}")
+        print("\n--- Preview Content ---")
+        content_preview = result.output.get("content", "")[:400]
+        print(content_preview + ("..." if len(result.output.get("content", "")) > 400 else ""))
+    else:
+        err = result.error
+        print(f"[-] Status: FAILED ({err.code if err else 'UNKNOWN'}): {err.message if err else 'Unknown error'}")
+
+

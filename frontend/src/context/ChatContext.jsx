@@ -227,12 +227,20 @@ export function ChatProvider({ children }) {
           currentActivity.taskId = event.task_id;
         }
 
-        if (event.type === 'agent_start' || event.type === 'planning_start') {
+        if (event.type === 'agent_start' || event.type === 'planning_start' || event.type === 'planning_started' || event.type === 'orchestration_started') {
           currentActivity.status = 'planning';
-        } else if (event.type === 'planning_complete') {
+        } else if (event.type === 'planning_complete' || event.type === 'planning_completed' || event.type === 'execution_started') {
           currentActivity.status = 'executing';
-          currentActivity.plan = event.plan;
-          currentActivity.steps = event.plan?.steps || [];
+          if (event.plan) {
+            currentActivity.plan = event.plan;
+            currentActivity.steps = event.plan?.steps || [];
+          } else if (event.graph?.nodes) {
+            currentActivity.steps = Object.values(event.graph.nodes).map((n, i) => ({
+              id: i + 1,
+              description: n.task_description,
+              status: n.status || 'pending',
+            }));
+          }
         } else if (event.type === 'agent_step_start') {
           currentActivity.currentStep = event.step_number;
           if (currentActivity.plan?.steps) {
@@ -240,6 +248,19 @@ export function ChatProvider({ children }) {
               s.id === event.step_number && s.status === 'pending'
                 ? { ...s, status: 'in_progress' }
                 : s
+            );
+          }
+        } else if (event.type === 'task_started') {
+          currentActivity.status = 'executing';
+          if (currentActivity.steps) {
+            currentActivity.steps = currentActivity.steps.map((s) =>
+              s.description === event.description ? { ...s, status: 'in_progress' } : s
+            );
+          }
+        } else if (event.type === 'task_completed') {
+          if (currentActivity.steps) {
+            currentActivity.steps = currentActivity.steps.map((s) =>
+              s.id === event.task_id || s.description === event.description ? { ...s, status: 'completed' } : s
             );
           }
         } else if (event.type === 'observation_received' && event.observation) {
@@ -257,7 +278,7 @@ export function ChatProvider({ children }) {
         } else if (event.type === 'plan_updated' && event.plan) {
           currentActivity.plan = event.plan;
           currentActivity.steps = event.plan?.steps || [];
-        } else if (event.type === 'agent_completed') {
+        } else if (event.type === 'agent_completed' || event.type === 'orchestration_completed') {
           currentActivity.status = 'completed';
           if (currentActivity.plan?.steps) {
             currentActivity.plan.steps = currentActivity.plan.steps.map((s) =>
@@ -266,10 +287,10 @@ export function ChatProvider({ children }) {
                 : s
             );
           }
-        } else if (event.type === 'agent_failed') {
+        } else if (event.type === 'agent_failed' || event.type === 'orchestration_failed') {
           currentActivity.status = event.status || 'failed';
           currentActivity.error = event.error;
-        } else if (event.type === 'agent_cancelled') {
+        } else if (event.type === 'agent_cancelled' || event.type === 'orchestration_cancelled') {
           currentActivity.status = 'cancelled';
         }
 
@@ -279,16 +300,21 @@ export function ChatProvider({ children }) {
         setIsStreaming(false);
         setStreamingContent('');
         const finalTools = Array.from(currentToolCallsMap.values());
-        const finalActivity = currentActivity.plan || currentActivity.status ? { ...currentActivity } : null;
+        if (currentActivity.status === 'planning' || currentActivity.status === 'executing') {
+          currentActivity.status = 'completed';
+        }
+        const finalActivity = currentActivity.plan || currentActivity.steps?.length || currentActivity.status ? { ...currentActivity } : null;
 
         setActiveToolCalls([]);
         setAgentActivity(null);
+
+        const finalContent = fullAccumulated || donePayload.content || '';
 
         const assistantMsg = {
           id: donePayload.message_id || 'assistant-' + Date.now(),
           conversation_id: targetConvId,
           role: 'assistant',
-          content: fullAccumulated,
+          content: finalContent,
           toolExecutions: finalTools,
           agentActivity: finalActivity,
           created_at: new Date().toISOString(),
