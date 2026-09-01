@@ -16,6 +16,10 @@ const SUGGESTIONS = [
     title: 'Debug code',
     prompt: 'Help me debug the issue in my application and suggest a fix.',
   },
+  {
+    title: 'Analyze data',
+    prompt: 'Analyze this dataset and identify key patterns, trends, and insights.',
+  },
 ];
 
 export function MessageList({
