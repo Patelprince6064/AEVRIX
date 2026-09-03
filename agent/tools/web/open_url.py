@@ -35,7 +35,7 @@ class OpenURLTool(BaseTool):
     category: str = "web"
 
     MAX_CONTENT_LENGTH = 5 * 1024 * 1024  # 5 MB
-    DEFAULT_MAX_PAGE_CHARS = 30000
+    DEFAULT_MAX_PAGE_CHARS = 8000
     DEFAULT_TIMEOUT_SECONDS = 20.0
 
     USER_AGENT = (
@@ -98,7 +98,7 @@ class OpenURLTool(BaseTool):
 
         try:
             max_chars = int(arguments.get("max_chars", self.DEFAULT_MAX_PAGE_CHARS))
-            max_chars = max(100, min(max_chars, 60000))
+            max_chars = max(100, min(max_chars, 12000))
         except (ValueError, TypeError):
             max_chars = self.DEFAULT_MAX_PAGE_CHARS
 
