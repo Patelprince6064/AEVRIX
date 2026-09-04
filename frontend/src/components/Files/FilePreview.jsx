@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Table, FileText, Download, Loader2 } from 'lucide-react';
-import axios from 'axios';
 
-const API_BASE = 'http://127.0.0.1:8000/api';
+const API_BASE = '/api';
 
 export default function FilePreview({ file, onClose }) {
   const [loading, setLoading] = useState(true);
@@ -14,13 +13,20 @@ export default function FilePreview({ file, onClose }) {
     setLoading(true);
     setError(null);
 
-    axios
-      .get(`${API_BASE}/files/${file.id}/preview`)
+    const token = localStorage.getItem('nova_token');
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    fetch(`${API_BASE}/files/${file.id}/preview`, { headers })
       .then((res) => {
-        setPreviewData(res.data);
+        if (!res.ok) throw new Error('Failed to load preview');
+        return res.json();
+      })
+      .then((data) => {
+        setPreviewData(data);
       })
       .catch((err) => {
-        setError(err.response?.data?.message || 'Failed to load preview');
+        setError(err.message || 'Failed to load preview');
       })
       .finally(() => {
         setLoading(false);

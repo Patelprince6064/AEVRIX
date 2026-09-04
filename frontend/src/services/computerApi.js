@@ -7,6 +7,10 @@ const API_BASE = '/api';
 async function computerRequest(endpoint, options = {}) {
   const url = `${API_BASE}/computer${endpoint}`;
   const defaultHeaders = { 'Content-Type': 'application/json' };
+  const token = localStorage.getItem('nova_token');
+  if (token) {
+    defaultHeaders['Authorization'] = `Bearer ${token}`;
+  }
   const response = await fetch(url, {
     ...options,
     headers: { ...defaultHeaders, ...options.headers },

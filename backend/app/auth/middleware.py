@@ -34,10 +34,11 @@ async def get_current_user(
                 from backend.app.auth.service import AuthService
                 auth_service = AuthService(db)
                 await auth_service.initialize_roles()
+                import secrets as _secrets
                 res = await auth_service.register(
                     email="guest@nova.local",
                     username="guest_user",
-                    password="guest_password_123",
+                    password=_secrets.token_urlsafe(32),
                     full_name="Guest User",
                 )
                 if res.get("success"):

@@ -17,8 +17,8 @@ export class MemoryApiError extends Error {
 function handleAuthError() {
   localStorage.removeItem('nova_token');
   localStorage.removeItem('nova_user');
-  if (window.location.pathname !== '/login') {
-    window.location.href = '/login';
+  if (window.location.pathname !== '/agent') {
+    window.location.href = '/agent';
   }
 }
 

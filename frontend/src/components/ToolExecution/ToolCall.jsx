@@ -165,14 +165,14 @@ export function ToolCall({ toolCall, toolResult, status = 'completed', error }) 
                         <div className="text-xs text-zinc-300 font-mono mb-1 truncate">{art.filename}</div>
                         {art.mime_type?.startsWith('image/') && (
                           <img
-                            src={`http://127.0.0.1:8000/api/files/generated/${art.id}/download`}
+                            src={`/api/files/generated/${art.id}/download`}
                             alt={art.filename}
                             className="rounded border border-zinc-800 max-h-48 w-auto mx-auto object-contain"
                           />
                         )}
                         <div className="mt-2 text-right">
                           <a
-                            href={`http://127.0.0.1:8000/api/files/generated/${art.id}/download`}
+                            href={`/api/files/generated/${art.id}/download`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 text-[10px] text-indigo-400 hover:text-indigo-300 underline font-mono"

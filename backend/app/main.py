@@ -105,6 +105,7 @@ async def health_check_root():
     return {
         "status": "ok",
         "service": "aevrix-backend",
+        "version": "1.0.0",
     }
 
 

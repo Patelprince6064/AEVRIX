@@ -71,7 +71,7 @@ export default function FileCard({ file, onPreview, onDelete, isCompact = false 
           </button>
         )}
         <a
-          href={`http://127.0.0.1:8000/api/files/${file.id}/download`}
+          href={`/api/files/${file.id}/download`}
           target="_blank"
           rel="noopener noreferrer"
           className="p-1.5 text-gray-500 hover:text-white transition-colors"
