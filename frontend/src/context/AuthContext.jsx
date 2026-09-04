@@ -25,8 +25,9 @@ async function apiRequest(path, options = {}, isGuest = false) {
     if (response.status === 401) {
       localStorage.removeItem('nova_token');
       localStorage.removeItem('nova_user');
-      if (window.location.pathname !== '/login') {
-        window.location.href = '/login';
+      const isLoginRequest = path === '/auth/login';
+      if (!isLoginRequest && window.location.pathname !== '/agent') {
+        window.location.href = '/agent';
       }
     }
     const error = await response.json().catch(() => ({ error: { message: 'Request failed' } }));
