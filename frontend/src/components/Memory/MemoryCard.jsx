@@ -17,11 +17,13 @@ export function MemoryCard({ memory, onEdit, onDelete }) {
     }
   };
 
-  const formattedDate = new Date(memory.created_at).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  const formattedDate = memory.created_at
+    ? new Date(memory.created_at).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      })
+    : null;
 
   return (
     <div className="group bg-[#080808] border border-white/[0.06] hover:border-white/[0.15] p-4 transition-all duration-150 flex flex-col justify-between space-y-3">
@@ -66,10 +68,12 @@ export function MemoryCard({ memory, onEdit, onDelete }) {
           </span>
         </div>
 
-        <span className="flex items-center gap-1">
-          <Calendar className="w-3 h-3" />
-          {formattedDate}
-        </span>
+        {formattedDate && (
+          <span className="flex items-center gap-1">
+            <Calendar className="w-3 h-3" />
+            {formattedDate}
+          </span>
+        )}
       </div>
     </div>
   );

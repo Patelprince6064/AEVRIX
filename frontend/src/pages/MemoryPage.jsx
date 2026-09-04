@@ -57,8 +57,8 @@ export function MemoryPage() {
           limit: 50,
         });
       }
-      setMemories(data.items ?? data.results ?? []);
-      setTotal(data.total ?? 0);
+      setMemories(data?.memories ?? data?.results ?? data?.items ?? []);
+      setTotal(data?.total ?? 0);
     } catch (e) {
       setError('Failed to load memories: ' + e.message);
     } finally {
