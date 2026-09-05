@@ -179,6 +179,10 @@ class Settings(BaseSettings):
     PROJECT_MAX_DOCUMENTS: int = 50
     PROJECT_MAX_ENTITIES: int = 500
 
+    # Google OAuth
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+
     # CORS
     CORS_ORIGINS: Union[str, List[str]] = [
         "http://localhost:5173",

@@ -36,6 +36,8 @@ services:
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost}
       MEMORY_BACKEND: pgvector
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     depends_on:

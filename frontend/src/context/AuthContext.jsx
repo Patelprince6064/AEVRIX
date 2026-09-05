@@ -146,6 +146,38 @@ export function AuthProvider({ children }) {
     return guestUser;
   };
 
+  const loginWithGoogle = async (credential) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await apiRequest('/auth/google', {
+        method: 'POST',
+        body: JSON.stringify({ credential }),
+      });
+
+      localStorage.setItem('nova_token', result.token);
+      const userData = {
+        id: result.user.id,
+        email: result.user.email,
+        name: result.user.full_name || result.user.username,
+        username: result.user.username,
+        role: result.user.role,
+        token: result.token,
+        avatar_url: result.user.avatar_url,
+        provider: result.user.provider,
+        isGuest: false,
+      };
+      setUser(userData);
+      localStorage.setItem('nova_user', JSON.stringify(userData));
+      setLoading(false);
+      return userData;
+    } catch (err) {
+      setLoading(false);
+      setError(err.message);
+      throw err;
+    }
+  };
+
   const logout = async () => {
     try {
       await apiRequest('/auth/logout', { method: 'POST' });
@@ -166,6 +198,7 @@ export function AuthProvider({ children }) {
         error,
         login,
         register,
+        loginWithGoogle,
         loginAsGuest,
         logout,
       }}

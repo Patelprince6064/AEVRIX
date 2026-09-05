@@ -601,3 +601,39 @@
     transform: none;
   }
 }
+
+/* ============================================
+   Google Sign-In Button Container
+   ============================================ */
+.google-btn-container {
+  display: flex;
+  justify-content: center;
+}
+
+.google-btn-container iframe {
+  border-radius: 12px !important;
+}
+
+/* Fallback button styling for noscript / GIS fallback */
+.google-btn-fallback {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0.75rem;
+  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #d4d4d8;
+  cursor: pointer;
+}
+
+.google-btn-fallback:hover {
+  background: rgba(139, 92, 246, 0.1);
+  border-color: rgba(139, 92, 246, 0.3);
+  color: #c4b5fd;
+}
