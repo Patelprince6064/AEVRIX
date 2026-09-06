@@ -263,7 +263,29 @@ class ChatService:
             )
 
 
-            # 3. Stream from NovaAgent Loop
+            # 3. Retrieve relevant document chunks for RAG context
+            document_sources = []
+            try:
+                doc_chunks = await self.memory_service.retrieve_document_context(
+                    user_id="default_user",
+                    query=data.message.strip(),
+                    top_k=5,
+                )
+                if doc_chunks:
+                    document_sources = [
+                        {
+                            "filename": c.filename,
+                            "page_number": c.page_number,
+                            "similarity_score": c.similarity_score,
+                            "citation": c.to_citation(),
+                        }
+                        for c in doc_chunks
+                    ]
+                    yield f"data: {json.dumps({'type': 'document_sources', 'sources': document_sources})}\n\n"
+            except Exception as e:
+                logger.warning(f"Document source retrieval failed (non-fatal): {e}")
+
+            # 4. Stream from NovaAgent Loop
             accumulated_chunks: list[str] = []
             current_plan_data: Optional[dict] = None
 

@@ -187,6 +187,7 @@ export function ChatProvider({ children }) {
       observations: [],
       error: null,
     };
+    let currentDocumentSources = [];
 
     await api.streamChat({
       conversationId: targetConvId,
@@ -223,6 +224,11 @@ export function ChatProvider({ children }) {
         setActiveToolCalls(Array.from(currentToolCallsMap.values()));
       },
       onAgentEvent: (event) => {
+        if (event.type === 'document_sources' && event.sources) {
+          currentDocumentSources = event.sources;
+          return;
+        }
+
         if (event.task_id && !currentActivity.taskId) {
           currentActivity.taskId = event.task_id;
         }
@@ -317,6 +323,7 @@ export function ChatProvider({ children }) {
           content: finalContent,
           toolExecutions: finalTools,
           agentActivity: finalActivity,
+          documentSources: currentDocumentSources.length > 0 ? currentDocumentSources : undefined,
           created_at: new Date().toISOString(),
         };
 

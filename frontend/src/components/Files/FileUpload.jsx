@@ -21,8 +21,13 @@ export default function FileUpload({ conversationId, onUploadSuccess }) {
     }
 
     try {
+      const headers = {};
+      const token = localStorage.getItem('nova_token');
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
       const response = await fetch(`${API_BASE}/files/upload`, {
         method: 'POST',
+        headers,
         body: formData,
       });
       const data = await response.json();

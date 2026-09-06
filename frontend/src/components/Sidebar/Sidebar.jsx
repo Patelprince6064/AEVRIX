@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, X, BrainCircuit, LogOut } from 'lucide-react';
+import { Search, X, BrainCircuit, FileText, LogOut } from 'lucide-react';
 import { NewChatButton } from './NewChatButton';
 import { ConversationItem } from './ConversationItem';
 import { useConversations } from '../../hooks/useConversations';
@@ -7,7 +7,7 @@ import { groupConversationsByDate } from '../../utils/date';
 import { Modal } from '../common/Modal';
 import { useAuth } from '../../context/AuthContext';
 
-export function Sidebar({ isOpen, onClose, onNavigateMemory }) {
+export function Sidebar({ isOpen, onClose, onNavigateMemory, onOpenDocuments }) {
   const { user, logout } = useAuth();
   const {
     conversations,
@@ -158,6 +158,15 @@ export function Sidebar({ isOpen, onClose, onNavigateMemory }) {
                 <span className="text-[11px] text-gray-300 truncate">{user?.name || 'Operator'}</span>
               </div>
               <div className="flex items-center gap-2">
+                {onOpenDocuments && (
+                  <button
+                    onClick={onOpenDocuments}
+                    title="Documents"
+                    className="text-gray-500 hover:text-white transition-colors"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                  </button>
+                )}
                 {onNavigateMemory && (
                   <button
                     onClick={onNavigateMemory}

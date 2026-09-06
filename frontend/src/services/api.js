@@ -209,6 +209,67 @@ export const api = {
     }
   },
 
+  // File Upload & Management API
+  uploadFile: async (file, conversationId = null) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (conversationId) formData.append('conversation_id', conversationId);
+
+    const token = localStorage.getItem('nova_token');
+    const headers = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    const response = await fetch(`${API_BASE}/files/upload`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new ApiError(
+        data?.detail?.message || 'File upload failed',
+        response.status,
+        data?.detail?.code
+      );
+    }
+    return data;
+  },
+
+  listFiles: async (conversationId = null) => {
+    const params = conversationId ? `?conversation_id=${conversationId}` : '';
+    return request(`/files${params}`);
+  },
+
+  getFile: async (fileId) => request(`/files/${fileId}`),
+
+  previewFile: async (fileId) => request(`/files/${fileId}/preview`),
+
+  searchFile: async (fileId, query) =>
+    request(`/files/${fileId}/search?query=${encodeURIComponent(query)}`),
+
+  deleteFile: async (fileId) =>
+    request(`/files/${fileId}`, { method: 'DELETE' }),
+
+  downloadFile: async (fileId) => {
+    const token = localStorage.getItem('nova_token');
+    const headers = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    return fetch(`${API_BASE}/files/${fileId}/download`, { headers });
+  },
+
+  // Document Knowledge / RAG API
+  queryDocuments: async (query, fileIds = null) =>
+    request('/documents/query', {
+      method: 'POST',
+      body: JSON.stringify({ query, file_ids: fileIds }),
+    }),
+
+  listDocuments: async () => request('/documents'),
+
+  deleteDocument: async (documentId) =>
+    request(`/documents/${documentId}`, { method: 'DELETE' }),
+
   // Chat Streaming via Server-Sent Events (SSE) supporting Planning & Tool Events
   streamChat: async ({
     conversationId,
@@ -295,6 +356,7 @@ export const api = {
               parsed.type === 'agent_completed' ||
               parsed.type === 'agent_failed' ||
               parsed.type === 'agent_cancelled' ||
+              parsed.type === 'document_sources' ||
               parsed.type === 'orchestration_started' ||
               parsed.type === 'orchestration_completed' ||
               parsed.type === 'orchestration_cancelled' ||

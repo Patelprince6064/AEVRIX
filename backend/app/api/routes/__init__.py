@@ -5,6 +5,7 @@ from backend.app.api.routes.agent import router as agent_router
 from backend.app.api.routes.auth import router as auth_router
 from backend.app.api.routes.chat import router as chat_router
 from backend.app.api.routes.conversations import router as conversations_router
+from backend.app.api.routes.documents import router as documents_router
 from backend.app.api.routes.evaluation import router as evaluation_router
 from backend.app.api.routes.files import router as files_router
 from backend.app.api.routes.health import router as health_router
@@ -25,6 +26,7 @@ api_router.include_router(conversations_router)
 api_router.include_router(chat_router)
 api_router.include_router(agent_router)
 api_router.include_router(files_router)
+api_router.include_router(documents_router)
 api_router.include_router(memory_router)
 api_router.include_router(evaluation_router)
 api_router.include_router(orchestration_router)

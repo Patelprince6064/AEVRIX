@@ -242,6 +242,41 @@ class MemoryService:
 
         return "\n".join(lines)
 
+    async def retrieve_document_context(
+        self,
+        user_id: str,
+        query: str,
+        file_ids: Optional[List[str]] = None,
+        top_k: int = 5,
+        min_similarity: float = 0.30,
+    ) -> List[RetrievedChunk]:
+        """Retrieve relevant document chunks for RAG-augmented responses."""
+        try:
+            chunks = await self.knowledge.search_knowledge(
+                query=query,
+                user_id=user_id,
+                file_ids=file_ids,
+                top_k=top_k,
+                min_similarity=min_similarity,
+            )
+            return chunks
+        except Exception as e:
+            logger.warning(f"Document knowledge retrieval failed: {e}")
+            return []
+
+    def format_document_context(self, chunks: List[RetrievedChunk]) -> str:
+        """Format retrieved document chunks into a prompt-safe context block."""
+        if not chunks:
+            return ""
+        lines = []
+        for idx, chunk in enumerate(chunks, start=1):
+            page_str = f" (page {chunk.page_number})" if chunk.page_number else ""
+            lines.append(
+                f"[Doc {idx}] Source: {chunk.filename}{page_str} "
+                f"(relevance: {chunk.similarity_score:.2f})\n{chunk.content}"
+            )
+        return "\n\n".join(lines)
+
     # ─── Post-Turn Extraction ─────────────────────────────────────────────────
 
     async def extract_and_store(

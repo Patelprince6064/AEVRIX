@@ -15,6 +15,8 @@ from backend.app.db.database import get_db
 from backend.app.db.repositories.file_repo import CodeExecutionRepository, FileRepository
 from backend.app.files.service import FileService
 from backend.app.files.validation import FileValidationError
+from backend.app.memory.factory import create_embedding_provider
+from backend.app.memory.knowledge import KnowledgeIndexer
 from backend.app.schemas.files import (
     FileListResponse,
     FileMetadataResponse,
@@ -62,6 +64,32 @@ async def upload_file(
         except Exception as e:
             logger.warning(f"Error during post-upload metadata extraction: {str(e)}")
 
+        # Index document for RAG knowledge retrieval
+        try:
+            settings = get_settings()
+            embedder = create_embedding_provider(settings)
+            knowledge_indexer = KnowledgeIndexer(
+                session=db,
+                embedder=embedder,
+                chunk_size=settings.DOCUMENT_CHUNK_SIZE,
+                chunk_overlap=settings.DOCUMENT_CHUNK_OVERLAP,
+            )
+            full_extracted = DocumentProcessorFactory.extract_document(
+                file_obj.storage_path, max_chars=settings.MAX_DOCUMENT_CHARS
+            )
+            if full_extracted.content:
+                chunk_count = await knowledge_indexer.index_file(
+                    file_id=file_obj.id,
+                    content=full_extracted.content,
+                    filename=file_obj.original_filename,
+                )
+                await file_repo.update_file_metadata(
+                    file_obj.id, {"chunk_count": chunk_count, "indexed": True}
+                )
+                logger.info(f"Knowledge-indexed {chunk_count} chunks for file {file_obj.original_filename}")
+        except Exception as e:
+            logger.warning(f"Knowledge indexing failed (non-fatal): {str(e)}")
+
         return FileUploadResponse(
             id=file_obj.id,
             filename=file_obj.original_filename,
@@ -97,7 +125,7 @@ async def list_files(
     """List uploaded files."""
     file_repo = FileRepository(db)
     files = await file_repo.list_files(conversation_id=conversation_id, user_id=current_user["user_id"])
-    stats = await file_repo.count_files_and_storage()
+    stats = await file_repo.count_files_and_storage(user_id=current_user["user_id"])
 
     meta_list = []
     for f in files:
@@ -239,7 +267,7 @@ async def delete_file(file_id: str, current_user: dict = Depends(get_current_use
     """Delete an uploaded file."""
     file_repo = FileRepository(db)
     file_service = FileService(repo=file_repo)
-    success = await file_service.delete_file(file_id, user_id=current_user["user_id"])
+    success = await file_service.delete_file(file_id)
     if not success:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
     return {"success": True, "message": f"File {file_id} deleted successfully."}

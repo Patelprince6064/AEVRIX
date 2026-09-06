@@ -28,6 +28,7 @@ class ActionSelector:
         tools: Optional[List[ToolSchema]] = None,
         conversation_history: Optional[List[Any]] = None,
         memory_context: str = "",
+        document_context: str = "",
     ) -> Action:
         """Query LLM provider with structured context to determine next normalized Action."""
         schemas = tools if tools is not None else context.registry.get_schemas()
@@ -38,6 +39,7 @@ class ActionSelector:
             conversation_history=conversation_history,
             tools=schemas,
             memory_context=memory_context,
+            document_context=document_context,
         )
 
 
@@ -93,6 +95,7 @@ class ActionSelector:
         tools: Optional[List[ToolSchema]] = None,
         conversation_history: Optional[List[Any]] = None,
         memory_context: str = "",
+        document_context: str = "",
     ):
         """Stream action generation, yielding text chunks as they arrive from the LLM."""
         schemas = tools if tools is not None else context.registry.get_schemas()
@@ -101,6 +104,7 @@ class ActionSelector:
             conversation_history=conversation_history,
             tools=schemas,
             memory_context=memory_context,
+            document_context=document_context,
         )
 
         try:
@@ -146,6 +150,7 @@ class ActionSelector:
                     tools=tools,
                     conversation_history=conversation_history,
                     memory_context=memory_context,
+                    document_context=document_context,
                 )
                 yield ("action", None, fallback_action)
             except Exception as batch_err:

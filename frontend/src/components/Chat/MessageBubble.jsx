@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Copy, Check } from 'lucide-react';
+import { Copy, Check, FileText } from 'lucide-react';
 import { CodeBlock } from './CodeBlock';
 import { ToolCall } from '../ToolExecution/ToolCall';
 import { AgentActivityPanel } from '../AgentActivity/AgentActivityPanel';
@@ -133,6 +133,28 @@ export function MessageBubble({
             >
               {message.content}
             </ReactMarkdown>
+          </div>
+        </div>
+      )}
+
+      {/* Document Source Citations */}
+      {!isStreaming && message.documentSources && message.documentSources.length > 0 && (
+        <div className="mt-2 p-3 bg-[#080808] border border-white/[0.08] text-xs">
+          <div className="flex items-center gap-1.5 mb-2 text-gray-500">
+            <FileText className="w-3 h-3" />
+            <span className="font-medium uppercase tracking-wider text-[10px]">Sources</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {message.documentSources.map((source, idx) => (
+              <span
+                key={idx}
+                className="inline-flex items-center gap-1 px-2 py-1 bg-white/[0.04] border border-white/[0.08] text-gray-400 font-mono text-[10px]"
+              >
+                <span className="text-gray-300">{source.filename}</span>
+                {source.page_number && <span className="text-gray-600">p.{source.page_number}</span>}
+                <span className="text-gray-600">({(source.similarity_score * 100).toFixed(0)}%)</span>
+              </span>
+            ))}
           </div>
         </div>
       )}

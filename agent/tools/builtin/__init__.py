@@ -29,11 +29,12 @@ from agent.tools.memory import (
     MemorySearchTool,
     MemoryUpdateTool,
 )
+from agent.tools.documents import DocumentSearchTool
 from agent.tools.python import PythonAnalyzeTool, PythonExecuteTool
 
 
 def create_default_tool_registry() -> ToolRegistry:
-    """Instantiate and register all standard Phase 2, 3, 4, 5, and 6 tools."""
+    """Instantiate and register all standard Phase 2, 3, 4, 5, 6, and 13 tools."""
     registry = ToolRegistry()
     # Phase 2 computation & utilities
     registry.register(CalculatorTool())
@@ -65,6 +66,9 @@ def create_default_tool_registry() -> ToolRegistry:
     registry.register(MemoryUpdateTool())
     registry.register(MemoryDeleteTool())
     registry.register(MemoryListTool())
+
+    # Phase 13 Document RAG tools
+    registry.register(DocumentSearchTool())
 
     return registry
 

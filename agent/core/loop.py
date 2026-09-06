@@ -125,6 +125,7 @@ class AgentLoop:
 
             # 4. Memory Retrieval & Action Selection
             memory_context = ""
+            document_context = ""
             if context.memory_service:
                 try:
                     memory_context = await context.memory_service.retrieve_for_context(
@@ -135,6 +136,16 @@ class AgentLoop:
                     )
                 except Exception as e:
                     logger.warning(f"Memory retrieval failed (non-fatal): {e}")
+                # Retrieve relevant document chunks for RAG
+                try:
+                    doc_chunks = await context.memory_service.retrieve_document_context(
+                        user_id=context.user_id,
+                        query=task.user_goal,
+                    )
+                    if doc_chunks:
+                        document_context = context.memory_service.format_document_context(doc_chunks)
+                except Exception as e:
+                    logger.warning(f"Document knowledge retrieval failed (non-fatal): {e}")
             elif context.memory_manager:
                 try:
                     recalled = await context.memory_manager.recall(
@@ -154,6 +165,7 @@ class AgentLoop:
                 context=context,
                 conversation_history=conversation_history,
                 memory_context=memory_context,
+                document_context=document_context,
             ):
                 if ev_type == "chunk" and chunk_text:
                     streamed_chunks = True

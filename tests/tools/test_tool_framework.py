@@ -236,13 +236,14 @@ class TestDefaultRegistry:
             "memory_update",
             "memory_delete",
             "memory_list",
+            "document_search",
         }
         assert names == expected_names
 
     def test_all_tools_have_schemas(self):
         registry = create_default_tool_registry()
         schemas = registry.get_schemas()
-        assert len(schemas) == 23
+        assert len(schemas) == 24
         for schema in schemas:
             assert schema.name
             assert schema.description

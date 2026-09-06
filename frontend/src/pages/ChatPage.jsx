@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Sidebar } from '../components/Sidebar/Sidebar';
 import { ChatWindow } from '../components/Chat/ChatWindow';
+import DocumentPanel from '../components/Files/DocumentPanel';
 import { useConversations } from '../hooks/useConversations';
 
 export function ChatPage({ onNavigateMemory }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => window.innerWidth >= 768);
+  const [isDocumentPanelOpen, setIsDocumentPanelOpen] = useState(false);
   const { createNewChat } = useConversations();
 
   const toggleSidebar = useCallback(() => setIsSidebarOpen((prev) => !prev), []);
@@ -30,10 +32,15 @@ export function ChatPage({ onNavigateMemory }) {
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         onNavigateMemory={onNavigateMemory}
+        onOpenDocuments={() => setIsDocumentPanelOpen(true)}
       />
       <ChatWindow
         isSidebarOpen={isSidebarOpen}
         onToggleSidebar={toggleSidebar}
+      />
+      <DocumentPanel
+        isOpen={isDocumentPanelOpen}
+        onClose={() => setIsDocumentPanelOpen(false)}
       />
     </div>
   );
