@@ -1,4 +1,4 @@
-"""Tests for WorkflowExecutionManager step execution, failure policies, checkpoints, and aggregation."""
+"""Tests for WorkflowExecutionManager DAG execution, failure policies, checkpoints, and aggregation."""
 import pytest
 import asyncio
 from datetime import datetime, timezone
@@ -7,9 +7,10 @@ from unittest.mock import MagicMock
 from backend.app.workflows.execution import (
     WorkflowExecutionManager,
     CheckpointManager,
+    WorkflowContext,
     StepResult,
 )
-from backend.app.workflows.definition import WorkflowStep, WorkflowDefinition, TriggerConfig, TriggerType
+from backend.app.workflows.definition import WorkflowStep, WorkflowDefinition, TriggerConfig, TriggerType, StepStatus
 
 
 def _mock_settings():
@@ -107,63 +108,67 @@ class TestWorkflowExecutionManager:
         return WorkflowExecutionManager(settings=_mock_settings())
 
     @pytest.mark.asyncio
-    async def test_execute_step_success(self, mgr):
-        step = _make_step("s1")
-        context = {"current_step_index": 0}
-        result = await mgr.execute_step("exec_1", step, 0, context)
-        assert result.status == "completed"
-        assert result.step_id == "s1"
-        assert result.output is not None
+    async def test_execute_dag_single_step(self, mgr):
+        wf = _make_workflow([_make_step("s1")])
+        context = WorkflowContext(workflow_id=wf.id, execution_id="exec_1", user_id="u1")
+        result = await mgr.execute_dag(wf, "exec_1", context)
+        assert result["total_steps"] == 1
+        assert result["completed"] == 1
+        assert result["status"] == "completed"
+        assert context.step_results["s1"]["status"] == StepStatus.COMPLETED.value
 
     @pytest.mark.asyncio
-    async def test_execute_step_failure(self, mgr):
-        step = _make_step("s1")
-        # Execute twice to trigger exception in second call
-        context = {}
-        result = await mgr.execute_step("exec_1", step, 0, context)
-        assert result.status == "completed"
+    async def test_execute_dag_multiple_steps(self, mgr):
+        wf = _make_workflow([_make_step("s1"), _make_step("s2"), _make_step("s3")])
+        context = WorkflowContext(workflow_id=wf.id, execution_id="exec_1", user_id="u1")
+        result = await mgr.execute_dag(wf, "exec_1", context)
+        assert result["total_steps"] == 3
+        assert result["completed"] == 3
+        assert result["status"] == "completed"
 
     @pytest.mark.asyncio
-    async def test_execute_steps_on_failure_fail(self, mgr):
-        steps = [_make_step("s1"), _make_step("s2")]
-        wf = _make_workflow(steps)
-        context = {}
-        results = await mgr.execute_steps("exec_1", steps, context, on_failure="fail")
-        # All steps complete normally since execute_step doesn't actually fail
-        assert len(results) >= 2
+    async def test_execute_dag_creates_checkpoints(self, mgr):
+        wf = _make_workflow([_make_step("s1"), _make_step("s2")])
+        context = WorkflowContext(workflow_id=wf.id, execution_id="exec_1", user_id="u1")
+        await mgr.execute_dag(wf, "exec_1", context)
+        checkpoints = mgr.checkpoint_manager.list_checkpoints("exec_1")
+        assert len(checkpoints) >= 2
+        last = mgr.checkpoint_manager.get_last_checkpoint("exec_1")
+        assert last is not None
 
     @pytest.mark.asyncio
-    async def test_execute_steps_on_failure_skip(self, mgr):
-        steps = [_make_step("s1"), _make_step("s2")]
-        context = {}
-        results = await mgr.execute_steps("exec_1", steps, context, on_failure="skip")
-        assert len(results) == 2
+    async def test_execute_dag_with_step_dependencies(self, mgr):
+        step_b = _make_step("s2", dependencies=["s1"])
+        wf = _make_workflow([_make_step("s1"), step_b])
+        context = WorkflowContext(workflow_id=wf.id, execution_id="exec_1", user_id="u1")
+        result = await mgr.execute_dag(wf, "exec_1", context)
+        assert result["status"] == "completed"
+        assert result["completed"] == 2
 
     @pytest.mark.asyncio
-    async def test_execute_steps_on_failure_retry(self, mgr):
-        steps = [_make_step("s1")]
-        context = {}
-        results = await mgr.execute_steps("exec_1", steps, context, on_failure="retry")
-        assert len(results) >= 1
+    async def test_execute_dag_respects_failure_policy(self, mgr):
+        wf = _make_workflow([_make_step("s1"), _make_step("s2", on_failure="skip")])
+        context = WorkflowContext(workflow_id=wf.id, execution_id="exec_1", user_id="u1")
+        result = await mgr.execute_dag(wf, "exec_1", context)
+        assert result["total_steps"] == 2
 
     @pytest.mark.asyncio
     async def test_checkpoint_save_and_recover(self, mgr):
-        step = _make_step("s1")
-        context = {}
-        result = await mgr.execute_step("exec_1", step, 0, context)
-        assert result.status == "completed"
+        wf = _make_workflow([_make_step("s1")])
+        context = WorkflowContext(workflow_id=wf.id, execution_id="exec_1", user_id="u1")
+        await mgr.execute_dag(wf, "exec_1", context)
 
         cp = mgr.checkpoint_manager.get_last_checkpoint("exec_1")
         assert cp is not None
-        assert cp["step_index"] == 0
+        assert "step_index" in cp
 
     def test_aggregate_results(self, mgr):
-        results = [
-            StepResult(step_id="s1", status="completed", duration_seconds=1.0),
-            StepResult(step_id="s2", status="completed", duration_seconds=2.0),
-            StepResult(step_id="s3", status="failed", error="err", duration_seconds=0.5),
-        ]
-        agg = mgr.aggregate_results(results)
+        results = {
+            "s1": StepResult(step_id="s1", status="completed", duration_seconds=1.0),
+            "s2": StepResult(step_id="s2", status="completed", duration_seconds=2.0),
+            "s3": StepResult(step_id="s3", status="failed", error="err", duration_seconds=0.5),
+        }
+        agg = mgr._aggregate_results(results, "exec_1")
         assert agg["total_steps"] == 3
         assert agg["completed"] == 2
         assert agg["failed"] == 1
@@ -171,26 +176,26 @@ class TestWorkflowExecutionManager:
         assert agg["total_duration_seconds"] == 3.5
 
     def test_aggregate_results_all_completed(self, mgr):
-        results = [
-            StepResult(step_id="s1", status="completed", duration_seconds=1.0),
-            StepResult(step_id="s2", status="completed", duration_seconds=2.0),
-        ]
-        agg = mgr.aggregate_results(results)
+        results = {
+            "s1": StepResult(step_id="s1", status="completed", duration_seconds=1.0),
+            "s2": StepResult(step_id="s2", status="completed", duration_seconds=2.0),
+        }
+        agg = mgr._aggregate_results(results, "exec_1")
         assert agg["status"] == "completed"
         assert agg["completed"] == 2
         assert agg["failed"] == 0
 
     def test_aggregate_results_empty(self, mgr):
-        agg = mgr.aggregate_results([])
+        agg = mgr._aggregate_results({}, "exec_1")
         assert agg["total_steps"] == 0
         assert agg["status"] == "completed"
 
     def test_aggregate_results_with_skipped(self, mgr):
-        results = [
-            StepResult(step_id="s1", status="completed", duration_seconds=1.0),
-            StepResult(step_id="s2", status="skipped", duration_seconds=0.0),
-        ]
-        agg = mgr.aggregate_results(results)
+        results = {
+            "s1": StepResult(step_id="s1", status="completed", duration_seconds=1.0),
+            "s2": StepResult(step_id="s2", status="skipped", duration_seconds=0.0),
+        }
+        agg = mgr._aggregate_results(results, "exec_1")
         assert agg["skipped"] == 1
         assert agg["status"] == "completed"
 

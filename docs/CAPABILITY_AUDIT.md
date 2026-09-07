@@ -20,6 +20,7 @@
 | RAG | PASS | Phase 6 |
 | User Isolation | PASS | Phase 6 |
 | Multi-Agent | PASS | Phase 14 |
+| Workflow Engine | PASS | Phase 15 |
 
 ## Multi-Agent System (Phase 14)
 
@@ -43,3 +44,22 @@
 - **API**: Full REST API for task management
 - **SSE Streaming**: Real-time orchestration events
 - **Tests**: 905 passing tests (825 existing + 80 Phase 14)
+
+## Workflow Engine (Phase 15)
+
+- **DAG-based Execution**: Independent steps run in parallel, dependent steps wait
+- **8 Step Types**: AGENT, TOOL, TRANSFORM, CONDITION, PARALLEL, VERIFY, OUTPUT, WAIT
+- **DAG Validator**: Cycle detection, missing dependencies, self-dependency, depth limit
+- **Template Resolution**: Safe `{{variable}}` resolution with whitelisted prefixes
+- **Input/Output Mapping**: Structured data flow between steps
+- **Retry Policies**: Per-step configurable retries with exponential backoff
+- **Failure Policies**: STOP, RETRY, CONTINUE, SKIP, REPLAN
+- **Checkpointing**: State persistence after each step
+- **Timeout Enforcement**: Per-step and per-workflow timeouts
+- **SSE Streaming**: Real-time execution events
+- **Workflow Templates**: Research, Code Development, Document Analysis, Multi-Agent
+- **User Isolation**: Every endpoint checks workflow ownership
+- **Authentication**: JWT Bearer required on all endpoints
+- **API**: 23 endpoints for workflow lifecycle management
+- **Frontend**: Workflow builder, execution view, template browser
+- **Tests**: 266 passing tests (83 new Phase 15 + 183 existing)

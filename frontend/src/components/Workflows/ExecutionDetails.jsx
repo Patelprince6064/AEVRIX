@@ -1,106 +1,49 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, CheckCircle, XCircle, Clock, Loader2, AlertTriangle, ChevronDown, ChevronRight } from 'lucide-react';
+import { ArrowLeft, CheckCircle, XCircle, Clock, AlertTriangle, RefreshCw, Loader2, Play, SkipForward } from 'lucide-react';
 
-const STEP_STATUS = {
-  completed: { icon: CheckCircle, color: 'text-green-400', label: 'Completed' },
-  running:   { icon: Loader2,     color: 'text-blue-400',  label: 'Running' },
-  failed:    { icon: XCircle,     color: 'text-red-400',   label: 'Failed' },
-  pending:   { icon: Clock,       color: 'text-gray-500',  label: 'Pending' },
-  skipped:   { icon: AlertTriangle, color: 'text-yellow-400', label: 'Skipped' },
+const STATUS_ICONS = {
+  completed: <CheckCircle size={16} className="text-green-400" />,
+  failed: <XCircle size={16} className="text-red-400" />,
+  running: <Loader2 size={16} className="text-blue-400 animate-spin" />,
+  pending: <Clock size={16} className="text-gray-500" />,
+  skipped: <SkipForward size={16} className="text-yellow-400" />,
+  retrying: <RefreshCw size={16} className="text-orange-400 animate-spin" />,
+  timed_out: <AlertTriangle size={16} className="text-red-400" />,
+  cancelled: <AlertTriangle size={16} className="text-gray-400" />,
+  ready: <Play size={16} className="text-cyan-400" />,
 };
 
-function StepTimeline({ step, index, isLast }) {
-  const [expanded, setExpanded] = useState(false);
-  const status = step.status || 'pending';
-  const cfg = STEP_STATUS[status] || STEP_STATUS.pending;
-  const StepIcon = cfg.icon;
+export default function ExecutionDetails({ execution, onBack }) {
+  const [details, setDetails] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  return (
-    <div className="flex gap-4">
-      <div className="flex flex-col items-center">
-        <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${
-          status === 'completed' ? 'border-green-500 bg-green-900/40' :
-          status === 'running'   ? 'border-blue-500 bg-blue-900/40' :
-          status === 'failed'    ? 'border-red-500 bg-red-900/40' :
-          status === 'skipped'   ? 'border-yellow-500 bg-yellow-900/40' :
-          'border-gray-600 bg-gray-800'
-        }`}>
-          <StepIcon size={14} className={`${cfg.color} ${status === 'running' ? 'animate-spin' : ''}`} />
-        </div>
-        {!isLast && <div className="w-px flex-1 bg-gray-700 my-1" />}
-      </div>
+  useEffect(() => { loadDetails(); }, []);
 
-      <div className="flex-1 pb-4">
-        <button
-          onClick={() => setExpanded(!expanded)}
-          className="flex items-center gap-2 w-full text-left group"
-        >
-          <span className="text-sm text-gray-500">Step {index + 1}</span>
-          <span className={`text-sm font-medium ${cfg.color}`}>{cfg.label}</span>
-          {step.agent_type && (
-            <span className="text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded">
-              {step.agent_type}
-            </span>
-          )}
-          {step.duration_ms != null && (
-            <span className="text-xs text-gray-500 ml-auto">
-              {step.duration_ms < 1000 ? `${step.duration_ms}ms` : `${(step.duration_ms / 1000).toFixed(1)}s`}
-            </span>
-          )}
-          <span className="text-gray-600 group-hover:text-gray-400">
-            {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-          </span>
-        </button>
-
-        {expanded && (
-          <div className="mt-2 ml-1 space-y-2">
-            {step.task_description && (
-              <div className="text-sm text-gray-300 bg-gray-800/50 rounded p-2">
-                {step.task_description}
-              </div>
-            )}
-            {step.error_message && (
-              <div className="text-sm text-red-400 bg-red-900/20 rounded p-2 border border-red-800/50">
-                {step.error_message}
-              </div>
-            )}
-            {step.result && (
-              <div className="text-sm text-gray-300 bg-gray-800/50 rounded p-2 max-h-40 overflow-y-auto">
-                <pre className="whitespace-pre-wrap text-xs">{typeof step.result === 'string' ? step.result : JSON.stringify(step.result, null, 2)}</pre>
-              </div>
-            )}
-            <div className="flex gap-4 text-xs text-gray-500">
-              {step.started_at && <span>Started: {new Date(step.started_at).toLocaleString()}</span>}
-              {step.completed_at && <span>Completed: {new Date(step.completed_at).toLocaleString()}</span>}
-              {step.retries != null && step.retries > 0 && (
-                <span className="text-yellow-500">Retries: {step.retries}</span>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-export default function ExecutionDetails({ execution, workflow, onBack }) {
-  const [details, setDetails] = useState(execution);
-  const [loading, setLoading] = useState(false);
-
-  const status = details.status || 'pending';
-  const cfg = STEP_STATUS[status] || STEP_STATUS.pending;
-  const StatusIcon = cfg.icon;
-
-  const formatDuration = (ms) => {
-    if (!ms) return '-';
-    if (ms < 1000) return `${ms}ms`;
-    if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`;
-    return `${Math.floor(ms / 60000)}m ${Math.floor((ms % 60000) / 1000)}s`;
+  const loadDetails = async () => {
+    setLoading(true);
+    try {
+      const resp = await fetch(`/api/workflows/${execution.workflow_id}/executions/${execution.id}`);
+      if (resp.ok) {
+        const data = await resp.json();
+        setDetails(data);
+      }
+    } catch (err) {
+      console.error('Failed to load execution details:', err);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const steps = details.steps || [];
-  const completedSteps = steps.filter(s => s.status === 'completed').length;
-  const failedSteps = steps.filter(s => s.status === 'failed').length;
+  const stepResults = details?.step_results || {};
+  const stepEntries = Object.entries(stepResults);
+
+  const overallStatus = details?.status || execution.status || 'unknown';
+  const statusColor = {
+    completed: 'text-green-400',
+    failed: 'text-red-400',
+    running: 'text-blue-400',
+    cancelled: 'text-gray-400',
+  }[overallStatus] || 'text-gray-400';
 
   return (
     <div className="p-6">
@@ -110,66 +53,93 @@ export default function ExecutionDetails({ execution, workflow, onBack }) {
         </button>
         <div>
           <h2 className="text-xl font-bold text-white">Execution Details</h2>
-          <p className="text-sm text-gray-400">{workflow?.name || 'Workflow'}</p>
+          <p className="text-gray-400 text-sm">ID: {execution.id}</p>
         </div>
+        <span className={`ml-auto text-sm font-medium ${statusColor}`}>{overallStatus}</span>
       </div>
 
-      <div className="bg-gray-800 rounded-lg p-4 border border-gray-700 mb-6">
-        <div className="flex items-center gap-3 mb-3">
-          <StatusIcon size={20} className={`${cfg.color} ${status === 'running' ? 'animate-spin' : ''}`} />
-          <span className={`text-lg font-semibold ${cfg.color}`}>{cfg.label}</span>
-          <span className="text-sm text-gray-500">ID: {details.id ? `#${details.id.slice(-8)}` : '-'}</span>
+      {loading ? (
+        <div className="text-gray-400 text-center py-12">Loading...</div>
+      ) : (
+        <div className="space-y-4">
+          <div className="grid grid-cols-4 gap-4">
+            <div className="bg-gray-800 rounded-lg p-3">
+              <p className="text-gray-400 text-xs">Status</p>
+              <p className={`font-medium ${statusColor}`}>{overallStatus}</p>
+            </div>
+            <div className="bg-gray-800 rounded-lg p-3">
+              <p className="text-gray-400 text-xs">Trigger</p>
+              <p className="text-white font-medium">{execution.trigger_type || 'manual'}</p>
+            </div>
+            <div className="bg-gray-800 rounded-lg p-3">
+              <p className="text-gray-400 text-xs">Version</p>
+              <p className="text-white font-medium">v{execution.workflow_version || 1}</p>
+            </div>
+            <div className="bg-gray-800 rounded-lg p-3">
+              <p className="text-gray-400 text-xs">Started</p>
+              <p className="text-white font-medium text-xs">
+                {execution.started_at ? new Date(execution.started_at).toLocaleString() : '-'}
+              </p>
+            </div>
+          </div>
+
+          {execution.error && (
+            <div className="bg-red-900/20 border border-red-700/50 rounded-lg p-3">
+              <p className="text-red-400 text-sm font-medium">Error</p>
+              <p className="text-red-300 text-sm">{execution.error}</p>
+            </div>
+          )}
+
+          <div className="bg-gray-800 rounded-lg p-4">
+            <h3 className="text-white font-medium mb-3">Step Results ({stepEntries.length})</h3>
+            {stepEntries.length === 0 ? (
+              <p className="text-gray-500 text-sm">No step results yet</p>
+            ) : (
+              <div className="space-y-2">
+                {stepEntries.map(([stepId, result]) => (
+                  <div key={stepId} className="bg-gray-750 rounded border border-gray-600 p-3">
+                    <div className="flex items-center gap-2 mb-1">
+                      {STATUS_ICONS[result.status] || STATUS_ICONS.pending}
+                      <span className="text-white text-sm font-medium">{stepId}</span>
+                      <span className={`text-xs px-2 py-0.5 rounded ${
+                        result.status === 'completed' ? 'bg-green-900/30 text-green-400' :
+                        result.status === 'failed' ? 'bg-red-900/30 text-red-400' :
+                        result.status === 'skipped' ? 'bg-yellow-900/30 text-yellow-400' :
+                        'bg-gray-600 text-gray-300'
+                      }`}>
+                        {result.status}
+                      </span>
+                      {result.attempt > 1 && (
+                        <span className="text-xs text-orange-400">attempt {result.attempt}</span>
+                      )}
+                      {result.duration_seconds > 0 && (
+                        <span className="text-xs text-gray-500 ml-auto">{result.duration_seconds.toFixed(1)}s</span>
+                      )}
+                    </div>
+                    {result.error && (
+                      <p className="text-red-400 text-xs mt-1">{result.error}</p>
+                    )}
+                    {result.output && typeof result.output === 'object' && (
+                      <details className="mt-2">
+                        <summary className="text-xs text-gray-400 cursor-pointer hover:text-gray-300">Show output</summary>
+                        <pre className="text-xs text-gray-300 bg-gray-800 rounded p-2 mt-1 overflow-x-auto max-h-40">
+                          {JSON.stringify(result.output, null, 2)}
+                        </pre>
+                      </details>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {execution.completed_at && (
+            <div className="text-center text-gray-500 text-xs">
+              Completed: {new Date(execution.completed_at).toLocaleString()}
+            </div>
+          )}
         </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-          <div>
-            <span className="text-gray-500 block">Trigger</span>
-            <span className="text-white">{details.trigger_type || 'manual'}</span>
-          </div>
-          <div>
-            <span className="text-gray-500 block">Duration</span>
-            <span className="text-white">{formatDuration(details.duration_ms)}</span>
-          </div>
-          <div>
-            <span className="text-gray-500 block">Started</span>
-            <span className="text-white">{details.started_at ? new Date(details.started_at).toLocaleString() : '-'}</span>
-          </div>
-          <div>
-            <span className="text-gray-500 block">Completed</span>
-            <span className="text-white">{details.completed_at ? new Date(details.completed_at).toLocaleString() : '-'}</span>
-          </div>
-        </div>
-
-        <div className="flex gap-4 mt-3 text-sm">
-          <span className="text-green-400">{completedSteps} completed</span>
-          {failedSteps > 0 && <span className="text-red-400">{failedSteps} failed</span>}
-          <span className="text-gray-500">{steps.length} total steps</span>
-        </div>
-
-        {details.error_message && (
-          <div className="mt-3 p-3 bg-red-900/20 border border-red-800/50 rounded text-sm text-red-400">
-            {details.error_message}
-          </div>
-        )}
-      </div>
-
-      <div className="bg-gray-800 rounded-lg p-4 border border-gray-700">
-        <h3 className="text-sm font-medium text-gray-300 mb-4">Step Timeline</h3>
-        {steps.length === 0 ? (
-          <p className="text-gray-500 text-sm text-center py-4">No step data available</p>
-        ) : (
-          <div>
-            {steps.map((step, i) => (
-              <StepTimeline
-                key={step.step_id || i}
-                step={step}
-                index={i}
-                isLast={i === steps.length - 1}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+      )}
     </div>
   );
 }

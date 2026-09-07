@@ -1,4 +1,4 @@
-"""Central WorkflowEngine class — orchestrates workflow lifecycle, scheduling, execution and recovery."""
+"""Central WorkflowEngine class — orchestrates workflow lifecycle, DAG execution, scheduling and recovery."""
 import asyncio
 import json
 import uuid
@@ -6,16 +6,37 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional, Any, AsyncIterator
 
 from backend.app.workflows.definition import (
-    WorkflowDefinition, WorkflowStatus, ExecutionStatus, TriggerType, ScheduleFrequency, WORKFLOW_TRANSITIONS
+    WorkflowDefinition, WorkflowStatus, ExecutionStatus, TriggerType,
+    ScheduleFrequency, WorkflowStep, StepType, StepStatus, WORKFLOW_TRANSITIONS,
 )
 from backend.app.workflows.state import WorkflowStateManager
 from backend.app.workflows.triggers import TriggerEngine
 from backend.app.workflows.conditions import ConditionEngine
-from backend.app.workflows.execution import WorkflowExecutionManager
+from backend.app.workflows.execution import WorkflowExecutionManager, WorkflowContext, StepResult
 from backend.app.workflows.recovery import RecoveryManager
 from backend.app.workflows.validator import WorkflowValidator
+from backend.app.workflows.dag import DAGValidator
 from backend.app.core.config import get_settings
 from backend.app.core.logging import logger
+
+
+class WorkflowEngineEvent:
+    """Event emitted during workflow execution for real-time streaming."""
+
+    def __init__(self, event_type: str, data: Optional[Dict[str, Any]] = None):
+        self.type = event_type
+        self.data = data or {}
+        self.timestamp = datetime.now(tz=timezone.utc)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "type": self.type,
+            "timestamp": self.timestamp.isoformat(),
+            **self.data,
+        }
+
+    def to_sse(self) -> str:
+        return f"data: {json.dumps(self.to_dict())}\n\n"
 
 
 class WorkflowEngine:
@@ -27,21 +48,79 @@ class WorkflowEngine:
         self.execution_manager = WorkflowExecutionManager(self.settings)
         self.recovery_manager = RecoveryManager(self.settings)
         self.validator = WorkflowValidator(self.settings)
+        self.dag_validator = DAGValidator(max_depth=50)
         self._running_workflows: Dict[str, asyncio.Task] = {}
         self._poll_task: Optional[asyncio.Task] = None
+        self._event_subscribers: Dict[str, List] = {}
+
+    # ------------------------------------------------------------------
+    # Event streaming
+    # ------------------------------------------------------------------
+
+    def subscribe_events(self, execution_id: str, callback) -> None:
+        if execution_id not in self._event_subscribers:
+            self._event_subscribers[execution_id] = []
+        self._event_subscribers[execution_id].append(callback)
+        self.execution_manager.register_event_callback(
+            "workflow_started", lambda et, d, eid=execution_id: self._forward_event(eid, et, d)
+        )
+        self.execution_manager.register_event_callback(
+            "workflow_step_started", lambda et, d, eid=execution_id: self._forward_event(eid, et, d)
+        )
+        self.execution_manager.register_event_callback(
+            "workflow_step_completed", lambda et, d, eid=execution_id: self._forward_event(eid, et, d)
+        )
+        self.execution_manager.register_event_callback(
+            "workflow_step_failed", lambda et, d, eid=execution_id: self._forward_event(eid, et, d)
+        )
+        self.execution_manager.register_event_callback(
+            "workflow_step_retrying", lambda et, d, eid=execution_id: self._forward_event(eid, et, d)
+        )
+
+    def unsubscribe_events(self, execution_id: str) -> None:
+        self._event_subscribers.pop(execution_id, None)
+
+    async def _forward_event(self, execution_id: str, event_type: str, data: Dict[str, Any]) -> None:
+        event = WorkflowEngineEvent(event_type, data)
+        for cb in self._event_subscribers.get(execution_id, []):
+            try:
+                if asyncio.iscoroutinefunction(cb):
+                    await cb(event)
+                else:
+                    cb(event)
+            except Exception as e:
+                logger.warning("Event forward error: %s", e)
+
+    async def stream_events(self, execution_id: str) -> AsyncIterator[WorkflowEngineEvent]:
+        queue: asyncio.Queue = asyncio.Queue()
+
+        async def _on_event(event: WorkflowEngineEvent):
+            await queue.put(event)
+
+        self.subscribe_events(execution_id, _on_event)
+        try:
+            while True:
+                try:
+                    event = await asyncio.wait_for(queue.get(), timeout=30.0)
+                    if event.type == "workflow_completed" or event.type == "workflow_failed":
+                        yield event
+                        break
+                    yield event
+                except asyncio.TimeoutError:
+                    yield WorkflowEngineEvent("heartbeat", {"execution_id": execution_id})
+        finally:
+            self.unsubscribe_events(execution_id)
 
     # ------------------------------------------------------------------
     # Lifecycle
     # ------------------------------------------------------------------
 
     async def start(self) -> None:
-        """Start the background polling loop for scheduler-driven workflows."""
-        logger.info("WorkflowEngine starting — launching scheduler poll loop")
+        logger.info("WorkflowEngine starting")
         self._poll_task = asyncio.create_task(self._poll_loop())
         logger.info("WorkflowEngine started")
 
     async def stop(self) -> None:
-        """Stop background polling and cancel any running workflow tasks gracefully."""
         logger.info("WorkflowEngine stopping")
         if self._poll_task is not None:
             self._poll_task.cancel()
@@ -66,11 +145,15 @@ class WorkflowEngine:
     # ------------------------------------------------------------------
 
     async def create_workflow(self, definition: WorkflowDefinition, user_id: str) -> WorkflowDefinition:
-        """Validate, persist a new workflow in DRAFT status and create an audit log entry."""
-        errors = self.validator.validate(definition)
+        errors = self.validator.validate_definition(definition)
         if errors:
             raise ValueError(f"Workflow validation failed: {'; '.join(errors)}")
 
+        dag_errors = self.dag_validator.validate(definition)
+        if dag_errors:
+            raise ValueError(f"DAG validation failed: {'; '.join(dag_errors)}")
+
+        definition.user_id = user_id
         definition.status = WorkflowStatus.DRAFT
         now = datetime.now(tz=timezone.utc)
         definition.created_at = now
@@ -83,7 +166,6 @@ class WorkflowEngine:
         return definition
 
     async def update_workflow(self, workflow_id: str, definition: WorkflowDefinition, user_id: str) -> WorkflowDefinition:
-        """Validate, bump version and persist an updated workflow definition."""
         existing = await self.state_manager.get_workflow(workflow_id)
         if existing is None:
             raise ValueError(f"Workflow {workflow_id} not found")
@@ -91,11 +173,16 @@ class WorkflowEngine:
         if existing.status == WorkflowStatus.RUNNING:
             raise ValueError("Cannot update a workflow that is currently running")
 
-        errors = self.validator.validate(definition)
+        errors = self.validator.validate_definition(definition)
         if errors:
             raise ValueError(f"Workflow validation failed: {'; '.join(errors)}")
 
+        dag_errors = self.dag_validator.validate(definition)
+        if dag_errors:
+            raise ValueError(f"DAG validation failed: {'; '.join(dag_errors)}")
+
         definition.id = workflow_id
+        definition.user_id = user_id
         definition.version = existing.version + 1
         definition.updated_at = datetime.now(tz=timezone.utc)
         definition.created_at = existing.created_at
@@ -110,7 +197,6 @@ class WorkflowEngine:
         return definition
 
     async def delete_workflow(self, workflow_id: str, user_id: str) -> bool:
-        """Cancel a running workflow if active, delete it and create an audit log entry."""
         existing = await self.state_manager.get_workflow(workflow_id)
         if existing is None:
             raise ValueError(f"Workflow {workflow_id} not found")
@@ -128,7 +214,6 @@ class WorkflowEngine:
     # ------------------------------------------------------------------
 
     async def activate_workflow(self, workflow_id: str, user_id: str) -> WorkflowDefinition:
-        """Validate transition from draft/paused to active, compute next_run_at from trigger."""
         workflow = await self.state_manager.get_workflow(workflow_id)
         if workflow is None:
             raise ValueError(f"Workflow {workflow_id} not found")
@@ -153,7 +238,6 @@ class WorkflowEngine:
         return workflow
 
     async def pause_workflow(self, workflow_id: str, user_id: str) -> WorkflowDefinition:
-        """Validate transition, cancel any running execution and pause the workflow."""
         workflow = await self.state_manager.get_workflow(workflow_id)
         if workflow is None:
             raise ValueError(f"Workflow {workflow_id} not found")
@@ -182,7 +266,6 @@ class WorkflowEngine:
         return workflow
 
     async def resume_workflow(self, workflow_id: str, user_id: str) -> WorkflowDefinition:
-        """Resume a paused workflow — transition paused -> active and recalculate next_run."""
         workflow = await self.state_manager.get_workflow(workflow_id)
         if workflow is None:
             raise ValueError(f"Workflow {workflow_id} not found")
@@ -207,7 +290,6 @@ class WorkflowEngine:
         return workflow
 
     async def cancel_workflow(self, workflow_id: str, user_id: str) -> WorkflowDefinition:
-        """Cancel a workflow — stop running task and transition to cancelled."""
         workflow = await self.state_manager.get_workflow(workflow_id)
         if workflow is None:
             raise ValueError(f"Workflow {workflow_id} not found")
@@ -239,8 +321,13 @@ class WorkflowEngine:
     # Execution
     # ------------------------------------------------------------------
 
-    async def run_workflow_now(self, workflow_id: str, user_id: str, trigger_type: str = "manual") -> str:
-        """Queue an immediate execution for the given workflow. Returns execution_id."""
+    async def run_workflow_now(
+        self,
+        workflow_id: str,
+        user_id: str,
+        trigger_type: str = "manual",
+        workflow_input: Optional[Dict[str, Any]] = None,
+    ) -> str:
         workflow = await self.state_manager.get_workflow(workflow_id)
         if workflow is None:
             raise ValueError(f"Workflow {workflow_id} not found")
@@ -259,6 +346,7 @@ class WorkflowEngine:
             "workflow_version": workflow.version,
             "trigger_type": trigger_type,
             "status": ExecutionStatus.QUEUED.value,
+            "input": workflow_input or {},
             "current_step_index": 0,
             "step_results": [],
             "error": None,
@@ -274,8 +362,7 @@ class WorkflowEngine:
             {"execution_id": execution_id, "trigger_type": trigger_type}
         )
         logger.info(
-            "Workflow %s queued for immediate execution (execution %s, trigger=%s)",
-            workflow_id, execution_id, trigger_type,
+            "Workflow %s queued for execution (execution %s)", workflow_id, execution_id,
         )
 
         task = asyncio.create_task(self.execute_workflow(execution_id))
@@ -285,7 +372,6 @@ class WorkflowEngine:
         return execution_id
 
     async def execute_workflow(self, execution_id: str) -> Dict[str, Any]:
-        """Run a workflow execution end-to-end. Returns the result dictionary."""
         execution = await self.state_manager.get_execution(execution_id)
         if execution is None:
             raise ValueError(f"Execution {execution_id} not found")
@@ -298,75 +384,52 @@ class WorkflowEngine:
         execution["started_at"] = datetime.now(tz=timezone.utc).isoformat()
         await self.state_manager.save_execution(execution)
 
-        steps = workflow.steps
-        current_index = execution.get("current_step_index", 0)
+        wf_context = WorkflowContext(
+            workflow_id=workflow.id,
+            execution_id=execution_id,
+            user_id=workflow.user_id or "unknown",
+            workflow_input=execution.get("input", {}),
+        )
+
         result: Dict[str, Any] = {
             "execution_id": execution_id,
             "workflow_id": workflow.id,
             "status": ExecutionStatus.COMPLETED.value,
-            "step_results": execution.get("step_results", []),
+            "step_results": {},
             "error": None,
             "started_at": execution["started_at"],
             "completed_at": None,
         }
 
         try:
-            while current_index < len(steps):
-                step = steps[current_index]
-                execution["current_step_index"] = current_index
-                execution["checkpoints"].append({
-                    "step_index": current_index,
-                    "step_id": step.step_id,
-                    "timestamp": datetime.now(tz=timezone.utc).isoformat(),
-                })
+            dag_result = await self.execution_manager.execute_dag(
+                workflow=workflow,
+                execution_id=execution_id,
+                context=wf_context,
+            )
 
-                step_result = await self.execution_manager.execute_step(
-                    workflow=workflow,
-                    step=step,
-                    execution_id=execution_id,
-                    context=execution,
-                )
+            result["step_results"] = dag_result.get("steps", {})
+            result["completed_steps"] = dag_result.get("completed", 0)
+            result["failed_steps"] = dag_result.get("failed", 0)
+            result["skipped_steps"] = dag_result.get("skipped", 0)
+            result["total_duration_seconds"] = dag_result.get("total_duration_seconds", 0)
 
-                result["step_results"].append(step_result)
-                execution["step_results"] = result["step_results"]
+            if dag_result.get("status") == "completed":
+                result["status"] = ExecutionStatus.COMPLETED.value
+                execution["status"] = ExecutionStatus.COMPLETED.value
+            else:
+                result["status"] = ExecutionStatus.FAILED.value
+                execution["status"] = ExecutionStatus.FAILED.value
+                result["error"] = "One or more steps failed"
 
-                if step_result.get("success"):
-                    current_index += 1
-                else:
-                    action = step.on_failure
-                    if action == "fail":
-                        raise RuntimeError(f"Step '{step.step_id}' failed: {step_result.get('error', 'unknown')}")
-                    elif action == "skip":
-                        logger.warning("Skipping failed step '%s' due to on_failure=skip", step.step_id)
-                        current_index += 1
-                    elif action == "retry":
-                        retry_exec = await self.execution_manager.execute_step(
-                            workflow=workflow,
-                            step=step,
-                            execution_id=execution_id,
-                            context=execution,
-                        )
-                        if retry_exec.get("success"):
-                            current_index += 1
-                        else:
-                            raise RuntimeError(f"Step '{step.step_id}' failed after retry: {retry_exec.get('error', 'unknown')}")
-
-                await self.state_manager.save_execution(execution)
-
-            result["status"] = ExecutionStatus.COMPLETED.value
             result["completed_at"] = datetime.now(tz=timezone.utc).isoformat()
-            execution["status"] = ExecutionStatus.COMPLETED.value
             execution["completed_at"] = result["completed_at"]
+            execution["step_results"] = result["step_results"]
             await self.state_manager.save_execution(execution)
             await self._audit_log("workflow.execution.completed", workflow.id, execution_id, result)
 
             if workflow.notification_on_complete:
-                await self._send_notification(
-                    workflow=workflow,
-                    event="completed",
-                    execution_id=execution_id,
-                    result=result,
-                )
+                await self._send_notification(workflow, "completed", execution_id, result)
 
         except asyncio.CancelledError:
             result["status"] = ExecutionStatus.CANCELLED.value
@@ -396,17 +459,11 @@ class WorkflowEngine:
                 logger.error("Recovery failed for execution %s: %s", execution_id, rec_err)
 
             if workflow.notification_on_failure:
-                await self._send_notification(
-                    workflow=workflow,
-                    event="failed",
-                    execution_id=execution_id,
-                    result=result,
-                )
+                await self._send_notification(workflow, "failed", execution_id, result)
 
         return result
 
     async def retry_workflow(self, execution_id: str) -> bool:
-        """Create a new execution from the last checkpoint if retries remain."""
         execution = await self.state_manager.get_execution(execution_id)
         if execution is None:
             raise ValueError(f"Execution {execution_id} not found")
@@ -417,16 +474,8 @@ class WorkflowEngine:
 
         retry_count = execution.get("retry_count", 0)
         if retry_count >= workflow.max_retries:
-            logger.warning(
-                "Cannot retry execution %s — retry count %d >= max_retries %d",
-                execution_id, retry_count, workflow.max_retries,
-            )
+            logger.warning("Cannot retry execution %s — max retries reached", execution_id)
             return False
-
-        checkpoints = execution.get("checkpoints", [])
-        checkpoint_index = 0
-        if checkpoints:
-            checkpoint_index = checkpoints[-1].get("step_index", 0)
 
         now = datetime.now(tz=timezone.utc)
         new_execution = {
@@ -435,7 +484,8 @@ class WorkflowEngine:
             "workflow_version": workflow.version,
             "trigger_type": "retry",
             "status": ExecutionStatus.RETRYING.value,
-            "current_step_index": checkpoint_index,
+            "input": execution.get("input", {}),
+            "current_step_index": 0,
             "step_results": [],
             "error": None,
             "started_at": None,
@@ -449,10 +499,6 @@ class WorkflowEngine:
             "workflow.execution.retried", workflow.id, execution_id,
             {"new_execution_id": new_execution["id"], "retry_count": retry_count + 1}
         )
-        logger.info(
-            "Retrying execution %s as %s (retry %d/%d)",
-            execution_id, new_execution["id"], retry_count + 1, workflow.max_retries,
-        )
 
         task = asyncio.create_task(self.execute_workflow(new_execution["id"]))
         self._running_workflows[workflow.id] = task
@@ -464,27 +510,35 @@ class WorkflowEngine:
     # ------------------------------------------------------------------
 
     async def get_workflow(self, workflow_id: str) -> Optional[WorkflowDefinition]:
-        """Return a workflow definition by id or None."""
         return await self.state_manager.get_workflow(workflow_id)
 
     async def list_workflows(self, user_id: str, status: Optional[str] = None) -> List[WorkflowDefinition]:
-        """List workflows owned by user, optionally filtered by status."""
         return await self.state_manager.list_workflows(user_id=user_id, status=status)
 
     async def get_execution(self, execution_id: str) -> Optional[Dict[str, Any]]:
-        """Return a single execution record or None."""
         return await self.state_manager.get_execution(execution_id)
 
     async def list_executions(self, workflow_id: str, limit: int = 20) -> List[Dict[str, Any]]:
-        """List the most recent executions for a workflow."""
         return await self.state_manager.list_executions(workflow_id=workflow_id, limit=limit)
+
+    # ------------------------------------------------------------------
+    # Validation
+    # ------------------------------------------------------------------
+
+    def validate_workflow(self, workflow: WorkflowDefinition) -> List[str]:
+        errors = self.validator.validate_definition(workflow)
+        dag_errors = self.dag_validator.validate(workflow)
+        errors.extend(dag_errors)
+        return errors
+
+    def get_execution_order(self, workflow: WorkflowDefinition) -> List[List[str]]:
+        return workflow.get_execution_order()
 
     # ------------------------------------------------------------------
     # Background scheduler
     # ------------------------------------------------------------------
 
     async def _poll_loop(self) -> None:
-        """Background loop that checks for due workflows and condition triggers every poll interval."""
         logger.info("Poll loop started (interval=%.1fs)", self.settings.SCHEDULER_POLL_INTERVAL)
         while True:
             try:
@@ -493,17 +547,13 @@ class WorkflowEngine:
                 due_workflows = await self.state_manager.get_due_workflows(datetime.now(tz=timezone.utc))
                 for wf in due_workflows:
                     if wf.id in self._running_workflows:
-                        logger.debug("Skipping due workflow %s — already running", wf.id)
                         continue
-
                     handle = await self._handle_missed_schedule(wf)
                     if handle == "run":
                         try:
                             await self.run_workflow_now(wf.id, user_id="scheduler", trigger_type="schedule")
                         except Exception as exc:
                             logger.error("Scheduler failed to run workflow %s: %s", wf.id, exc)
-                    else:
-                        logger.info("Skipped workflow %s (%s)", wf.id, handle)
 
                 condition_workflows = await self.state_manager.list_workflows(status=WorkflowStatus.ACTIVE.value)
                 for wf in condition_workflows:
@@ -513,16 +563,7 @@ class WorkflowEngine:
                             try:
                                 await self.run_workflow_now(wf.id, user_id="scheduler", trigger_type="condition")
                             except Exception as exc:
-                                logger.error("Condition trigger failed for workflow %s: %s", wf.id, exc)
-
-                stale_executions = await self.recovery_manager.check_stale_executions()
-                for stale in stale_executions:
-                    logger.warning("Recovering stale execution %s", stale.get("id", "unknown"))
-                    await self.recovery_manager.attempt_recovery(
-                        workflow=await self.get_workflow(stale["workflow_id"]),
-                        execution_id=stale["id"],
-                        error=RuntimeError("Execution exceeded heartbeat timeout"),
-                    )
+                                logger.error("Condition trigger failed for %s: %s", wf.id, exc)
 
             except asyncio.CancelledError:
                 logger.info("Poll loop cancelled")
@@ -532,32 +573,23 @@ class WorkflowEngine:
                 await asyncio.sleep(5.0)
 
     async def _handle_missed_schedule(self, workflow: WorkflowDefinition) -> str:
-        """Decide what to do with a workflow whose schedule window was missed."""
         policy = self.settings.MISSED_SCHEDULE_POLICY
-        logger.debug(
-            "Evaluating missed schedule for workflow %s (policy=%s)", workflow.id, policy
-        )
-
         if policy == "skip":
             return "skipped"
-
         if policy == "catch_up":
             return "run"
-
         if policy == "run_once":
-            recent_executions = await self.state_manager.list_executions(workflow_id=workflow.id, limit=1)
-            if recent_executions:
-                last = recent_executions[0]
+            recent = await self.state_manager.list_executions(workflow_id=workflow.id, limit=1)
+            if recent:
+                last = recent[0]
                 last_started = last.get("started_at")
-                if last_started is not None:
+                if last_started:
                     last_dt = datetime.fromisoformat(last_started)
                     now = datetime.now(tz=timezone.utc)
-                    # If last execution was within the last poll interval, skip
                     diff = (now - last_dt).total_seconds()
                     if diff < self.settings.SCHEDULER_POLL_INTERVAL * 2:
                         return "skipped"
             return "run"
-
         return "skipped"
 
     # ------------------------------------------------------------------
@@ -565,10 +597,8 @@ class WorkflowEngine:
     # ------------------------------------------------------------------
 
     async def duplicate_workflow(self, workflow_id: str, user_id: str) -> Optional[WorkflowDefinition]:
-        """Create a copy of the workflow with a new id, name+'(copy)' and DRAFT status."""
         source = await self.state_manager.get_workflow(workflow_id)
         if source is None:
-            logger.warning("Cannot duplicate — workflow %s not found", workflow_id)
             return None
 
         now = datetime.now(tz=timezone.utc)
@@ -578,9 +608,10 @@ class WorkflowEngine:
             id=new_id,
             name=source.name + "(copy)",
             description=source.description,
+            user_id=user_id,
             trigger=source.trigger,
             conditions=list(source.conditions),
-            steps=list(source.steps),
+            steps=[WorkflowStep(**s.to_dict()) for s in source.steps],
             permissions=source.permissions,
             notification_on_complete=source.notification_on_complete,
             notification_on_failure=source.notification_on_failure,
@@ -593,11 +624,7 @@ class WorkflowEngine:
 
         copied.status = WorkflowStatus.DRAFT
         await self.state_manager.save_workflow(copied)
-        await self._audit_log(
-            "workflow.duplicated", new_id, user_id,
-            {"source_id": workflow_id, "name": copied.name}
-        )
-        logger.info("Workflow %s duplicated as %s by %s", workflow_id, new_id, user_id)
+        await self._audit_log("workflow.duplicated", new_id, user_id, {"source_id": workflow_id})
         return copied
 
     # ------------------------------------------------------------------
@@ -605,7 +632,6 @@ class WorkflowEngine:
     # ------------------------------------------------------------------
 
     async def _audit_log(self, action: str, workflow_id: str, user_id: str, extra: Optional[Dict[str, Any]] = None) -> None:
-        """Persist an audit log entry."""
         entry = {
             "action": action,
             "workflow_id": workflow_id,
@@ -617,13 +643,8 @@ class WorkflowEngine:
         await self.state_manager.save_audit_log(entry)
 
     async def _send_notification(
-        self,
-        workflow: WorkflowDefinition,
-        event: str,
-        execution_id: str,
-        result: Dict[str, Any],
+        self, workflow: WorkflowDefinition, event: str, execution_id: str, result: Dict[str, Any],
     ) -> None:
-        """Dispatch a notification for workflow completion or failure."""
         notification = {
             "workflow_id": workflow.id,
             "workflow_name": workflow.name,
@@ -635,9 +656,5 @@ class WorkflowEngine:
         }
         try:
             await self.state_manager.save_notification(notification)
-            logger.info(
-                "Notification sent for workflow %s (event=%s, execution=%s)",
-                workflow.id, event, execution_id,
-            )
         except Exception as exc:
-            logger.error("Failed to send notification for workflow %s: %s", workflow.id, exc)
+            logger.error("Failed to send notification for %s: %s", workflow.id, exc)

@@ -1,3 +1,4 @@
+"""Workflow state management with in-memory store and async locking."""
 import json
 import asyncio
 from datetime import datetime, timezone
@@ -11,22 +12,25 @@ class WorkflowStateManager:
     """Manages workflow and execution state in memory with async locking."""
 
     def __init__(self):
-        self._workflows: Dict[str, Dict[str, Any]] = {}  # workflow_id -> workflow dict
-        self._executions: Dict[str, Dict[str, Any]] = {}  # execution_id -> execution dict
-        self._workflow_versions: Dict[str, List[Dict]] = {}  # workflow_id -> list of version dicts
+        self._workflows: Dict[str, Dict[str, Any]] = {}
+        self._executions: Dict[str, Dict[str, Any]] = {}
+        self._workflow_versions: Dict[str, List[Dict]] = {}
         self._audit_logs: List[Dict[str, Any]] = []
+        self._notifications: List[Dict[str, Any]] = []
         self._lock = asyncio.Lock()
         self._idempotency_keys: set = set()
 
     async def save_workflow(self, workflow: WorkflowDefinition) -> None:
-        """Save/update workflow state."""
         async with self._lock:
             data = workflow.to_dict()
             self._workflows[workflow.id] = data
 
-    async def get_workflow(self, workflow_id: str) -> Optional[Dict[str, Any]]:
+    async def get_workflow(self, workflow_id: str) -> Optional[WorkflowDefinition]:
         async with self._lock:
-            return self._workflows.get(workflow_id)
+            data = self._workflows.get(workflow_id)
+            if data is None:
+                return None
+            return WorkflowDefinition.from_dict(data)
 
     async def delete_workflow(self, workflow_id: str) -> bool:
         async with self._lock:
@@ -35,31 +39,36 @@ class WorkflowStateManager:
                 return True
             return False
 
-    async def list_workflows(self, user_id: str, status: Optional[str] = None) -> List[Dict[str, Any]]:
+    async def list_workflows(self, user_id: str, status: Optional[str] = None) -> List[WorkflowDefinition]:
         async with self._lock:
             results = []
             for wf in self._workflows.values():
-                if wf.get("user_id") == user_id:
+                if wf.get("user_id") == user_id or wf.get("user_id") is None:
                     if status is None or wf.get("status") == status:
-                        results.append(wf)
+                        try:
+                            results.append(WorkflowDefinition.from_dict(wf))
+                        except Exception:
+                            pass
             return results
 
-    async def get_due_workflows(self, current_time: Optional[datetime] = None) -> List[Dict[str, Any]]:
-        """Get active workflows whose next_run_at <= current_time."""
+    async def get_due_workflows(self, current_time: Optional[datetime] = None) -> List[WorkflowDefinition]:
         now = current_time or datetime.now(tz=timezone.utc)
         async with self._lock:
             due = []
-            for wf in self._workflows.values():
-                if wf.get("status") != "active":
+            for wf_data in self._workflows.values():
+                if wf_data.get("status") != "active":
                     continue
-                next_run = wf.get("next_run_at")
+                next_run = wf_data.get("next_run_at")
                 if next_run:
                     if isinstance(next_run, str):
                         next_run = datetime.fromisoformat(next_run)
                     if next_run.tzinfo is None:
                         next_run = next_run.replace(tzinfo=timezone.utc)
                     if next_run <= now:
-                        due.append(wf)
+                        try:
+                            due.append(WorkflowDefinition.from_dict(wf_data))
+                        except Exception:
+                            pass
             return due
 
     async def save_execution(self, execution: Dict[str, Any]) -> None:
@@ -89,7 +98,7 @@ class WorkflowStateManager:
                 self._workflow_versions[workflow_id] = []
             self._workflow_versions[workflow_id].append(version_data)
 
-    async def add_audit_log(self, log_entry: Dict[str, Any]) -> None:
+    async def save_audit_log(self, log_entry: Dict[str, Any]) -> None:
         async with self._lock:
             self._audit_logs.append(log_entry)
 
@@ -98,16 +107,24 @@ class WorkflowStateManager:
             logs = self._audit_logs
             if workflow_id:
                 logs = [l for l in logs if l.get("workflow_id") == workflow_id]
-            return sorted(logs, key=lambda x: x.get("created_at", ""), reverse=True)[:limit]
+            return sorted(logs, key=lambda x: x.get("timestamp", ""), reverse=True)[:limit]
+
+    async def save_notification(self, notification: Dict[str, Any]) -> None:
+        async with self._lock:
+            self._notifications.append(notification)
+
+    async def get_notifications(self, user_id: Optional[str] = None, limit: int = 50) -> List[Dict[str, Any]]:
+        async with self._lock:
+            notifs = self._notifications
+            if user_id:
+                notifs = [n for n in notifs if n.get("user_id") == user_id]
+            return sorted(notifs, key=lambda x: x.get("timestamp", ""), reverse=True)[:limit]
 
     def check_idempotency(self, key: str) -> bool:
-        """Check and register idempotency key. Returns True if already exists (duplicate)."""
         if key in self._idempotency_keys:
             return True
         self._idempotency_keys.add(key)
         return False
 
     def cleanup_idempotency_keys(self, max_age_seconds: int = 3600) -> int:
-        """Remove old idempotency keys. Returns count removed."""
-        # Simple set-based cleanup - in production would track timestamps
         return 0

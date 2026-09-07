@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field, asdict
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Set
 from datetime import datetime
 from enum import Enum
 import uuid
@@ -7,15 +7,42 @@ import uuid
 
 class WorkflowStatus(str, Enum):
     DRAFT = "draft"
+    VALIDATING = "validating"
+    READY = "ready"
     ACTIVE = "active"
     PAUSED = "paused"
     RUNNING = "running"
     WAITING = "waiting"
     WAITING_APPROVAL = "waiting_approval"
+    QUEUED = "queued"
     COMPLETED = "completed"
     FAILED = "failed"
     CANCELLED = "cancelled"
     DISABLED = "disabled"
+
+
+class StepType(str, Enum):
+    AGENT = "agent"
+    TOOL = "tool"
+    TRANSFORM = "transform"
+    CONDITION = "condition"
+    PARALLEL = "parallel"
+    VERIFY = "verify"
+    OUTPUT = "output"
+    WAIT = "wait"
+
+
+class StepStatus(str, Enum):
+    PENDING = "pending"
+    READY = "ready"
+    RUNNING = "running"
+    RETRYING = "retrying"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    SKIPPED = "skipped"
+    TIMED_OUT = "timed_out"
+    CANCELLED = "cancelled"
+    PAUSED = "paused"
 
 
 class TriggerType(str, Enum):
@@ -44,11 +71,22 @@ class ExecutionStatus(str, Enum):
     CANCELLED = "cancelled"
 
 
+class FailurePolicy(str, Enum):
+    STOP = "stop"
+    RETRY = "retry"
+    CONTINUE = "continue"
+    SKIP = "skip"
+    REPLAN = "replan"
+
+
 WORKFLOW_TRANSITIONS = {
-    "draft": ["active", "disabled", "cancelled"],
-    "active": ["paused", "running", "disabled", "cancelled", "waiting_approval"],
+    "draft": ["validating", "active", "disabled", "cancelled"],
+    "validating": ["ready", "draft", "failed"],
+    "ready": ["active", "queued", "draft", "cancelled"],
+    "active": ["paused", "running", "queued", "disabled", "cancelled", "waiting_approval"],
     "paused": ["active", "cancelled"],
     "running": ["completed", "failed", "paused", "cancelled", "waiting", "waiting_approval"],
+    "queued": ["running", "cancelled"],
     "waiting": ["running", "cancelled"],
     "waiting_approval": ["running", "cancelled", "failed"],
     "completed": ["active", "draft"],
@@ -56,6 +94,104 @@ WORKFLOW_TRANSITIONS = {
     "cancelled": ["draft", "active"],
     "disabled": ["draft"],
 }
+
+
+@dataclass
+class RetryPolicy:
+    max_retries: int = 3
+    retry_delay: float = 1.0
+    retryable_errors: List[str] = field(default_factory=list)
+    backoff_multiplier: float = 2.0
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "RetryPolicy":
+        if not data:
+            return cls()
+        return cls(**{k: v for k, v in data.items() if k in cls.__dataclass_fields__})
+
+
+@dataclass
+class WorkflowStep:
+    step_id: str
+    step_type: StepType = StepType.AGENT
+    agent_type: str = "general"
+    task_description: str = ""
+    tool_name: Optional[str] = None
+    tool_config: Optional[Dict[str, Any]] = None
+    transform_config: Optional[Dict[str, Any]] = None
+    condition_config: Optional[Dict[str, Any]] = None
+    parallel_steps: List[Dict[str, Any]] = field(default_factory=list)
+    output_config: Optional[Dict[str, Any]] = None
+    wait_config: Optional[Dict[str, Any]] = None
+    dependencies: List[str] = field(default_factory=list)
+    input_mapping: Optional[Dict[str, str]] = None
+    output_mapping: Optional[Dict[str, str]] = None
+    retry_policy: Optional[RetryPolicy] = None
+    failure_policy: FailurePolicy = FailurePolicy.STOP
+    timeout_seconds: Optional[float] = None
+    tool_permissions: List[str] = field(default_factory=list)
+    requires_approval: bool = False
+    on_failure: str = "fail"
+    condition: Optional[str] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        d = {
+            "step_id": self.step_id,
+            "step_type": self.step_type.value,
+            "agent_type": self.agent_type,
+            "task_description": self.task_description,
+            "tool_name": self.tool_name,
+            "tool_config": self.tool_config,
+            "transform_config": self.transform_config,
+            "condition_config": self.condition_config,
+            "parallel_steps": self.parallel_steps,
+            "output_config": self.output_config,
+            "wait_config": self.wait_config,
+            "dependencies": self.dependencies,
+            "input_mapping": self.input_mapping,
+            "output_mapping": self.output_mapping,
+            "retry_policy": self.retry_policy.to_dict() if self.retry_policy else None,
+            "failure_policy": self.failure_policy.value,
+            "timeout_seconds": self.timeout_seconds,
+            "tool_permissions": self.tool_permissions,
+            "requires_approval": self.requires_approval,
+            "on_failure": self.on_failure,
+            "condition": self.condition,
+        }
+        return d
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "WorkflowStep":
+        data = data.copy()
+        if "step_type" in data:
+            data["step_type"] = StepType(data["step_type"])
+        if "failure_policy" in data and isinstance(data["failure_policy"], str):
+            data["failure_policy"] = FailurePolicy(data["failure_policy"])
+        if "retry_policy" in data and isinstance(data["retry_policy"], dict):
+            data["retry_policy"] = RetryPolicy.from_dict(data["retry_policy"])
+        known_fields = {f.name for f in cls.__dataclass_fields__.values()}
+        filtered = {k: v for k, v in data.items() if k in known_fields}
+        return cls(**filtered)
+
+
+@dataclass
+class ConditionConfig:
+    condition_type: str
+    target: str
+    value: Any
+    operator: Optional[str] = None
+    debounce_minutes: int = 30
+    check_interval_minutes: int = 15
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> "ConditionConfig":
+        return cls(**data)
 
 
 @dataclass
@@ -89,41 +225,6 @@ class TriggerConfig:
 
 
 @dataclass
-class ConditionConfig:
-    condition_type: str
-    target: str
-    value: Any
-    operator: Optional[str] = None
-    debounce_minutes: int = 30
-    check_interval_minutes: int = 15
-
-    def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
-
-    @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "ConditionConfig":
-        return cls(**data)
-
-
-@dataclass
-class WorkflowStep:
-    step_id: str
-    agent_type: str = "general"
-    task_description: str = ""
-    tool_permissions: List[str] = field(default_factory=list)
-    requires_approval: bool = False
-    timeout_seconds: Optional[float] = None
-    on_failure: str = "fail"
-
-    def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
-
-    @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "WorkflowStep":
-        return cls(**data)
-
-
-@dataclass
 class WorkflowPermissions:
     allowed_tools: List[str] = field(
         default_factory=lambda: ["web_search", "file_read", "python_execute"]
@@ -136,13 +237,20 @@ class WorkflowPermissions:
     )
     max_model_calls: int = 50
     max_tool_calls: int = 30
+    max_parallel_steps: int = 5
+    max_workflow_depth: int = 10
+    max_execution_duration: float = 3600.0
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "WorkflowPermissions":
-        return cls(**data)
+        if not data:
+            return cls()
+        known_fields = {f.name for f in cls.__dataclass_fields__.values()}
+        filtered = {k: v for k, v in data.items() if k in known_fields}
+        return cls(**filtered)
 
 
 @dataclass
@@ -150,6 +258,7 @@ class WorkflowDefinition:
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
     name: str = ""
     description: str = ""
+    user_id: Optional[str] = None
     trigger: TriggerConfig = field(default_factory=lambda: TriggerConfig(type=TriggerType.MANUAL))
     conditions: List[ConditionConfig] = field(default_factory=list)
     steps: List[WorkflowStep] = field(default_factory=list)
@@ -159,14 +268,17 @@ class WorkflowDefinition:
     max_retries: int = 3
     timeout_seconds: float = 3600.0
     version: int = 1
+    status: WorkflowStatus = WorkflowStatus.DRAFT
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
+    next_run_at: Optional[datetime] = None
 
     def to_dict(self) -> Dict[str, Any]:
         d = {
             "id": self.id,
             "name": self.name,
             "description": self.description,
+            "user_id": self.user_id,
             "trigger": self.trigger.to_dict(),
             "conditions": [c.to_dict() for c in self.conditions],
             "steps": [s.to_dict() for s in self.steps],
@@ -176,11 +288,14 @@ class WorkflowDefinition:
             "max_retries": self.max_retries,
             "timeout_seconds": self.timeout_seconds,
             "version": self.version,
+            "status": self.status.value,
         }
         if self.created_at is not None:
             d["created_at"] = self.created_at.isoformat()
         if self.updated_at is not None:
             d["updated_at"] = self.updated_at.isoformat()
+        if self.next_run_at is not None:
+            d["next_run_at"] = self.next_run_at.isoformat()
         return d
 
     @classmethod
@@ -198,7 +313,16 @@ class WorkflowDefinition:
             data["created_at"] = datetime.fromisoformat(data["created_at"])
         if data.get("updated_at") is not None:
             data["updated_at"] = datetime.fromisoformat(data["updated_at"])
-        return cls(**data)
+        if data.get("next_run_at") is not None:
+            data["next_run_at"] = datetime.fromisoformat(data["next_run_at"])
+        if "status" in data and isinstance(data["status"], str):
+            try:
+                data["status"] = WorkflowStatus(data["status"])
+            except ValueError:
+                pass
+        known_fields = {f.name for f in cls.__dataclass_fields__.values()}
+        filtered = {k: v for k, v in data.items() if k in known_fields}
+        return cls(**filtered)
 
     def validate(self) -> List[str]:
         errors: List[str] = []
@@ -218,6 +342,11 @@ class WorkflowDefinition:
             if sid in seen_ids:
                 errors.append(f"Duplicate step_id found: '{sid}'.")
             seen_ids.add(sid)
+
+        for step in self.steps:
+            for dep in step.dependencies:
+                if dep not in step_ids:
+                    errors.append(f"Step '{step.step_id}' depends on unknown step '{dep}'.")
 
         valid_trigger_types = [t.value for t in TriggerType]
         if self.trigger.type.value not in valid_trigger_types:
@@ -239,7 +368,75 @@ class WorkflowDefinition:
         if self.timeout_seconds <= 0:
             errors.append("timeout_seconds must be > 0.")
 
+        cycle_errors = self.detect_cycles()
+        errors.extend(cycle_errors)
+
         return errors
+
+    def detect_cycles(self) -> List[str]:
+        errors: List[str] = []
+        step_map = {s.step_id: s for s in self.steps}
+        visited: Set[str] = set()
+        rec_stack: Set[str] = set()
+
+        def _dfs(node_id: str) -> bool:
+            visited.add(node_id)
+            rec_stack.add(node_id)
+            step = step_map.get(node_id)
+            if step:
+                for dep in step.dependencies:
+                    if dep not in step_map:
+                        continue
+                    if dep not in visited:
+                        if _dfs(dep):
+                            return True
+                    elif dep in rec_stack:
+                        errors.append(f"Cycle detected: '{node_id}' -> '{dep}'")
+                        return True
+            rec_stack.discard(node_id)
+            return False
+
+        for step in self.steps:
+            if step.step_id not in visited:
+                _dfs(step.step_id)
+
+        return errors
+
+    def get_execution_order(self) -> List[List[str]]:
+        step_map = {s.step_id: s for s in self.steps}
+        in_degree: Dict[str, int] = {s.step_id: 0 for s in self.steps}
+        dependents: Dict[str, List[str]] = {s.step_id: [] for s in self.steps}
+
+        for step in self.steps:
+            for dep in step.dependencies:
+                if dep in step_map:
+                    in_degree[step.step_id] += 1
+                    dependents[dep].append(step.step_id)
+
+        levels: List[List[str]] = []
+        ready = [sid for sid, deg in in_degree.items() if deg == 0]
+
+        while ready:
+            levels.append(sorted(ready))
+            next_ready: List[str] = []
+            for sid in ready:
+                for dep_sid in dependents.get(sid, []):
+                    in_degree[dep_sid] -= 1
+                    if in_degree[dep_sid] == 0:
+                        next_ready.append(dep_sid)
+            ready = next_ready
+
+        total_placed = sum(len(level) for level in levels)
+        if total_placed < len(self.steps):
+            errors = self.detect_cycles()
+            if errors:
+                return []
+            missing = [s.step_id for s in self.steps if s.step_id not in
+                       {sid for level in levels for sid in level}]
+            if missing:
+                return []
+
+        return levels
 
     def get_step(self, step_id: str) -> Optional[WorkflowStep]:
         for step in self.steps:

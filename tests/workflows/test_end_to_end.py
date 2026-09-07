@@ -1,4 +1,4 @@
-"""End-to-end tests for NOVA Agent Phase 9 workflow lifecycle."""
+"""End-to-end tests for NOVA Agent Phase 15 workflow lifecycle."""
 import pytest
 import asyncio
 from datetime import datetime, timezone
@@ -15,7 +15,7 @@ from backend.app.workflows.definition import (
     WorkflowStep,
     ConditionConfig,
 )
-from backend.app.workflows.execution import WorkflowExecutionManager, StepResult
+from backend.app.workflows.execution import WorkflowExecutionManager, WorkflowContext, StepResult
 from backend.app.workflows.validator import WorkflowValidator
 from backend.app.workflows.triggers import TriggerEngine
 from backend.app.workflows.conditions import ConditionEngine
@@ -72,7 +72,7 @@ class TestCompleteWorkflowLifecycle:
         # Verify saved
         saved = await state_mgr.get_workflow(wf.id)
         assert saved is not None
-        assert saved["name"] == "Test Workflow"
+        assert saved.name == "Test Workflow"
 
         # Activate
         wf.status = WorkflowStatus.ACTIVE
@@ -89,7 +89,7 @@ class TestCompleteWorkflowLifecycle:
         # Verify final state persisted
         saved = await state_mgr.get_workflow(wf.id)
         assert saved is not None
-        assert saved["version"] == 1
+        assert saved.version == 1
 
     @pytest.mark.asyncio
     async def test_scheduled_workflow_with_condition(self):
@@ -207,16 +207,13 @@ class TestCompleteWorkflowLifecycle:
         wf = _make_valid_workflow()
         settings = _mock_settings()
         exec_mgr = WorkflowExecutionManager(settings)
-        context = {}
+        context = WorkflowContext(workflow_id=wf.id, execution_id="exec_1", user_id="u1")
 
-        # Execute all steps
-        results = await exec_mgr.execute_steps("exec_1", wf.steps, context, on_failure="fail")
-        assert len(results) >= 3
-
-        # Aggregate
-        agg = exec_mgr.aggregate_results(results)
-        assert agg["status"] == "completed"
-        assert agg["completed"] == 3
+        # Execute all steps via DAG
+        result = await exec_mgr.execute_dag(wf, "exec_1", context)
+        assert result["total_steps"] >= 3
+        assert result["status"] == "completed"
+        assert result["completed"] == 3
 
         # Check checkpoints
         checkpoints = exec_mgr.checkpoint_manager.list_checkpoints("exec_1")
@@ -232,8 +229,14 @@ class TestCompleteWorkflowLifecycle:
         settings = _mock_settings()
         exec_mgr = WorkflowExecutionManager(settings)
 
-        results = await exec_mgr.execute_steps("exec_2", steps, {}, on_failure="skip")
-        assert len(results) == 3
+        wf = WorkflowDefinition(
+            name="Skip Test",
+            trigger=TriggerConfig(type=TriggerType.MANUAL),
+            steps=steps,
+        )
+        context = WorkflowContext(workflow_id=wf.id, execution_id="exec_2", user_id="u1")
+        result = await exec_mgr.execute_dag(wf, "exec_2", context)
+        assert result["total_steps"] == 3
 
     @pytest.mark.asyncio
     async def test_execution_with_failure_policy_retry(self):
@@ -241,8 +244,14 @@ class TestCompleteWorkflowLifecycle:
         settings = _mock_settings()
         exec_mgr = WorkflowExecutionManager(settings)
 
-        results = await exec_mgr.execute_steps("exec_3", steps, {}, on_failure="retry")
-        assert len(results) >= 1
+        wf = WorkflowDefinition(
+            name="Retry Test",
+            trigger=TriggerConfig(type=TriggerType.MANUAL),
+            steps=steps,
+        )
+        context = WorkflowContext(workflow_id=wf.id, execution_id="exec_3", user_id="u1")
+        result = await exec_mgr.execute_dag(wf, "exec_3", context)
+        assert result["total_steps"] >= 1
 
     @pytest.mark.asyncio
     async def test_recovery_flow(self):
@@ -343,4 +352,4 @@ class TestCompleteWorkflowLifecycle:
         copy = await state_mgr.get_workflow(new_id)
         assert original is not None
         assert copy is not None
-        assert copy["name"] == wf.name + "(copy)"
+        assert copy.name == wf.name + "(copy)"
