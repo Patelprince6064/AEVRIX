@@ -10,6 +10,8 @@ class MemoryType(str, Enum):
     PREFERENCE = "preference"    # Explicit user preferences
     PROJECT = "project"          # Project-specific architecture, constraints, decisions
     KNOWLEDGE = "knowledge"      # Extracted from uploaded documents and files
+    PROCEDURAL = "procedural"    # Reusable ways of performing tasks
+    CONVERSATIONAL = "conversational"  # Useful recent conversation context (expires)
 
 
 class MemoryStatus(str, Enum):
@@ -18,6 +20,7 @@ class MemoryStatus(str, Enum):
     ARCHIVED = "archived"
     DELETED = "deleted"
     EXPIRED = "expired"
+    SUPERSEDED = "superseded"
 
 
 class MemorySourceType(str, Enum):
@@ -28,3 +31,25 @@ class MemorySourceType(str, Enum):
     WEB_SOURCE = "web_source"
     USER_EXPLICIT = "user_explicit"
     AGENT_GENERATED = "agent_generated"
+    SKILL = "skill"
+    WORKFLOW = "workflow"
+    SYSTEM = "system"
+
+
+class MemoryImportance(str, Enum):
+    """Importance levels for memory prioritization."""
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
+class MemoryAuditAction(str, Enum):
+    """Audit trail action types for memory operations."""
+    CREATE = "create"
+    READ = "read"
+    UPDATE = "update"
+    DELETE = "delete"
+    FORGET = "forget"
+    SEARCH = "search"
+    RETRIEVE = "retrieve"

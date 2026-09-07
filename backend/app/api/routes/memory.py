@@ -7,7 +7,11 @@ from backend.app.auth.middleware import get_current_user
 from backend.app.db.database import get_db
 from backend.app.memory.service import MemoryService
 from backend.app.schemas.memory import (
+    MemoryAuditLogListResponse,
+    MemoryAuditLogResponse,
     MemoryCreateRequest,
+    MemoryForgetRequest,
+    MemoryForgetResponse,
     MemoryListResponse,
     MemoryResponse,
     MemorySearchItem,
@@ -15,6 +19,7 @@ from backend.app.schemas.memory import (
     MemorySettingsResponse,
     MemorySettingsUpdateRequest,
     MemorySourceResponse,
+    MemoryStatsResponse,
     MemoryUpdateRequest,
 )
 
@@ -43,7 +48,10 @@ def _to_memory_response(mem_db) -> MemoryResponse:
         summary=mem_db.summary,
         importance=mem_db.importance,
         confidence=mem_db.confidence,
+        importance_level=getattr(mem_db, "importance_level", "medium"),
         status=mem_db.status,
+        version=getattr(mem_db, "version", 1),
+        access_count=getattr(mem_db, "access_count", 0),
         created_at=mem_db.created_at,
         updated_at=mem_db.updated_at,
         last_accessed_at=mem_db.last_accessed_at,
@@ -98,6 +106,7 @@ async def create_memory(
         confidence=data.confidence,
         source_type=data.source_type,
         meta_info=data.meta_info,
+        expires_days=data.expires_days,
     )
     if not mem_db:
         raise HTTPException(
@@ -138,6 +147,88 @@ async def search_memories(
     ]
     return MemorySearchResponse(query=q, total=len(results), results=results)
 
+
+# ─── Phase 17: Forget, Audit, Stats (BEFORE parameterized routes) ────────────
+
+@router.post("/memory/forget", response_model=MemoryForgetResponse)
+async def forget_memories(
+    data: MemoryForgetRequest,
+    current_user: dict = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    """Forget memories by topic, project, specific ID, or all."""
+    service = MemoryService(session)
+    user_id = current_user["user_id"]
+
+    if data.forget_all:
+        count = await service.forget_all(user_id)
+        return MemoryForgetResponse(forgotten_count=count, message=f"Forgotten {count} memories.")
+
+    if data.memory_id:
+        deleted = await service.forget_memory(data.memory_id, user_id)
+        if not deleted:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Memory not found.")
+        return MemoryForgetResponse(forgotten_count=1, message="Memory forgotten.")
+
+    if data.topic:
+        count = await service.forget_by_topic(user_id, data.topic)
+        return MemoryForgetResponse(forgotten_count=count, message=f"Forgotten {count} memories matching '{data.topic}'.")
+
+    if data.project_id:
+        count = await service.forget_by_project(user_id, data.project_id)
+        return MemoryForgetResponse(forgotten_count=count, message=f"Forgotten {count} memories for project '{data.project_id}'.")
+
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="Provide topic, project_id, memory_id, or forget_all=true.",
+    )
+
+
+@router.get("/memory/audit", response_model=MemoryAuditLogListResponse)
+async def get_audit_log(
+    memory_id: Optional[str] = Query(None),
+    action: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    current_user: dict = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    """Get memory audit log for the current user."""
+    service = MemoryService(session)
+    entries = await service.get_audit_log(
+        user_id=current_user["user_id"],
+        memory_id=memory_id,
+        action=action,
+        limit=limit,
+    )
+    return MemoryAuditLogListResponse(
+        total=len(entries),
+        entries=[
+            MemoryAuditLogResponse(
+                id=e.id,
+                memory_id=e.memory_id,
+                user_id=e.user_id,
+                action=e.action,
+                source=e.source,
+                details=e.details,
+                created_at=e.created_at,
+            )
+            for e in entries
+        ],
+    )
+
+
+@router.get("/memory/stats", response_model=MemoryStatsResponse)
+async def get_memory_stats(
+    current_user: dict = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+):
+    """Get memory statistics for the current user."""
+    service = MemoryService(session)
+    stats = await service.get_memory_stats(current_user["user_id"])
+    return MemoryStatsResponse(**stats)
+
+
+# ─── Parameterized Memory Routes ─────────────────────────────────────────────
 
 @router.get("/memory/{memory_id}", response_model=MemoryResponse)
 async def get_memory(
@@ -183,7 +274,7 @@ async def delete_memory(
     return {"deleted": True, "id": memory_id}
 
 
-# ─── 2. Settings Endpoints ───────────────────────────────────────────────────
+# ─── Settings Endpoints ───────────────────────────────────────────────────
 
 @router.get("/settings/memory", response_model=MemorySettingsResponse)
 async def get_memory_settings(
@@ -196,9 +287,11 @@ async def get_memory_settings(
     return MemorySettingsResponse(
         user_id=settings_db.user_id,
         enabled=settings_db.enabled,
+        automatic_memory=getattr(settings_db, "automatic_memory", True),
         min_importance=settings_db.min_importance,
         min_confidence=settings_db.min_confidence,
         max_memories=settings_db.max_memories,
+        max_memory_tokens=getattr(settings_db, "max_memory_tokens", 2000),
         updated_at=settings_db.updated_at,
     )
 
@@ -216,8 +309,10 @@ async def update_memory_settings(
     return MemorySettingsResponse(
         user_id=settings_db.user_id,
         enabled=settings_db.enabled,
+        automatic_memory=getattr(settings_db, "automatic_memory", True),
         min_importance=settings_db.min_importance,
         min_confidence=settings_db.min_confidence,
         max_memories=settings_db.max_memories,
+        max_memory_tokens=getattr(settings_db, "max_memory_tokens", 2000),
         updated_at=settings_db.updated_at,
     )

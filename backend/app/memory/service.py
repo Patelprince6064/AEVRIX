@@ -1,11 +1,12 @@
 """MemoryService orchestrating database persistence, retrieval, policies, and knowledge indexing."""
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent.memory.base import EmbeddingProvider, ScoredMemory, VectorStore
 from agent.memory.entry import MemoryEntry
+from agent.memory.scoring import MemoryScorer
 from agent.memory.types import MemorySourceType, MemoryStatus, MemoryType
 from backend.app.core.config import Settings, get_settings
 from backend.app.db.models import MemoryDB, MemorySettingsDB
@@ -19,6 +20,18 @@ from backend.app.memory.policies import MemoryPolicy
 from backend.app.memory.retriever import HybridRetriever
 
 logger = logging.getLogger("nova.memory.service")
+
+# Phase 17: Memory type expiration defaults
+MEMORY_EXPIRATION_MAP = {
+    "conversational": 1,      # 1 day
+    "working": 7,             # 7 days
+    "episodic": 90,           # 90 days
+    "semantic": None,         # permanent
+    "preference": None,       # permanent
+    "project": 180,           # 180 days
+    "knowledge": 180,         # 180 days
+    "procedural": None,       # permanent
+}
 
 
 class MemoryService:
@@ -50,6 +63,7 @@ class MemoryService:
             embedder=self.embedder,
             chunk_repo=self.chunk_repo,
         )
+        self.scorer = MemoryScorer()
 
     # ─── Settings Operations ──────────────────────────────────────────────────
 
@@ -76,8 +90,10 @@ class MemoryService:
         source_id: Optional[str] = None,
         source_text: Optional[str] = None,
         meta_info: Optional[Dict[str, Any]] = None,
+        expires_days: Optional[int] = None,
+        source: str = "api",
     ) -> Optional[MemoryDB]:
-        """Validate against policies, store MemoryDB, and compute dense embedding."""
+        """Validate against policies, check duplicates/conflicts, store MemoryDB, and compute dense embedding."""
         settings = await self.get_settings(user_id)
         if not settings.enabled:
             logger.info(f"Memory creation skipped: memory disabled for user {user_id}")
@@ -101,6 +117,50 @@ class MemoryService:
 
         clean_content = policy_res.sanitized_content
 
+        # Phase 17: Duplicate detection
+        existing = await self.repo.find_similar_content(clean_content, user_id, memory_type=mt_enum.value, limit=3)
+        if existing:
+            # Check if highly similar - update instead of duplicate
+            for ex in existing:
+                sim = self._content_similarity(clean_content, ex.content)
+                if sim > 0.85:
+                    logger.info(f"Updating existing similar memory {ex.id} (sim={sim:.2f})")
+                    # If new info has higher confidence or is explicit, supersede old
+                    if st_enum == MemorySourceType.USER_EXPLICIT or (confidence or 0.8) >= ex.confidence:
+                        await self.repo.supersede(ex.id, user_id)
+                        try:
+                            await self.vector_store.delete([ex.id])
+                        except Exception:
+                            pass
+                    else:
+                        # Skip creating duplicate
+                        return None
+
+        # Phase 17: Conflict detection
+        conflicts = await self.repo.find_conflicting(clean_content, user_id, memory_type=mt_enum.value)
+        for conflict in conflicts:
+            if self._is_conflict(clean_content, conflict.content):
+                if st_enum == MemorySourceType.USER_EXPLICIT:
+                    # Explicit newer info wins - supersede old
+                    logger.info(f"Superseding conflicting memory {conflict.id}")
+                    await self.repo.supersede(conflict.id, user_id)
+                    try:
+                        await self.vector_store.delete([conflict.id])
+                    except Exception:
+                        pass
+
+        # Phase 17: Compute importance level
+        calc_importance = candidate.importance
+        importance_level = self.scorer.importance_level_from_score(calc_importance)
+
+        # Phase 17: Determine expiration
+        exp_days = expires_days
+        if exp_days is None and mt_enum.value in MEMORY_EXPIRATION_MAP:
+            exp_days = MEMORY_EXPIRATION_MAP[mt_enum.value]
+        expires_at = None
+        if exp_days and exp_days > 0:
+            expires_at = datetime.now(tz=timezone.utc) + timedelta(days=exp_days)
+
         # Create DB record
         mem_db = await self.repo.create(
             user_id=user_id,
@@ -110,9 +170,11 @@ class MemoryService:
             conversation_id=conversation_id,
             importance=candidate.importance,
             confidence=candidate.confidence,
+            importance_level=importance_level.value,
             source_type=st_enum.value,
             source_id=source_id,
             source_text=source_text,
+            expires_at=expires_at,
             meta_info=meta_info,
         )
 
@@ -127,16 +189,37 @@ class MemoryService:
                     "project_id": project_id or "",
                     "memory_type": mt_enum.value,
                     "importance": candidate.importance,
+                    "status": MemoryStatus.ACTIVE.value,
                 },
             )
         except Exception as e:
             logger.error(f"Failed to generate embedding for memory {mem_db.id}: {e}")
 
+        # Phase 17: Audit log
+        await self.repo.log_audit(
+            user_id=user_id,
+            action="create",
+            memory_id=mem_db.id,
+            source=source,
+            details=f"Type: {mt_enum.value}, Importance: {candidate.importance:.2f}",
+        )
+
         return mem_db
 
     async def get_memory(self, memory_id: str, user_id: str = "default_user") -> Optional[MemoryDB]:
         """Fetch single memory by ID enforcing user isolation."""
-        return await self.repo.get_by_id(memory_id, user_id)
+        mem = await self.repo.get_by_id(memory_id, user_id)
+        if mem:
+            # Phase 17: Increment access count
+            await self.repo.increment_access_count(memory_id, user_id)
+            # Phase 17: Audit log
+            await self.repo.log_audit(
+                user_id=user_id,
+                action="read",
+                memory_id=memory_id,
+                source="api",
+            )
+        return mem
 
     async def update_memory(
         self,
@@ -144,7 +227,11 @@ class MemoryService:
         user_id: str = "default_user",
         **fields: Any,
     ) -> Optional[MemoryDB]:
-        """Update memory fields and recompute embedding if content changed."""
+        """Update memory fields, increment version, and recompute embedding if content changed."""
+        # Phase 17: Increment version
+        if "content" in fields and fields["content"]:
+            await self.repo.increment_version(memory_id, user_id)
+
         mem_db = await self.repo.update(memory_id, user_id, **fields)
         if not mem_db:
             return None
@@ -159,14 +246,24 @@ class MemoryService:
                         "user_id": user_id,
                         "project_id": mem_db.project_id or "",
                         "memory_type": mem_db.memory_type,
+                        "status": mem_db.status,
                     },
                 )
             except Exception as e:
                 logger.error(f"Failed to update embedding for memory {mem_db.id}: {e}")
 
+        # Phase 17: Audit log
+        await self.repo.log_audit(
+            user_id=user_id,
+            action="update",
+            memory_id=mem_db.id,
+            source="api",
+            details=f"Updated fields: {list(fields.keys())}",
+        )
+
         return mem_db
 
-    async def delete_memory(self, memory_id: str, user_id: str = "default_user") -> bool:
+    async def delete_memory(self, memory_id: str, user_id: str = "default_user", source: str = "api") -> bool:
         """Soft-delete memory and remove from vector store index."""
         deleted = await self.repo.soft_delete(memory_id, user_id)
         if deleted:
@@ -174,6 +271,13 @@ class MemoryService:
                 await self.vector_store.delete([memory_id])
             except Exception as e:
                 logger.warning(f"Failed to remove vector on memory delete: {e}")
+            # Phase 17: Audit log
+            await self.repo.log_audit(
+                user_id=user_id,
+                action="delete",
+                memory_id=memory_id,
+                source=source,
+            )
         return deleted
 
     async def list_memories(
@@ -208,12 +312,94 @@ class MemoryService:
         settings = await self.get_settings(user_id)
         if not settings.enabled:
             return []
+        # Phase 17: Audit log
+        await self.repo.log_audit(
+            user_id=user_id,
+            action="search",
+            source="api",
+            details=f"Query: {query[:100]}",
+        )
         return await self.retriever.retrieve(
             query=query,
             user_id=user_id,
             project_id=project_id,
             top_k=top_k,
         )
+
+    # ─── Phase 17: Forget Operations ──────────────────────────────────────────
+
+    async def forget_memory(self, memory_id: str, user_id: str = "default_user") -> bool:
+        """Forget a specific memory by ID."""
+        return await self.delete_memory(memory_id, user_id, source="forget")
+
+    async def forget_by_topic(self, user_id: str, topic: str) -> int:
+        """Forget all memories matching a topic keyword."""
+        count = await self.repo.forget_by_topic(user_id, topic)
+        await self.repo.log_audit(
+            user_id=user_id,
+            action="forget",
+            source="api",
+            details=f"Topic: {topic}, Count: {count}",
+        )
+        return count
+
+    async def forget_by_project(self, user_id: str, project_id: str) -> int:
+        """Forget all memories for a specific project."""
+        count = await self.repo.forget_by_project(user_id, project_id)
+        await self.repo.log_audit(
+            user_id=user_id,
+            action="forget",
+            source="api",
+            details=f"Project: {project_id}, Count: {count}",
+        )
+        return count
+
+    async def forget_all(self, user_id: str) -> int:
+        """Forget all memories for a user."""
+        count = await self.repo.forget_all(user_id)
+        await self.repo.log_audit(
+            user_id=user_id,
+            action="forget",
+            source="api",
+            details=f"Total forgotten: {count}",
+        )
+        return count
+
+    # ─── Phase 17: Expiration Management ─────────────────────────────────────
+
+    async def expire_memories(self, user_id: Optional[str] = None) -> int:
+        """Mark expired memories as expired. Returns count of expired memories."""
+        count = await self.repo.expire_memories(user_id)
+        if count > 0:
+            logger.info(f"Expired {count} memories" + (f" for user {user_id}" if user_id else ""))
+        return count
+
+    # ─── Phase 17: Audit Log ──────────────────────────────────────────────────
+
+    async def get_audit_log(
+        self,
+        user_id: str,
+        memory_id: Optional[str] = None,
+        action: Optional[str] = None,
+        limit: int = 50,
+    ) -> list:
+        """Retrieve audit log entries for a user."""
+        return await self.repo.get_audit_log(user_id, memory_id=memory_id, action=action, limit=limit)
+
+    # ─── Phase 17: Memory Statistics ──────────────────────────────────────────
+
+    async def get_memory_stats(self, user_id: str) -> Dict[str, Any]:
+        """Get memory statistics for a user."""
+        total = await self.repo.count_user_memories(user_id, status=None)
+        active = await self.repo.count_user_memories(user_id, status="active")
+        type_counts = await self.repo.get_type_counts(user_id)
+        audit_count = len(await self.repo.get_audit_log(user_id, limit=1000))
+        return {
+            "total_memories": total,
+            "active_memories": active,
+            "type_distribution": type_counts,
+            "audit_events": audit_count,
+        }
 
     # ─── Context Assembly for Agent Loop ──────────────────────────────────────
 
@@ -235,11 +421,21 @@ class MemoryService:
         if not scored:
             return ""
 
-        lines = []
+        # Phase 17: Audit retrieval
+        for sm in scored:
+            await self.repo.log_audit(
+                user_id=user_id,
+                action="retrieve",
+                memory_id=sm.memory.id,
+                source="chat",
+                details=f"Score: {sm.hybrid_score:.3f}",
+            )
+
+        lines = ["<user_memory>"]
         for idx, sm in enumerate(scored, start=1):
             m = sm.memory
             lines.append(f"[{idx}] ({m.memory_type.value.upper()}) {m.content}")
-
+        lines.append("</user_memory>")
         return "\n".join(lines)
 
     async def retrieve_document_context(
@@ -288,7 +484,7 @@ class MemoryService:
     ) -> List[str]:
         """Extract candidate memories from a completed conversation turn and persist."""
         settings = await self.get_settings(user_id)
-        if not settings.enabled:
+        if not settings.enabled or not settings.automatic_memory:
             return []
 
         candidates = MemoryExtractor.extract_candidates(conversation_turn)
@@ -304,8 +500,37 @@ class MemoryService:
                 importance=cand.importance,
                 confidence=cand.confidence,
                 source_type=cand.source_type.value,
+                source="chat",
             )
             if created:
                 stored_ids.append(created.id)
 
         return stored_ids
+
+    # ─── Phase 17: Internal Helpers ───────────────────────────────────────────
+
+    @staticmethod
+    def _content_similarity(a: str, b: str) -> float:
+        """Simple word-overlap similarity for duplicate detection."""
+        words_a = set(a.lower().split())
+        words_b = set(b.lower().split())
+        if not words_a or not words_b:
+            return 0.0
+        intersection = words_a & words_b
+        union = words_a | words_b
+        return len(intersection) / len(union) if union else 0.0
+
+    @staticmethod
+    def _is_conflict(new_content: str, existing_content: str) -> bool:
+        """Detect potential conflict between two memory contents."""
+        new_lower = new_content.lower()
+        ex_lower = existing_content.lower()
+        # Simple negation/preference change detection
+        negation_words = ["not", "no longer", "don't", "do not", "instead", "changed to", "now prefer"]
+        preference_words = ["prefer", "like", "use", "want", "choose"]
+        for neg in negation_words:
+            if neg in new_lower:
+                for pref in preference_words:
+                    if pref in ex_lower and pref in new_lower:
+                        return True
+        return False

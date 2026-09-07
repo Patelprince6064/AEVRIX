@@ -3,7 +3,7 @@ import math
 from datetime import datetime, timezone
 from typing import Optional
 
-from agent.memory.types import MemorySourceType, MemoryType
+from agent.memory.types import MemoryImportance, MemorySourceType, MemoryType
 
 
 class MemoryScorer:
@@ -23,9 +23,11 @@ class MemoryScorer:
             base_map = {
                 MemoryType.PREFERENCE: 0.80,
                 MemoryType.PROJECT: 0.75,
+                MemoryType.PROCEDURAL: 0.70,
                 MemoryType.KNOWLEDGE: 0.70,
                 MemoryType.SEMANTIC: 0.65,
                 MemoryType.EPISODIC: 0.50,
+                MemoryType.CONVERSATIONAL: 0.40,
                 MemoryType.WORKING: 0.25,
             }
             base = base_map.get(memory_type, 0.50)
@@ -40,6 +42,18 @@ class MemoryScorer:
         return max(0.0, min(1.0, round(base, 2)))
 
     @staticmethod
+    def importance_level_from_score(importance: float) -> MemoryImportance:
+        """Map numeric importance score to importance level."""
+        if importance >= 0.85:
+            return MemoryImportance.CRITICAL
+        elif importance >= 0.65:
+            return MemoryImportance.HIGH
+        elif importance >= 0.40:
+            return MemoryImportance.MEDIUM
+        else:
+            return MemoryImportance.LOW
+
+    @staticmethod
     def confidence_from_source(source_type: MemorySourceType) -> float:
         """Derive default confidence score from provenance source."""
         source_confidence_map = {
@@ -49,6 +63,9 @@ class MemoryScorer:
             MemorySourceType.MESSAGE: 0.80,
             MemorySourceType.WEB_SOURCE: 0.75,
             MemorySourceType.AGENT_GENERATED: 0.70,
+            MemorySourceType.SKILL: 0.80,
+            MemorySourceType.WORKFLOW: 0.80,
+            MemorySourceType.SYSTEM: 0.85,
         }
         return source_confidence_map.get(source_type, 0.70)
 
@@ -77,6 +94,18 @@ class MemoryScorer:
         return max(0.0, min(1.0, round(score, 4)))
 
     @staticmethod
+    def access_frequency_score(
+        access_count: int,
+        max_expected: int = 20,
+    ) -> float:
+        """Score based on how frequently a memory has been accessed (0.0 to 1.0)."""
+        if access_count <= 0:
+            return 0.3
+        # Logarithmic scaling: diminishing returns for very high access counts
+        score = min(1.0, math.log(1 + access_count) / math.log(1 + max_expected))
+        return max(0.0, min(1.0, round(score, 4)))
+
+    @staticmethod
     def hybrid_score(
         semantic_score: float,
         keyword_score: float,
@@ -84,12 +113,14 @@ class MemoryScorer:
         confidence: float,
         recency: float,
         scope_match: float = 1.0,
-        semantic_weight: float = 0.45,
-        keyword_weight: float = 0.15,
+        access_frequency: float = 0.0,
+        semantic_weight: float = 0.40,
+        keyword_weight: float = 0.12,
         importance_weight: float = 0.15,
         confidence_weight: float = 0.10,
         recency_weight: float = 0.10,
         scope_weight: float = 0.05,
+        access_weight: float = 0.08,
     ) -> float:
         """Compute composite hybrid score for ranking memories."""
         composite = (
@@ -99,5 +130,6 @@ class MemoryScorer:
             + confidence * confidence_weight
             + recency * recency_weight
             + scope_match * scope_weight
+            + access_frequency * access_weight
         )
         return max(0.0, min(1.0, round(composite, 4)))

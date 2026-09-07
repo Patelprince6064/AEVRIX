@@ -93,9 +93,9 @@ async def test_format_context_block(memory_manager):
     )
 
     context_block = await memory_manager.format_context_block(results)
-    assert "<retrieved_memory>" in context_block
+    assert "<user_memory>" in context_block
     assert "TypeScript" in context_block
-    assert "</retrieved_memory>" in context_block
+    assert "</user_memory>" in context_block
 
 
 @pytest.mark.asyncio

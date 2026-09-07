@@ -28,7 +28,6 @@ async function request(endpoint, options = {}) {
     'Content-Type': 'application/json',
   };
 
-  // Attach JWT auth token if present
   const token = localStorage.getItem('nova_token');
   if (token) {
     defaultHeaders['Authorization'] = `Bearer ${token}`;
@@ -54,7 +53,7 @@ async function request(endpoint, options = {}) {
       handleAuthError();
     }
     throw new MemoryApiError(
-      errorInfo.message || `Request failed with status ${response.status}`,
+      errorInfo.message || data?.detail || `Request failed with status ${response.status}`,
       response.status,
       errorInfo.code,
       errorInfo.details
@@ -65,7 +64,6 @@ async function request(endpoint, options = {}) {
 }
 
 export const memoryApi = {
-  // List memories with optional filtering
   listMemories: async ({ memory_type, status = 'active', project_id, limit = 50, offset = 0 } = {}) => {
     const params = new URLSearchParams();
     if (memory_type && memory_type !== 'all') params.append('memory_type', memory_type);
@@ -76,7 +74,6 @@ export const memoryApi = {
     return request(`/memory?${params.toString()}`);
   },
 
-  // Semantic & keyword hybrid search
   searchMemories: async (query, { project_id, limit = 10 } = {}) => {
     const params = new URLSearchParams();
     params.append('q', query);
@@ -85,33 +82,43 @@ export const memoryApi = {
     return request(`/memory/search?${params.toString()}`);
   },
 
-  // Get single memory
   getMemory: async (id) => request(`/memory/${id}`),
 
-  // Create new memory
   createMemory: async (data) =>
     request('/memory', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
 
-  // Update memory
   updateMemory: async (id, data) =>
     request(`/memory/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(data),
     }),
 
-  // Delete memory
   deleteMemory: async (id) =>
     request(`/memory/${id}`, {
       method: 'DELETE',
     }),
 
-  // Get user memory settings
+  forgetMemories: async (data) =>
+    request('/memory/forget', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  getAuditLog: async ({ memory_id, action, limit = 50 } = {}) => {
+    const params = new URLSearchParams();
+    if (memory_id) params.append('memory_id', memory_id);
+    if (action) params.append('action', action);
+    params.append('limit', limit.toString());
+    return request(`/memory/audit?${params.toString()}`);
+  },
+
+  getStats: async () => request('/memory/stats'),
+
   getSettings: async () => request('/settings/memory'),
 
-  // Update user memory settings
   updateSettings: async (data) =>
     request('/settings/memory', {
       method: 'PATCH',

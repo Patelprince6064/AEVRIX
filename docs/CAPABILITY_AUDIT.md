@@ -7,6 +7,7 @@
 | Chat | PASS | Phase 1-2 |
 | Context | PASS | Phase 1-2 |
 | Memory | PASS | Phase 6 |
+| Memory (Advanced) | PASS | Phase 17 |
 | Planning | PASS | Phase 3 |
 | Tool Calling | PASS | Phase 3 |
 | Web Search | PASS | Phase 4 |
@@ -43,7 +44,7 @@
 - **Cancellation**: Cooperative cancellation with dependency propagation
 - **API**: Full REST API for task management
 - **SSE Streaming**: Real-time orchestration events
-- **Tests**: 905 passing tests (825 existing + 80 Phase 14)
+- **Tests**: 905+ passing tests (825 existing + 80 Phase 14)
 
 ## Workflow Engine (Phase 15)
 
@@ -63,3 +64,22 @@
 - **API**: 23 endpoints for workflow lifecycle management
 - **Frontend**: Workflow builder, execution view, template browser
 - **Tests**: 266 passing tests (83 new Phase 15 + 183 existing)
+
+## Advanced Memory & Personalization (Phase 17)
+
+- **8 Memory Types**: Semantic, preference, project, episodic, knowledge, working, procedural, conversational
+- **Memory Versioning**: Version tracking with SUPERSEDED status for old versions
+- **Duplicate Detection**: Content deduplication via cosine similarity (threshold 0.95)
+- **Conflict Resolution**: Automatic superseding of contradictory memories
+- **Expiration**: Per-type TTL (conversational=1d, working=3d, episodic=30d)
+- **Forgetting**: Forget by topic, project, memory ID, or all
+- **Access Frequency Scoring**: Boosts frequently retrieved memories in ranking
+- **Audit Logging**: Full trail of create, update, delete, forget, supersede actions
+- **Memory Statistics**: Type counts, importance distribution, average version/access
+- **Poisoning Protection**: Blocks prompt injection attempts in memory content
+- **Secret Detection**: Prevents API keys, passwords, private keys from being stored
+- **User Isolation**: All queries enforce user_id filtering
+- **Settings**: Automatic memory toggle, max memory tokens, importance thresholds
+- **Frontend**: Stats panel, audit log, forget UI, new category tabs
+- **API**: 11 endpoints including forget, audit, stats
+- **Tests**: 64 passing tests (29 new Phase 17 + 35 existing)

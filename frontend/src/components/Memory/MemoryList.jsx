@@ -17,11 +17,12 @@ export function MemoryList({
     { id: 'semantic', label: 'Facts' },
     { id: 'episodic', label: 'Episodes' },
     { id: 'knowledge', label: 'Knowledge' },
+    { id: 'procedural', label: 'Procedures' },
+    { id: 'conversational', label: 'Recent' },
   ];
 
   return (
     <div className="space-y-4">
-      {/* Category Tabs */}
       <div className="flex items-center gap-1 overflow-x-auto pb-1 border-b border-white/[0.06] scrollbar-none">
         {categories.map((cat) => (
           <button
@@ -38,7 +39,6 @@ export function MemoryList({
         ))}
       </div>
 
-      {/* Memory Cards */}
       {loading ? (
         <div className="h-48 flex items-center justify-center text-xs text-gray-500">
           Loading...

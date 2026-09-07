@@ -1,4 +1,4 @@
-"""Hybrid retrieval combining dense vector search, sparse keyword search, recency, and scope scoring."""
+"""Hybrid retrieval combining dense vector search, sparse keyword search, recency, access frequency, and scope scoring."""
 import logging
 from typing import Dict, List, Optional
 
@@ -14,7 +14,7 @@ logger = logging.getLogger("nova.memory.retriever")
 
 
 class HybridRetriever:
-    """Combines vector similarity search with SQL keyword queries and composite ranking."""
+    """Combines vector similarity search with SQL keyword queries, access frequency, and composite ranking."""
 
     def __init__(
         self,
@@ -59,6 +59,8 @@ class HybridRetriever:
             last_accessed_at=db_mem.last_accessed_at,
             expires_at=db_mem.expires_at,
             sources=sources,
+            version=getattr(db_mem, "version", 1) or 1,
+            access_count=getattr(db_mem, "access_count", 0) or 0,
         )
 
     async def retrieve(
@@ -123,6 +125,11 @@ class HybridRetriever:
                 created_at=entry.created_at,
             )
 
+            # Phase 17: Access frequency scoring
+            freq_score = self.scorer.access_frequency_score(
+                access_count=entry.access_count,
+            )
+
             h_score = self.scorer.hybrid_score(
                 semantic_score=sem_score,
                 keyword_score=kw_score,
@@ -130,6 +137,7 @@ class HybridRetriever:
                 confidence=entry.confidence,
                 recency=rec_score,
                 scope_match=scope_score,
+                access_frequency=freq_score,
                 semantic_weight=w.semantic,
                 keyword_weight=w.keyword,
                 importance_weight=w.importance,

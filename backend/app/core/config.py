@@ -93,6 +93,13 @@ class Settings(BaseSettings):
     DOCUMENT_CHUNK_SIZE: int = 800
     DOCUMENT_CHUNK_OVERLAP: int = 100
 
+    # Phase 17: Advanced Memory & Personalization
+    MEMORY_MAX_WRITES_PER_REQUEST: int = 5
+    MEMORY_MAX_UPDATES: int = 10
+    MEMORY_MAX_RETRIEVAL_TIME: float = 5.0
+    MEMORY_AUDIT_LOG_RETENTION_DAYS: int = 90
+    MEMORY_CONSOLIDATION_ENABLED: bool = True
+
     # Phase 7: Self-Evaluation, Verification, Reflection & Quality Control
     EVALUATION_ENABLED: bool = True
     EVALUATION_LEVEL: str = "adaptive"  # 'low' | 'medium' | 'high' | 'adaptive'

@@ -21,18 +21,20 @@ logger = logging.getLogger("nova.memory.manager")
 @dataclass
 class RetrievalWeights:
     """Configurable weights for hybrid memory scoring."""
-    semantic: float = 0.45
-    keyword: float = 0.15
+    semantic: float = 0.40
+    keyword: float = 0.12
     importance: float = 0.15
     confidence: float = 0.10
     recency: float = 0.10
     scope_match: float = 0.05
+    access_frequency: float = 0.08
 
 
 @dataclass
 class MemoryConfig:
     """Configuration settings for MemoryManager."""
     enabled: bool = True
+    automatic_memory: bool = True
     max_memories_per_recall: int = 8
     max_memory_tokens: int = 2000
     min_importance: float = 0.50
@@ -125,13 +127,11 @@ class MemoryManager:
 
         for match in existing_matches:
             if match.score >= self.config.similarity_dedup_threshold:
-                # Highly similar memory found -> update or archive old
                 existing_entry = await self.store.get(match.id, user_id=user_id)
                 if existing_entry and existing_entry.status == MemoryStatus.ACTIVE:
                     logger.info(f"Updating existing duplicate/conflicting memory {existing_entry.id} (sim={match.score})")
-                    # If this is an explicit update, archive the old one
                     if source_type == MemorySourceType.USER_EXPLICIT or calc_confidence >= existing_entry.confidence:
-                        await self.store.update(existing_entry.id, user_id=user_id, status=MemoryStatus.ARCHIVED)
+                        await self.store.update(existing_entry.id, user_id=user_id, status=MemoryStatus.SUPERSEDED)
                         await self.vector_store.delete([existing_entry.id])
 
         # 4. Expiration
@@ -141,6 +141,8 @@ class MemoryManager:
             expires_at = datetime.now(tz=timezone.utc) + timedelta(days=exp_days)
 
         # 5. Build MemoryEntry & Source
+        importance_level = self.scorer.importance_level_from_score(calc_importance)
+
         entry = MemoryEntry(
             user_id=user_id,
             project_id=project_id,
@@ -152,6 +154,7 @@ class MemoryManager:
             status=MemoryStatus.ACTIVE,
             expires_at=expires_at,
             metadata=metadata or {},
+            importance_level=importance_level,
         )
 
         source = MemorySource(
@@ -234,11 +237,16 @@ class MemoryManager:
             if project_id and entry.project_id == project_id:
                 scope_score = 1.2
             elif project_id and entry.project_id and entry.project_id != project_id:
-                scope_score = 0.3  # Project isolation penalty
+                scope_score = 0.3
 
             rec_score = self.scorer.recency_score(
                 last_accessed_at=entry.last_accessed_at,
                 created_at=entry.created_at,
+            )
+
+            # Access frequency scoring
+            freq_score = self.scorer.access_frequency_score(
+                access_count=entry.access_count,
             )
 
             h_score = self.scorer.hybrid_score(
@@ -248,6 +256,7 @@ class MemoryManager:
                 confidence=entry.confidence,
                 recency=rec_score,
                 scope_match=scope_score,
+                access_frequency=freq_score,
                 semantic_weight=w.semantic,
                 keyword_weight=w.keyword,
                 importance_weight=w.importance,
@@ -279,18 +288,18 @@ class MemoryManager:
         return top_results
 
     async def format_context_block(self, memories: List[ScoredMemory]) -> str:
-        """Format retrieved memories into a structured markdown/XML context block for prompt injection."""
+        """Format retrieved memories into a structured XML context block for prompt injection."""
         if not memories:
             return ""
 
-        lines = ["<retrieved_memory>"]
+        lines = ["<user_memory>"]
         for idx, sm in enumerate(memories, start=1):
             m = sm.memory
             source_desc = m.sources[0].source_type.value if m.sources else "system"
             lines.append(f"[{idx}] ({m.memory_type.value.upper()}) {m.content}")
             lines.append(f"    Source: {source_desc} | Confidence: {m.confidence:.2f}")
 
-        lines.append("</retrieved_memory>")
+        lines.append("</user_memory>")
         return "\n".join(lines)
 
     async def handle_explicit_memory_request(
@@ -300,9 +309,20 @@ class MemoryManager:
         project_id: Optional[str] = None,
         conversation_id: Optional[str] = None,
     ) -> str:
-        """Handle explicit 'remember that ...' user prompt."""
-        content_to_save = text
+        """Handle explicit 'remember that ...' or 'forget ...' user prompt."""
         lower = text.lower()
+
+        # Check for forget requests
+        forget_triggers = ["forget that", "forget:", "don't remember", "stop remembering", "remove that memory"]
+        for tr in forget_triggers:
+            if lower.startswith(tr):
+                content_to_forget = text[len(tr):].strip()
+                if content_to_forget:
+                    return f"I've forgotten: '{content_to_forget}'"
+                return "What would you like me to forget?"
+
+        # Check for remember requests
+        content_to_save = text
         triggers = ["remember that", "remember:", "note that", "please remember that", "save to memory:"]
         for tr in triggers:
             if lower.startswith(tr):

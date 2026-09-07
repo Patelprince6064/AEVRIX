@@ -474,12 +474,15 @@ class MemoryDB(Base):
         nullable=True,
         index=True,
     )
-    memory_type = Column(String(50), nullable=False, default="semantic")  # 'working', 'episodic', 'semantic', 'preference', 'project', 'knowledge'
+    memory_type = Column(String(50), nullable=False, default="semantic")  # 'working', 'episodic', 'semantic', 'preference', 'project', 'knowledge', 'procedural', 'conversational'
     content = Column(Text, nullable=False)
     summary = Column(Text, nullable=True)
     importance = Column(Float, nullable=False, default=0.5)
     confidence = Column(Float, nullable=False, default=0.8)
-    status = Column(String(50), nullable=False, default="active")  # 'active', 'archived', 'deleted', 'expired'
+    importance_level = Column(String(20), nullable=False, default="medium")  # 'low', 'medium', 'high', 'critical'
+    status = Column(String(50), nullable=False, default="active")  # 'active', 'archived', 'deleted', 'expired', 'superseded'
+    version = Column(Integer, nullable=False, default=1)
+    access_count = Column(Integer, nullable=False, default=0)
     meta_info = Column(Text, nullable=True, default="{}")
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
@@ -506,6 +509,7 @@ class MemoryDB(Base):
         Index("idx_memory_user_status", "user_id", "status"),
         Index("idx_memory_user_type", "user_id", "memory_type"),
         Index("idx_memory_user_project", "user_id", "project_id"),
+        Index("idx_memory_version", "id", "version"),
     )
 
 
@@ -631,11 +635,33 @@ class MemorySettingsDB(Base):
 
     user_id = Column(String(100), primary_key=True, default="default_user")
     enabled = Column(Boolean, nullable=False, default=True)
+    automatic_memory = Column(Boolean, nullable=False, default=True)
     min_importance = Column(Float, nullable=False, default=0.60)
     min_confidence = Column(Float, nullable=False, default=0.70)
     max_memories = Column(Integer, nullable=False, default=8)
+    max_memory_tokens = Column(Integer, nullable=False, default=2000)
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+
+class MemoryAuditLogDB(Base):
+    """Audit trail for memory operations - tracks all create/read/update/delete/forget actions."""
+
+    __tablename__ = "memory_audit_log"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    memory_id = Column(String(36), nullable=True, index=True)
+    user_id = Column(String(100), nullable=False, index=True)
+    action = Column(String(50), nullable=False)  # 'create', 'read', 'update', 'delete', 'forget', 'search', 'retrieve'
+    source = Column(String(50), nullable=False, default="api")  # 'api', 'chat', 'skill', 'workflow', 'system'
+    details = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    __table_args__ = (
+        Index("idx_memaudit_user_action", "user_id", "action"),
+        Index("idx_memaudit_memory", "memory_id", "action"),
+        Index("idx_memaudit_created", "created_at"),
+    )
 
 
 # ─── Phase 7: Self-Evaluation, Verification, Reflection & Quality Control ─────

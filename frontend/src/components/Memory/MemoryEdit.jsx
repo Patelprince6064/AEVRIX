@@ -90,6 +90,8 @@ export function MemoryEdit({ isOpen, onClose, onSave, memory }) {
               <option value="semantic">Semantic Fact</option>
               <option value="episodic">Episodic</option>
               <option value="knowledge">Knowledge</option>
+              <option value="procedural">Procedural</option>
+              <option value="conversational">Conversational</option>
             </select>
           </div>
 

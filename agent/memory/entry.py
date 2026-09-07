@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from agent.memory.types import MemorySourceType, MemoryStatus, MemoryType
+from agent.memory.types import MemoryAuditAction, MemoryImportance, MemorySourceType, MemoryStatus, MemoryType
 
 
 def generate_uuid() -> str:
@@ -55,6 +55,29 @@ class MemorySource:
 
 
 @dataclass
+class MemoryAuditEntry:
+    """Audit trail record for memory operations."""
+    id: str = field(default_factory=generate_uuid)
+    memory_id: str = ""
+    user_id: str = ""
+    action: MemoryAuditAction = MemoryAuditAction.CREATE
+    source: str = ""
+    details: str = ""
+    created_at: datetime = field(default_factory=utc_now)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "id": self.id,
+            "memory_id": self.memory_id,
+            "user_id": self.user_id,
+            "action": self.action.value if isinstance(self.action, MemoryAuditAction) else str(self.action),
+            "source": self.source,
+            "details": self.details,
+            "created_at": self.created_at.isoformat(),
+        }
+
+
+@dataclass
 class MemoryEntry:
     """Core memory item representation in AEVRIX."""
     id: str = field(default_factory=generate_uuid)
@@ -73,13 +96,22 @@ class MemoryEntry:
     expires_at: Optional[datetime] = None
     metadata: Dict[str, Any] = field(default_factory=dict)
     sources: List[MemorySource] = field(default_factory=list)
+    version: int = 1
+    access_count: int = 0
+    importance_level: MemoryImportance = MemoryImportance.MEDIUM
 
     def is_expired(self, now: Optional[datetime] = None) -> bool:
         """Check if memory has passed its expiration time."""
         if not self.expires_at:
             return False
         current_time = now or utc_now()
-        return current_time > self.expires_at
+        expires = self.expires_at
+        # Ensure both are timezone-aware or both are naive for comparison
+        if expires.tzinfo is None and current_time.tzinfo is not None:
+            expires = expires.replace(tzinfo=timezone.utc)
+        elif expires.tzinfo is not None and current_time.tzinfo is None:
+            current_time = current_time.replace(tzinfo=timezone.utc)
+        return current_time > expires
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -99,6 +131,9 @@ class MemoryEntry:
             "expires_at": self.expires_at.isoformat() if self.expires_at else None,
             "metadata": self.metadata,
             "sources": [s.to_dict() for s in self.sources],
+            "version": self.version,
+            "access_count": self.access_count,
+            "importance_level": self.importance_level.value if isinstance(self.importance_level, MemoryImportance) else str(self.importance_level),
         }
 
     @classmethod
@@ -130,6 +165,9 @@ class MemoryEntry:
         st = data.get("status", MemoryStatus.ACTIVE)
         status = MemoryStatus(st) if st in [e.value for e in MemoryStatus] else MemoryStatus.ACTIVE
 
+        il = data.get("importance_level", MemoryImportance.MEDIUM)
+        importance_level = MemoryImportance(il) if il in [e.value for e in MemoryImportance] else MemoryImportance.MEDIUM
+
         sources = [
             MemorySource.from_dict(s) if isinstance(s, dict) else s
             for s in data.get("sources", [])
@@ -152,4 +190,7 @@ class MemoryEntry:
             expires_at=expires_at,
             metadata=data.get("metadata", {}),
             sources=sources,
+            version=int(data.get("version", 1)),
+            access_count=int(data.get("access_count", 0)),
+            importance_level=importance_level,
         )
