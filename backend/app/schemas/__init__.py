@@ -26,6 +26,17 @@ from backend.app.schemas.evaluation import (
     VerificationResultResponse,
 )
 
+from backend.app.schemas.skills import (
+    SkillCreateRequest,
+    SkillUpdateRequest,
+    SkillExecuteRequest,
+    SkillResponse,
+    SkillListResponse,
+    SkillExecutionResponse,
+    SkillDiscoveryResponse,
+    SkillValidateResponse,
+)
+
 __all__ = [
     "ConversationCreate",
     "ConversationUpdate",
@@ -45,5 +56,13 @@ __all__ = [
     "VerificationResultResponse",
     "RetryAttemptResponse",
     "ManualVerifyRequest",
+    "SkillCreateRequest",
+    "SkillUpdateRequest",
+    "SkillExecuteRequest",
+    "SkillResponse",
+    "SkillListResponse",
+    "SkillExecutionResponse",
+    "SkillDiscoveryResponse",
+    "SkillValidateResponse",
 ]
 

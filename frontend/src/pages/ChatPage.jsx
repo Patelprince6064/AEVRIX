@@ -4,7 +4,7 @@ import { ChatWindow } from '../components/Chat/ChatWindow';
 import DocumentPanel from '../components/Files/DocumentPanel';
 import { useConversations } from '../hooks/useConversations';
 
-export function ChatPage({ onNavigateMemory }) {
+export function ChatPage({ onNavigateMemory, onNavigateSkills }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => window.innerWidth >= 768);
   const [isDocumentPanelOpen, setIsDocumentPanelOpen] = useState(false);
   const { createNewChat } = useConversations();
@@ -32,6 +32,7 @@ export function ChatPage({ onNavigateMemory }) {
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         onNavigateMemory={onNavigateMemory}
+        onNavigateSkills={onNavigateSkills}
         onOpenDocuments={() => setIsDocumentPanelOpen(true)}
       />
       <ChatWindow

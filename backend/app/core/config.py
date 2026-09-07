@@ -191,6 +191,17 @@ class Settings(BaseSettings):
     PROJECT_MAX_DOCUMENTS: int = 50
     PROJECT_MAX_ENTITIES: int = 500
 
+    # Phase 16: Skills System & Capability Management
+    MAX_SKILLS_PER_USER: int = 50
+    MAX_SKILL_EXECUTIONS: int = 200
+    MAX_SKILL_DEPTH: int = 10
+    MAX_SKILL_CONCURRENT: int = 5
+    SKILL_EXECUTION_TIMEOUT: float = 600.0
+    SKILL_DISCOVERY_CONFIDENCE_THRESHOLD: float = 0.3
+    ENABLE_SKILL_DISCOVERY: bool = True
+    ENABLE_SKILL_AUTO_SELECT: bool = True
+    SKILL_AUDIT_LOG_RETENTION_DAYS: int = 90
+
     # Google OAuth
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: str = ""

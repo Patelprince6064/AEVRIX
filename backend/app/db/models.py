@@ -1635,3 +1635,74 @@ class UserFeedbackDB(Base):
     __table_args__ = (
         Index("idx_feedback_user_type", "user_id", "feedback_type"),
     )
+
+
+# ---------------------------------------------------------------------------
+# Phase 16: Skills System & Capability Management
+# ---------------------------------------------------------------------------
+
+class SkillDB(Base):
+    """Skill definition model - a reusable higher-level capability."""
+
+    __tablename__ = "skills"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    user_id = Column(String(36), nullable=True, index=True)  # NULL = system skill
+    name = Column(String(200), nullable=False)
+    slug = Column(String(200), nullable=False, index=True)
+    description = Column(Text, nullable=False, default="")
+    category = Column(String(50), nullable=False, default="general")
+    version = Column(String(20), nullable=False, default="1.0.0")
+    status = Column(String(20), nullable=False, default="active")  # active/disabled/draft
+    owner = Column(String(50), nullable=False, default="system")  # system/user
+    configuration = Column(Text, nullable=True, default="{}")  # JSON config
+    required_tools = Column(Text, nullable=True, default="[]")  # JSON array
+    required_agents = Column(Text, nullable=True, default="[]")  # JSON array
+    workflow_id = Column(String(36), nullable=True)  # optional linked workflow
+    permissions = Column(Text, nullable=True, default="{}")  # JSON permissions
+    input_schema = Column(Text, nullable=True, default="{}")  # JSON schema
+    output_schema = Column(Text, nullable=True, default="{}")  # JSON schema
+    metadata_json = Column(Text, nullable=True, default="{}")  # JSON metadata
+    is_system = Column(Boolean, nullable=False, default=False)
+    enabled = Column(Boolean, nullable=False, default=True)
+    max_depth = Column(Integer, nullable=False, default=3)
+    max_retries = Column(Integer, nullable=False, default=3)
+    timeout_seconds = Column(Float, nullable=False, default=300.0)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+    __table_args__ = (
+        Index("idx_skill_user_slug", "user_id", "slug", unique=True),
+        Index("idx_skill_category", "category"),
+    )
+
+
+class SkillExecutionDB(Base):
+    """Skill execution record - tracks each time a skill is run."""
+
+    __tablename__ = "skill_executions"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    skill_id = Column(String(36), nullable=False, index=True)
+    skill_version = Column(String(20), nullable=False, default="1.0.0")
+    user_id = Column(String(36), nullable=False, index=True)
+    status = Column(String(20), nullable=False, default="queued")  # queued/running/completed/failed/cancelled
+    input_data = Column(Text, nullable=True, default="{}")  # JSON input
+    output_data = Column(Text, nullable=True, default="{}")  # JSON output
+    error_message = Column(Text, nullable=True)
+    workflow_execution_id = Column(String(36), nullable=True)
+    current_step = Column(String(100), nullable=True)
+    total_steps = Column(Integer, nullable=False, default=0)
+    completed_steps = Column(Integer, nullable=False, default=0)
+    agent_calls = Column(Integer, nullable=False, default=0)
+    tool_calls = Column(Integer, nullable=False, default=0)
+    model_calls = Column(Integer, nullable=False, default=0)
+    duration_ms = Column(Float, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        Index("idx_skill_exec_user_status", "user_id", "status"),
+        Index("idx_skill_exec_skill", "skill_id"),
+    )

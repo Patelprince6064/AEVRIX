@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, X, BrainCircuit, FileText, LogOut } from 'lucide-react';
+import { Search, X, BrainCircuit, FileText, LogOut, Zap } from 'lucide-react';
 import { NewChatButton } from './NewChatButton';
 import { ConversationItem } from './ConversationItem';
 import { useConversations } from '../../hooks/useConversations';
@@ -7,7 +7,7 @@ import { groupConversationsByDate } from '../../utils/date';
 import { Modal } from '../common/Modal';
 import { useAuth } from '../../context/AuthContext';
 
-export function Sidebar({ isOpen, onClose, onNavigateMemory, onOpenDocuments }) {
+export function Sidebar({ isOpen, onClose, onNavigateMemory, onNavigateSkills, onOpenDocuments }) {
   const { user, logout } = useAuth();
   const {
     conversations,
@@ -175,6 +175,16 @@ export function Sidebar({ isOpen, onClose, onNavigateMemory, onOpenDocuments }) 
                     className="text-gray-500 hover:text-white transition-colors"
                   >
                     <BrainCircuit className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                {onNavigateSkills && (
+                  <button
+                    onClick={onNavigateSkills}
+                    title="Skills"
+                    id="sidebar-skills-link"
+                    className="text-gray-500 hover:text-white transition-colors"
+                  >
+                    <Zap className="w-3.5 h-3.5" />
                   </button>
                 )}
                 {logout && (

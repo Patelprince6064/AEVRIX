@@ -270,6 +270,59 @@ export const api = {
   deleteDocument: async (documentId) =>
     request(`/documents/${documentId}`, { method: 'DELETE' }),
 
+  // Phase 16: Skills API
+  listSkills: async (category = null, includeDisabled = false) => {
+    const params = new URLSearchParams();
+    if (category) params.set('category', category);
+    if (includeDisabled) params.set('include_disabled', 'true');
+    const qs = params.toString();
+    return request(`/skills${qs ? '?' + qs : ''}`);
+  },
+
+  getSkill: async (skillId) => request(`/skills/${skillId}`),
+
+  createSkill: async (skillData) =>
+    request('/skills', {
+      method: 'POST',
+      body: JSON.stringify(skillData),
+    }),
+
+  updateSkill: async (skillId, updates) =>
+    request(`/skills/${skillId}`, {
+      method: 'PUT',
+      body: JSON.stringify(updates),
+    }),
+
+  deleteSkill: async (skillId) =>
+    request(`/skills/${skillId}`, { method: 'DELETE' }),
+
+  enableSkill: async (skillId) =>
+    request(`/skills/${skillId}/enable`, { method: 'POST' }),
+
+  disableSkill: async (skillId) =>
+    request(`/skills/${skillId}/disable`, { method: 'POST' }),
+
+  executeSkill: async (skillId, input = {}, conversationId = null) =>
+    request(`/skills/${skillId}/execute`, {
+      method: 'POST',
+      body: JSON.stringify({ input, conversation_id: conversationId }),
+    }),
+
+  discoverSkills: async (requestText) =>
+    request('/skills/discover', {
+      method: 'POST',
+      body: JSON.stringify({ request: requestText }),
+    }),
+
+  validateSkill: async (skillData) =>
+    request('/skills/validate', {
+      method: 'POST',
+      body: JSON.stringify(skillData),
+    }),
+
+  initializeSystemSkills: async () =>
+    request('/skills/initialize-system', { method: 'POST' }),
+
   // Chat Streaming via Server-Sent Events (SSE) supporting Planning & Tool Events
   streamChat: async ({
     conversationId,

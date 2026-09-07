@@ -74,6 +74,23 @@ async def lifespan(app: FastAPI):
         auth_service = AuthService(session)
         await auth_service.initialize_roles()
 
+    # Initialize Phase 16 system skills
+    try:
+        from backend.app.skills.registry import get_skill_registry
+        from backend.app.skills.builtin.skills import get_builtin_skills
+        registry = get_skill_registry()
+        async with AsyncSessionLocal() as session:
+            for skill in get_builtin_skills():
+                existing = await registry.get_skill(skill.id, session)
+                if not existing:
+                    success, _, errors = await registry.register_skill(skill, session)
+                    if success:
+                        logger.info("Registered system skill: %s", skill.slug)
+                    else:
+                        logger.warning("Failed to register system skill %s: %s", skill.slug, errors)
+    except Exception as e:
+        logger.warning("System skills initialization skipped: %s", e)
+
     logger.info(f"AEVRIX Backend ready on {settings.APP_HOST}:{settings.APP_PORT} (Env: {settings.APP_ENV})")
     yield
     logger.info("AEVRIX Backend shutting down...")
