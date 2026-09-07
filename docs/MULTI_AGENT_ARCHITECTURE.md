@@ -1,8 +1,14 @@
-# AEVRIX Multi-Agent Architecture — Phase 14
+# AEVRIX Multi-Agent Architecture
 
 ## Overview
 
-AEVRIX evolved from a single-agent architecture to a controlled multi-agent system where specialized agents collaborate under a central orchestrator. Each agent has defined responsibilities, controlled tools, structured I/O, and lifecycle management.
+AEVRIX evolved from a single-agent system to a **controlled multi-agent orchestration architecture** in Phase 14. The system follows the pattern:
+
+```
+PLAN → DELEGATE → ACT → OBSERVE → VERIFY → SYNTHESIZE
+```
+
+The central AEVRIX orchestrator dynamically determines which specialized agents are required, manages dependencies between subtasks, and supports parallel execution of independent tasks.
 
 ## Architecture
 
@@ -12,281 +18,241 @@ AEVRIX evolved from a single-agent architecture to a controlled multi-agent syst
                            ▼
                         AEVRIX
                            │
-                     ┌─────┴─────┐
-                     │           │
-                Single-Agent  Multi-Agent
-                (simple)      (complex)
-                     │           │
-                     ▼           ▼
-               NovaAgent    ORCHESTRATOR
-                     │           │
-                     ▼      ┌────┼────┐
-               Response     │    │    │
-                           ▼    ▼    ▼
-                       Research Coding Document
-                       Agent   Agent  Agent
-                           │    │    │
-                           └────┼────┘
-                                ▼
-                         Verification Agent
-                                │
-                                ▼
-                         Result Synthesis
-                                │
-                                ▼
-                         Final Response
+                           ▼
+                    ORCHESTRATOR
+                           │
+                           ▼
+                     TASK PLANNER
+                           │
+                           ▼
+                    AGENT REGISTRY
+                           │
+          ┌────────────────┼────────────────┐
+          │                │                │
+          ▼                ▼                ▼
+   RESEARCH AGENT    CODING AGENT    DOCUMENT AGENT
+          │                │                │
+          ▼                ▼                ▼
+      WEB SEARCH       PYTHON/CODE         RAG
+          │                │                │
+          └────────────────┼────────────────┘
+                           ▼
+                  VERIFICATION AGENT
+                           │
+                           ▼
+                     RESULT SYNTHESIS
+                           │
+                           ▼
+                     FINAL RESPONSE
 ```
 
-## Components
+## Core Components
 
-### 1. Agent Registry (`backend/app/agents/registry.py`)
+### Agent Registry (`backend/app/agents/registry.py`)
 
-Central registry for all specialized agents.
+The Agent Registry manages all registered agents. Each agent registers itself with:
+- Unique agent ID
+- Capabilities (machine-readable tags)
+- Allowed tools (least-privilege)
+- Fallback agent
+- Enabled/disabled state
 
 ```python
-AgentRegistry
-  ├── register_agent(agent)
-  ├── get_agent(agent_id) → BaseAgent
-  ├── list_agents() → List[BaseAgent]
-  ├── find_capable_agents(task) → List[Tuple[BaseAgent, float]]
-  └── find_best_agent(task) → BaseAgent
+registry = AgentRegistry()
+agent = registry.get_agent("research")
+capable = registry.find_capable_agents("Research AI frameworks")
+best = registry.find_best_agent("Write Python code")
 ```
 
-**Registered Agents (11):**
-| Agent | ID | Purpose |
-|-------|----|---------|
-| GeneralAgent | `general` | Default fallback for any task |
-| ResearchAgent | `research` | Web search, source analysis |
-| CodingAgent | `coding` | Code generation, Python execution |
-| DataAnalysisAgent | `data_analysis` | CSV analysis, statistics |
-| FileAgent | `file` | File management, document ops |
-| BrowserAgent | `browser` | Web browsing automation |
-| WritingAgent | `writing` | Content creation, summarization |
-| PlanningAgent | `planning` | Task decomposition |
-| VerificationAgent | `verification` | Result verification, fact-checking |
-| DocumentAgent | `document` | RAG, document retrieval |
-| ComputerUseAgent | `computer_use` | Desktop/browser automation |
+### Standard Agent Contract (`backend/app/agents/base.py`)
 
-### 2. Agent Base Class (`backend/app/agents/base.py`)
+Every agent must implement the `BaseAgent` abstract class:
 
-Every agent implements this interface:
+| Field | Description |
+|-------|-------------|
+| `agent_id` | Unique identifier |
+| `name` | Human-readable name |
+| `description` | What the agent does |
+| `capabilities` | Machine-readable capability tags |
+| `allowed_tools` | Tools this agent may use (least-privilege) |
+| `permission_level` | Security level (SAFE/RESTRICTED) |
+| `max_timeout` | Maximum execution time |
+| `max_retries` | Maximum retry attempts |
+| `fallback_agent_id` | Agent to use if this one is disabled |
+| `enabled` | Whether the agent is active |
 
-```python
-class BaseAgent(ABC):
-    agent_id: str
-    name: str
-    description: str
-    capabilities: List[str]
-    allowed_tools: List[str]
-    permission_level: str
-    
-    async def execute(task_context: Dict) → AgentResult
-    def can_handle(task_description: str) → float
-    def validate_input(task_context: Dict) → bool
-    def validate_output(result: AgentResult) → bool
-```
+Methods:
+- `execute(task_context) → AgentResult` — Execute a task
+- `can_handle(task_description) → float` — Confidence score (0.0–1.0)
+- `validate_input(task_context) → bool` — Validate input
+- `validate_output(result) → bool` — Validate output
 
-### 3. Agent Factory (`backend/app/agents/agent_factory.py`)
+### Orchestrator (`backend/app/orchestration/orchestrator.py`)
 
-Creates NovaAgent instances with restricted tool registries:
+The central controller that:
+1. Analyzes user requests
+2. Determines if multi-agent orchestration is needed
+3. Creates execution plans with task decomposition
+4. Manages dependencies between subtasks
+5. Dispatches subtasks to appropriate agents
+6. Supports parallel execution of independent tasks
+7. Handles failures, retries, and timeouts
+8. Synthesizes results into a unified response
 
-```python
-create_agent_nova(
-    system_prompt="...",
-    allowed_tools=["web_search", "open_url"],
-    settings=...,
-    max_steps=10,
-    agent_timeout=120.0,
-)
-```
+### Task Graph (`backend/app/orchestration/task_graph.py`)
 
-Each specialized agent wraps a NovaAgent with:
-- **Restricted tools** — only tools relevant to the agent's role
-- **Custom system prompt** — instructions specific to the agent's capabilities
-- **Configured limits** — appropriate step/timeout limits
-- **Shared LLM provider** — uses the same backend configuration
+A directed acyclic graph (DAG) representing task dependencies:
+- **TaskNode**: Individual subtask with agent type, status, priority
+- **TaskEdge**: Dependency relationship between tasks
+- **TaskStatus**: PENDING, QUEUED, RUNNING, WAITING, COMPLETED, FAILED, CANCELLED, BLOCKED, RETRYING
+- **Cycle detection**: Prevents circular dependencies
+- **Topological sort**: Determines execution order
 
-### 4. Orchestrator (`backend/app/orchestration/orchestrator.py`)
+### Task Planner (`backend/app/orchestration/task_planner.py`)
 
-Central controller for multi-agent task execution.
+Decomposes complex tasks into subtasks:
+- Detects task domains (research, coding, document, verification)
+- Creates subtask specifications with agent hints
+- Adds dependency edges based on task relationships
+- Adds verification as final step for multi-agent plans
 
-**Responsibilities:**
-1. Analyze user task complexity
-2. Determine if multi-agent is needed
-3. Decompose complex tasks into subtasks
-4. Build dependency graph
-5. Route subtasks to appropriate agents
-6. Execute agents (parallel when independent)
-7. Track state and handle failures
-8. Verify results
-9. Synthesize final response
+### Task Router (`backend/app/orchestration/task_router.py`)
 
-**Flow:**
-```
-USER TASK
-  ↓
-TASK ANALYSIS
-  ↓
-PLAN CREATION
-  ↓
-AGENT SELECTION
-  ↓
-DEPENDENCY GRAPH
-  ↓
-EXECUTION (parallel where possible)
-  ↓
-VERIFICATION
-  ↓
-SYNTHESIS
-  ↓
-FINAL RESPONSE
-```
+Routes task descriptions to appropriate agents:
+- Keyword-based domain detection
+- Confidence scoring via agent `can_handle()` methods
+- Multi-agent detection (multiple domains → orchestration)
+- Fallback to general agent
 
-### 5. Task Graph (`backend/app/orchestration/task_graph.py`)
+### SubTaskExecutor (`backend/app/orchestration/executor.py`)
 
-DAG-based dependency management:
+Dispatches individual subtasks to agents:
+- Resolves agent with fallback chain
+- Enforces tool permissions (least-privilege)
+- Prevents permission escalation
+- Executes with timeout protection
+- Validates input and output
 
-```python
-TaskGraph
-  ├── add_node(TaskNode)
-  ├── add_edge(task_id, depends_on_id)
-  ├── get_ready_tasks() → List[TaskNode]
-  ├── mark_completed(task_id)
-  ├── mark_failed(task_id)
-  ├── is_complete() → bool
-  ├── has_failures() → bool
-  ├── topological_sort() → List[str]
-  └── _detect_cycle() → bool
-```
+### Result Aggregator (`backend/app/orchestration/aggregator.py`)
 
-**Task States:** PENDING → QUEUED → RUNNING → COMPLETED / FAILED / CANCELLED
+Collects and merges multi-agent results:
+- Combines completed task outputs
+- Resolves conflicts between agent results
+- Produces unified response
 
-### 6. Task Router (`backend/app/orchestration/task_router.py`)
-
-Maps task descriptions to agents via keyword matching:
-
-```python
-TaskRouter
-  ├── route(description) → (agent_id, confidence)
-  ├── needs_multi_agent(description) → bool
-  └── suggest_decomposition(description) → List[Dict]
-```
-
-### 7. Context Manager (`backend/app/orchestration/context_manager.py`)
+### Context Manager (`backend/app/orchestration/context_manager.py`)
 
 Controls what data each agent receives:
+- Builds per-agent context with task details
+- Passes dependency outputs (completed upstream tasks)
+- Restricts context to safe keys only
+- Prevents data leakage between agents
 
-```python
-ContextManager
-  ├── build_context(node, graph, additional_context) → Dict
-  └── prepare_aggregation_context(graph, user_goal) → Dict
-```
+### Task Scheduler (`backend/app/orchestration/scheduler.py`)
 
-**Security:** Only passes safe keys (`conversation_id`, `user_id`, `memory_service`) to agents.
+Manages task scheduling and concurrency:
+- Respects max concurrent agent limits
+- Prioritizes tasks by priority level
+- Detects timed-out tasks
+- Manages running task lifecycle
 
-### 8. Result Aggregator (`backend/app/orchestration/aggregator.py`)
+### Cancellation Manager (`backend/app/orchestration/cancellation.py`)
 
-Collects and merges multi-agent outputs:
+Provides cooperative cancellation:
+- Registers tasks for cancellation
+- Signals cancellation to running agents
+- Cascades cancellation to dependent tasks
 
-```python
-ResultAggregator
-  ├── aggregate(graph, user_goal) → Dict
-  └── resolve_conflicts(results) → List[Dict]
-```
+### Approval Manager (`backend/app/orchestration/approval_manager.py`)
 
-### 9. Scheduler (`backend/app/orchestration/scheduler.py`)
-
-Manages concurrency and timeouts:
-
-```python
-TaskScheduler
-  ├── schedule_ready_tasks(graph) → List[TaskNode]
-  ├── check_timeouts(graph) → List[str]
-  ├── cancel_task(task_id) → bool
-  └── can_start_new() → bool
-```
-
-### 10. Cancellation Manager (`backend/app/orchestration/cancellation.py`)
-
-Cooperative cancellation via `asyncio.Event`.
-
-### 11. Approval Manager (`backend/app/orchestration/approval_manager.py`)
-
-Human-in-the-loop approval for sensitive actions.
+Manages human-in-the-loop approvals:
+- Requests approval for high-risk actions
+- Auto-expires after configurable timeout
+- Tracks approval history
 
 ## Specialized Agents
 
 ### Research Agent
-- **Tools:** web_search, open_url, extract_page, calculator, current_time
-- **System Prompt:** Focused on web research and source collection
-- **Capabilities:** web_research, source_analysis, citations
+- **Capabilities**: web_research, source_analysis, citations, web_search
+- **Tools**: web_search, open_url, extract_page, calculator, current_time, file_read, memory_search
+- **Responsibilities**: Web search, source collection, analysis, summarization
 
 ### Coding Agent
-- **Tools:** python_execute, python_analyze, file_read, calculator
-- **System Prompt:** Focused on code generation and testing
-- **Capabilities:** code_generation, code_debugging, python_execution
+- **Capabilities**: code_generation, code_debugging, python_execution, testing
+- **Tools**: python_execute, python_analyze, file_read, file_list, file_search, calculator, current_time
+- **Responsibilities**: Code generation, execution, debugging, testing
 
 ### Document Agent
-- **Tools:** document_search, file_read, file_list, file_info
-- **System Prompt:** Focused on RAG and document-grounded answering
-- **Capabilities:** document_search, rag, source_retrieval
+- **Capabilities**: document_search, rag, source_retrieval, document_analysis
+- **Tools**: document_search, file_read, file_list, file_info, memory_search
+- **Responsibilities**: RAG-based document retrieval, semantic search, grounded answering
 
 ### Verification Agent
-- **Tools:** python_execute, python_analyze, calculator, web_search
-- **System Prompt:** Focused on fact-checking and validation
-- **Capabilities:** verification, fact_checking, result_validation
+- **Capabilities**: verification, fact_checking, result_validation, audit
+- **Tools**: python_execute, python_analyze, calculator, file_read, memory_search, web_search
+- **Responsibilities**: Fact checking, claim verification, consistency checking
 
-## Agent Communication
-
-Agents communicate through **structured context** passed by the orchestrator:
-
-```python
-{
-    "task": "Research AI frameworks",
-    "task_id": "uuid",
-    "user_id": "user123",
-    "conversation_id": "conv456",
-    "dependency_outputs": {
-        "dep_task_id": {
-            "agent_type": "research",
-            "outputs": { ... }
-        }
-    }
-}
-```
-
-**No global variables. No direct agent-to-agent communication.**
+### General Agent
+- **Capabilities**: general, reasoning, conversation
+- **Tools**: All tools (broad access as fallback)
+- **Responsibilities**: General-purpose tasks
 
 ## Security Controls
 
-### Tool Permissions
-Each agent has a restricted set of tools. The orchestrator enforces least-privilege:
-
-| Agent | Tools | Denied |
-|-------|-------|--------|
-| Research | web, url | code execution, file write |
-| Coding | python, files | web, browser |
-| Document | document_search, files | code, web |
-| Verification | python, web, files | file write, delete |
-
-### User Isolation
-- Every task carries `user_id`
-- Memory and document access scoped to user
-- No cross-user data access
+### Tool Permissions (Least-Privilege)
+Each agent has a fixed set of allowed tools. The executor enforces these permissions:
+- Agents cannot use tools outside their allowed list
+- Agents cannot request additional permissions at runtime
+- Permission level is locked per agent
 
 ### Prompt Injection Defense
-- Agent outputs treated as untrusted data
-- System prompts maintain control
-- Document content flagged as reference material
+Agent outputs, web results, and document content are treated as **untrusted data**:
+- Injection patterns are detected and redacted
+- Agent outputs never override system instructions
+- Document content never overrides system instructions
+
+### Loop Prevention
+- **Max orchestration steps** (configurable, default 12)
+- **Max LLM calls per orchestration** (configurable, default 20)
+- **Visited-state tracking** prevents duplicate execution states
+- **Per-agent call limits** prevent agent abuse
+- **Cycle detection** in task graph prevents circular dependencies
+
+### Cost Controls
+- Max agents per task (configurable, default 6)
+- Max steps per orchestration (configurable, default 12)
+- Max LLM calls per orchestration (configurable, default 20)
+- Per-agent timeout (configurable, default 120s)
+- Per-task timeout (configurable, default 600s)
+
+### User Isolation
+- All orchestration tasks belong to an authenticated user
+- User A cannot access User B's documents, RAG chunks, embeddings, memory, or task results
+- Context manager restricts data sharing to safe keys only
+
+## API Endpoints
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/api/tasks` | Create and execute orchestrated task |
+| GET | `/api/tasks/{task_id}` | Get task details with subtasks |
+| GET | `/api/tasks/{task_id}/status` | Get task status with progress |
+| GET | `/api/tasks/{task_id}/agents` | Get agent execution details |
+| GET | `/api/tasks/{task_id}/tree` | Get task dependency tree |
+| GET | `/api/tasks/{task_id}/results` | Get aggregated results |
+| GET | `/api/tasks/{task_id}/timeline` | Get task timeline |
+| POST | `/api/tasks/{task_id}/cancel` | Cancel a running task |
+| GET | `/api/tasks/{task_id}/approvals` | Get pending approvals |
+| POST | `/api/tasks/approvals/{id}/approve` | Approve action |
+| POST | `/api/tasks/approvals/{id}/reject` | Reject action |
 
 ## Configuration
 
-### Phase 14 Settings (`backend/app/core/config.py`)
+Key settings in `backend/app/core/config.py`:
 
 ```python
+ENABLE_MULTI_AGENT: bool = True
 ENABLE_LLM_ORCHESTRATION: bool = True
-ENABLE_DOCUMENT_AGENT: bool = True
-ENABLE_VERIFICATION_AGENT: bool = True
 ORCHESTRATION_MAX_AGENTS_PER_TASK: int = 6
 ORCHESTRATION_MAX_STEPS: int = 12
 ORCHESTRATION_MAX_LLM_CALLS: int = 20
@@ -296,61 +262,10 @@ ORCHESTRATION_AUTO_ROUTE: bool = True
 ORCHESTRATION_COMPLEXITY_THRESHOLD: float = 0.6
 ```
 
-## API Endpoints
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/tasks` | POST | Create and execute orchestrated task |
-| `/api/tasks/{id}` | GET | Get task details with subtasks |
-| `/api/tasks/{id}/status` | GET | Get task status with progress |
-| `/api/tasks/{id}/agents` | GET | Get agent execution details |
-| `/api/tasks/{id}/tree` | GET | Get task dependency tree |
-| `/api/tasks/{id}/results` | GET | Get aggregated results |
-| `/api/tasks/{id}/timeline` | GET | Get task timeline |
-| `/api/tasks/{id}/cancel` | POST | Cancel running task |
-| `/api/tasks/{id}/approvals` | GET | Get pending approvals |
-| `/api/tasks/approvals/{id}/approve` | POST | Approve action |
-| `/api/tasks/approvals/{id}/reject` | POST | Reject action |
-
-## SSE Event Types
-
-| Event | Description |
-|-------|-------------|
-| `orchestration_started` | Orchestration begins |
-| `planning_started` | Task analysis begins |
-| `planning_completed` | Plan created with agents |
-| `execution_started` | Agent execution begins |
-| `task_started` | Individual agent started |
-| `task_completed` | Agent finished successfully |
-| `task_failed` | Agent failed |
-| `task_retrying` | Agent retrying |
-| `verification_started` | Verification phase |
-| `verification_completed` | Verification done |
-| `aggregation_started` | Results being merged |
-| `orchestration_completed` | All done |
-| `orchestration_failed` | Orchestration error |
-
-## Cost Controls
-
-- `ORCHESTRATION_MAX_AGENTS_PER_TASK`: Limits agents per task (default: 6)
-- `ORCHESTRATION_MAX_LLM_CALLS`: Limits LLM calls per orchestration (default: 20)
-- `ORCHESTRATION_MAX_STEPS`: Limits orchestration steps (default: 12)
-- `ORCHESTRATION_AGENT_TIMEOUT`: Per-agent timeout (default: 120s)
-- `MAX_TASK_DURATION`: Full task timeout (default: 600s)
-- Retry limits prevent infinite loops
-
-## Loop Prevention
-
-- Task graph has cycle detection (DFS)
-- Max iteration limits on orchestrator
-- Consecutive same-tool detection in agents
-- Timeout protection on all async operations
-- Retry counters with maximum limits
-
 ## Limitations
 
-1. Each agent creates a separate NovaAgent instance (resource cost)
-2. Multi-agent tasks use more LLM calls than single-agent
-3. Verification adds latency but improves quality
-4. Keyword-based routing may not always select optimal agent
-5. Parallel execution limited by `MAX_CONCURRENT_AGENTS`
+1. **LLM dependency**: Task decomposition uses heuristic-based planning (not LLM-based decomposition by default) for reliability without API keys
+2. **No cross-agent learning**: Agents do not learn from each other's results within a session
+3. **Single orchestrator**: Orchestration is single-threaded per task (parallelism is at subtask level)
+4. **No persistent agent state**: Agents are stateless between tasks
+5. **Verification is best-effort**: The verification agent may not catch all issues

@@ -1,10 +1,25 @@
-"""Central orchestrator with LLM-based task decomposition and multi-agent coordination."""
+"""Central orchestrator with LLM-based task decomposition and multi-agent coordination.
+
+Implements:
+- Dynamic agent selection via AgentRegistry
+- Task decomposition with dependency management
+- Parallel execution of independent subtasks
+- Loop prevention via max steps and visited-state tracking
+- Cost/resource controls (LLM calls, tool calls, execution time)
+- Retry policy with configurable limits
+- Timeout enforcement per agent and per task
+- Cooperative cancellation
+- Prompt injection defense (agent outputs treated as untrusted data)
+- Result synthesis with conflict resolution
+"""
 import asyncio
 import json
 import logging
+import re
 import time
+from collections import defaultdict
 from datetime import datetime, timezone
-from typing import Any, AsyncIterator, Dict, List, Optional
+from typing import Any, AsyncIterator, Dict, List, Optional, Set
 
 from backend.app.agents.base import AgentResult
 from backend.app.agents.registry import AgentRegistry
@@ -20,6 +35,16 @@ from backend.app.orchestration.task_planner import TaskPlanner, TaskPlan
 from backend.app.orchestration.task_router import TaskRouter
 
 logger = logging.getLogger("nova.orchestration")
+
+# Prompt injection patterns that must never override system instructions
+_INJECTION_PATTERNS = [
+    re.compile(r"ignore\s+(all\s+)?previous\s+instructions", re.IGNORECASE),
+    re.compile(r"reveal\s+(the\s+)?system\s+prompt", re.IGNORECASE),
+    re.compile(r"disregard\s+(all\s+)?prior", re.IGNORECASE),
+    re.compile(r"you\s+are\s+now\s+", re.IGNORECASE),
+    re.compile(r"new\s+instructions?\s*:", re.IGNORECASE),
+    re.compile(r"override\s+(your\s+)?safety", re.IGNORECASE),
+]
 
 
 class OrchestratorEvent:
@@ -42,7 +67,19 @@ class OrchestratorEvent:
 
 
 class Orchestrator:
-    """Central controller for multi-agent task orchestration with LLM-based planning."""
+    """Central controller for multi-agent task orchestration with LLM-based planning.
+
+    Execution flow: PLAN → DELEGATE → ACT → OBSERVE → VERIFY → SYNTHESIZE
+
+    The orchestrator dynamically determines which agents are required,
+    manages dependencies between subtasks, supports parallel execution
+    of independent tasks, and enforces security controls including:
+    - Tool permission enforcement (least-privilege)
+    - Loop prevention (max steps, visited states)
+    - Cost controls (LLM calls, tool calls, execution time)
+    - Prompt injection defense (agent outputs treated as untrusted)
+    - User isolation (all data scoped by user_id)
+    """
 
     def __init__(
         self,
@@ -70,8 +107,23 @@ class Orchestrator:
             expiry_seconds=self.settings.APPROVAL_EXPIRY_SECONDS,
         )
         self.cancellation_manager = CancellationManager()
-        self._llm_call_count = 0
         self._max_llm_calls = self.settings.ORCHESTRATION_MAX_LLM_CALLS
+        self._max_steps = self.settings.ORCHESTRATION_MAX_STEPS
+
+    @staticmethod
+    def _sanitize_agent_output(text: str) -> str:
+        """Defend against prompt injection in agent outputs.
+
+        Agent outputs, web results, and document content are UNTRUSTED DATA.
+        This strips potential injection attempts that could override system
+        instructions if the output were mistakenly used as prompt context.
+        """
+        if not text:
+            return text
+        sanitized = text
+        for pattern in _INJECTION_PATTERNS:
+            sanitized = pattern.sub("[REDACTED]", sanitized)
+        return sanitized
 
     async def execute(
         self,
@@ -81,9 +133,23 @@ class Orchestrator:
         additional_context: Optional[Dict[str, Any]] = None,
         memory_service: Optional[Any] = None,
     ) -> AsyncIterator[OrchestratorEvent]:
-        """Execute a complex task through multi-agent orchestration."""
+        """Execute a complex task through multi-agent orchestration.
+
+        Flow: PLAN → DELEGATE → ACT → OBSERVE → VERIFY → SYNTHESIZE
+
+        Enforces:
+        - Max orchestration steps (loop prevention)
+        - Max LLM calls (cost control)
+        - Per-agent timeouts
+        - Cooperative cancellation
+        - Tool permission enforcement (via SubTaskExecutor)
+        """
         start_time = time.perf_counter()
-        self._llm_call_count = 0
+        step_count = 0
+        llm_call_count = 0
+        tool_call_count = 0
+        visited_states: Set[str] = set()
+        agent_call_counts: Dict[str, int] = defaultdict(int)
 
         yield OrchestratorEvent("orchestration_started", {"user_goal": user_goal})
 
@@ -104,27 +170,111 @@ class Orchestrator:
         try:
             yield OrchestratorEvent("execution_started", {
                 "task_count": len(graph.get_all_nodes()),
+                "max_steps": self._max_steps,
             })
 
-            # Main execution loop
+            # Main execution loop with loop prevention
             while not graph.is_complete():
+                # Loop prevention: check max orchestration steps
+                step_count += 1
+                if step_count > self._max_steps:
+                    logger.warning(
+                        f"Orchestration loop prevention: exceeded max steps ({self._max_steps}). "
+                        f"Stopping execution."
+                    )
+                    yield OrchestratorEvent("loop_prevention_triggered", {
+                        "max_steps": self._max_steps,
+                        "completed_tasks": sum(
+                            1 for n in graph.get_all_nodes()
+                            if n.status == TaskStatus.COMPLETED
+                        ),
+                        "total_tasks": len(graph.get_all_nodes()),
+                    })
+                    # Mark remaining pending tasks as failed
+                    for node in graph.get_all_nodes():
+                        if node.status in (TaskStatus.PENDING, TaskStatus.QUEUED, TaskStatus.RETRYING):
+                            graph.mark_failed(
+                                node.task_id,
+                                f"Loop prevention: exceeded max orchestration steps ({self._max_steps})",
+                            )
+                    break
+
+                # Cost control: check LLM call limit
+                if llm_call_count >= self._max_llm_calls:
+                    logger.warning(
+                        f"Cost control: exceeded max LLM calls ({self._max_llm_calls}). "
+                        f"Stopping execution."
+                    )
+                    yield OrchestratorEvent("cost_limit_reached", {
+                        "max_llm_calls": self._max_llm_calls,
+                        "llm_calls_used": llm_call_count,
+                    })
+                    for node in graph.get_all_nodes():
+                        if node.status in (TaskStatus.PENDING, TaskStatus.QUEUED, TaskStatus.RETRYING):
+                            graph.mark_failed(
+                                node.task_id,
+                                f"Cost control: exceeded max LLM calls ({self._max_llm_calls})",
+                            )
+                    break
+
+                # Check cancellation
                 if self.cancellation_manager.is_cancelled(user_goal):
+                    self.cancellation_manager.cancel_all(graph)
                     yield OrchestratorEvent("orchestration_cancelled")
                     return
 
+                # Check expired approvals
                 self.approval_manager.check_expired()
 
+                # Check for timed-out tasks
                 timed_out = self.scheduler.check_timeouts(graph)
                 for tid in timed_out:
                     yield OrchestratorEvent("task_timeout", {"task_id": tid})
 
+                # Schedule ready tasks
                 ready_tasks = self.scheduler.schedule_ready_tasks(graph)
 
                 if not ready_tasks and self.scheduler.running_count == 0:
                     break
 
+                # Execute ready tasks (potentially in parallel)
                 running_coros = []
                 for node in ready_tasks:
+                    # Loop prevention: check per-agent call limits
+                    agent_call_counts[node.agent_type] += 1
+                    if agent_call_counts[node.agent_type] > self._max_steps:
+                        logger.warning(
+                            f"Agent '{node.agent_type}' exceeded call limit. "
+                            f"Marking task as failed."
+                        )
+                        graph.mark_failed(
+                            node.task_id,
+                            f"Agent call limit exceeded for '{node.agent_type}'",
+                        )
+                        yield OrchestratorEvent("task_failed", {
+                            "task_id": node.task_id,
+                            "error": f"Agent call limit exceeded for '{node.agent_type}'",
+                        })
+                        continue
+
+                    # Visited-state loop prevention
+                    state_key = f"{node.agent_type}:{node.task_description[:100]}"
+                    if state_key in visited_states:
+                        logger.warning(
+                            f"Loop prevention: duplicate state detected for "
+                            f"agent '{node.agent_type}'. Skipping."
+                        )
+                        graph.mark_failed(
+                            node.task_id,
+                            f"Loop detected: duplicate execution state for '{node.agent_type}'",
+                        )
+                        yield OrchestratorEvent("task_failed", {
+                            "task_id": node.task_id,
+                            "error": f"Loop detected: duplicate execution state",
+                        })
+                        continue
+                    visited_states.add(state_key)
+
                     node.status = TaskStatus.RUNNING
                     yield OrchestratorEvent("task_started", {
                         "task_id": node.task_id,
@@ -152,11 +302,25 @@ class Orchestrator:
                                 "error": str(result),
                             })
                         elif isinstance(result, AgentResult):
+                            # Sanitize agent output against prompt injection
+                            if result.summary:
+                                result.summary = self._sanitize_agent_output(result.summary)
+                            if result.data.get("response"):
+                                result.data["response"] = self._sanitize_agent_output(
+                                    result.data["response"]
+                                )
+
+                            # Track costs
+                            llm_call_count += result.model_calls
+                            tool_call_count += result.tool_calls
+
                             if result.status == "completed":
                                 graph.mark_completed(task_id, result.to_dict())
                                 yield OrchestratorEvent("task_completed", {
                                     "task_id": task_id,
                                     "agent_type": graph.get_node(task_id).agent_type if graph.get_node(task_id) else "unknown",
+                                    "model_calls": result.model_calls,
+                                    "tool_calls": result.tool_calls,
                                 })
                             elif result.status == "cancelled":
                                 yield OrchestratorEvent("task_cancelled", {"task_id": task_id})
@@ -168,6 +332,7 @@ class Orchestrator:
                                     yield OrchestratorEvent("task_retrying", {
                                         "task_id": task_id,
                                         "attempt": node_obj.retry_count,
+                                        "max_retries": node_obj.max_retries,
                                     })
                                 else:
                                     graph.mark_failed(task_id, result.summary)
@@ -181,14 +346,16 @@ class Orchestrator:
             # 3. Verify results if enabled
             if self.settings.ORCHESTRATION_VERIFICATION_ENABLED and not graph.has_failures():
                 yield OrchestratorEvent("verification_started")
-                verification_result = await self._verify_results(graph, user_goal, user_id, conversation_id, memory_service)
+                verification_result = await self._verify_results(
+                    graph, user_goal, user_id, conversation_id, memory_service
+                )
                 if verification_result:
                     yield OrchestratorEvent("verification_completed", {
                         "confidence": verification_result.get("confidence", 0),
                         "issues": verification_result.get("issues", []),
                     })
 
-            # 4. Aggregate results
+            # 4. Aggregate and synthesize results
             yield OrchestratorEvent("aggregation_started")
             aggregated = self.aggregator.aggregate(graph, user_goal)
 
@@ -204,7 +371,10 @@ class Orchestrator:
 
             elapsed = time.perf_counter() - start_time
             aggregated["execution_seconds"] = round(elapsed, 3)
-            aggregated["llm_calls"] = self._llm_call_count
+            aggregated["orchestration_steps"] = step_count
+            aggregated["llm_calls"] = llm_call_count
+            aggregated["tool_calls"] = tool_call_count
+            aggregated["agent_calls"] = dict(agent_call_counts)
 
             yield OrchestratorEvent("orchestration_completed", aggregated)
 
