@@ -20,6 +20,7 @@
 | File Processing | PASS | Phase 5 |
 | RAG | PASS | Phase 6 |
 | User Isolation | PASS | Phase 6 |
+| Browser Automation | PASS | Phase 18 |
 | Multi-Agent | PASS | Phase 14 |
 | Workflow Engine | PASS | Phase 15 |
 
@@ -83,3 +84,28 @@
 - **Frontend**: Stats panel, audit log, forget UI, new category tabs
 - **API**: 11 endpoints including forget, audit, stats
 - **Tests**: 64 passing tests (29 new Phase 17 + 35 existing)
+
+## Controlled Browser Agent (Phase 18)
+
+- **Playwright-based**: Real browser automation with Chromium via Playwright async API
+- **Session Management**: Create, list, close sessions scoped by user_id
+- **Browser Actions**: Navigate, click, type, select, scroll, back, forward, reload, wait, screenshot, download
+- **Page Observation**: Extract text, interactive elements, detect CAPTCHAs
+- **SSRF Protection**: Blocks localhost, private IPs, cloud metadata, custom domains
+- **Dangerous Scheme Blocking**: Blocks javascript, file, data, vbscript, ftp
+- **Prompt Injection Detection**: 8 attack patterns detected in page content
+- **LLM Sanitization**: Script tag removal, length limiting before LLM processing
+- **Download Security**: Blocks .exe, .bat, .cmd, .ps1, .sh, .msi, .dll, .vbs
+- **Sensitive Action Approval**: Submit/purchase/payment/delete actions require explicit user approval
+- **CAPTCHA Detection**: Stops at CAPTCHAs — never attempts to bypass
+- **User Isolation**: All sessions and actions scoped by user_id
+- **Audit Logging**: Full trail of all browser actions per session
+- **Database Tables**: browser_sessions, browser_audit_log
+- **Skills Integration**: browser-interaction skill with BROWSER category
+- **Workflow Integration**: Browser actions available as TOOL steps
+- **Agent Integration**: Browser agent registered, action executor routes to BrowserService
+- **SSE Streaming**: Goal execution with real-time events
+- **Frontend**: Browser page with session management, URL bar, action log, screenshots, approval UI
+- **API**: 20 endpoints for session CRUD, browser actions, approvals, goal execution
+- **Config**: BROWSER_ENABLED, BROWSER_HEADLESS, timeouts, limits, domain filtering
+- **Tests**: 55 passing tests (14 URL validation, 6 download security, 8 prompt injection, 3 sanitization, 5 session state, 2 action model, 8 approval, 2 observer, 7 API integration)

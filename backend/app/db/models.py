@@ -1732,3 +1732,57 @@ class SkillExecutionDB(Base):
         Index("idx_skill_exec_user_status", "user_id", "status"),
         Index("idx_skill_exec_skill", "skill_id"),
     )
+
+
+# ─── Phase 18: Browser Agent ────────────────────────────────────────────────
+
+class BrowserSessionDB(Base):
+    """Persistent browser session record."""
+    __tablename__ = "browser_sessions"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    user_id = Column(String(36), nullable=False, index=True)
+    status = Column(String(20), nullable=False, default="created")
+    current_url = Column(Text, nullable=True, default="")
+    current_title = Column(Text, nullable=True, default="")
+    action_count = Column(Integer, nullable=False, default=0)
+    navigation_count = Column(Integer, nullable=False, default=0)
+    screenshot_count = Column(Integer, nullable=False, default=0)
+    download_count = Column(Integer, nullable=False, default=0)
+    actions_json = Column(Text, nullable=True, default="[]")
+    error = Column(Text, nullable=True)
+    metadata_json = Column(Text, nullable=True, default="{}")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    last_activity_at = Column(DateTime(timezone=True), nullable=True)
+    ended_at = Column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        Index("idx_browser_session_user", "user_id"),
+        Index("idx_browser_session_status", "status"),
+    )
+
+
+class BrowserAuditLogDB(Base):
+    """Browser action audit log."""
+    __tablename__ = "browser_audit_log"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    session_id = Column(String(36), nullable=False, index=True)
+    user_id = Column(String(36), nullable=False, index=True)
+    action_type = Column(String(50), nullable=False)
+    target = Column(Text, nullable=True, default="")
+    url = Column(Text, nullable=True)
+    status = Column(String(20), nullable=False)
+    risk_level = Column(String(20), nullable=True, default="read_only")
+    requires_approval = Column(Boolean, nullable=False, default=False)
+    approval_status = Column(String(20), nullable=True)
+    duration_ms = Column(Float, nullable=True)
+    error = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    __table_args__ = (
+        Index("idx_browser_audit_session", "session_id"),
+        Index("idx_browser_audit_user", "user_id"),
+        Index("idx_browser_audit_action", "action_type"),
+    )

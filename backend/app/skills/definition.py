@@ -14,6 +14,7 @@ class SkillCategory(str, Enum):
     DATA_ANALYSIS = "data_analysis"
     WRITING = "writing"
     VERIFICATION = "verification"
+    BROWSER = "browser"
     PRODUCTIVITY = "productivity"
     GENERAL = "general"
 

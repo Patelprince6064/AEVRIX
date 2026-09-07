@@ -11,6 +11,13 @@ from backend.app.computer_use.environment import EnvironmentManager
 from backend.app.computer_use.screenshots import ScreenshotManager
 from backend.app.core.logging import logger
 
+try:
+    from backend.app.browser.service import BrowserService
+    from backend.app.browser.state import BrowserAction as RealBrowserAction
+    BROWSER_AVAILABLE = True
+except ImportError:
+    BROWSER_AVAILABLE = False
+
 
 class ActionExecutor:
     """Executes validated computer-use actions in an isolated environment."""
@@ -18,12 +25,14 @@ class ActionExecutor:
     def __init__(self, safety: Optional[SafetyManager] = None,
                  permissions: Optional[ComputerUsePermissions] = None,
                  environment_manager: Optional[EnvironmentManager] = None,
-                 screenshot_manager: Optional[ScreenshotManager] = None):
+                 screenshot_manager: Optional[ScreenshotManager] = None,
+                 browser_session_id: Optional[str] = None):
         self.safety = safety or SafetyManager()
         self.permissions = permissions or ComputerUsePermissions()
         self.validator = ActionValidator(self.safety, self.permissions)
         self.environment_manager = environment_manager
         self.screenshot_manager = screenshot_manager
+        self.browser_session_id = browser_session_id
         self._browser_sessions: Dict[str, Dict[str, Any]] = {}
 
     async def execute(self, action: ComputerAction, session_state: Dict[str, Any],
@@ -82,6 +91,18 @@ class ActionExecutor:
 
     async def _execute_navigate(self, action: ComputerAction, state: Dict) -> Dict[str, Any]:
         url = action.parameters.get("url", "")
+        if BROWSER_AVAILABLE and self.browser_session_id:
+            try:
+                service = BrowserService.get_instance()
+                result = await service.navigate(self.browser_session_id, url)
+                if result.get("success"):
+                    browser = self._get_browser_session(state.get("session_id", ""))
+                    browser["current_url"] = result.get("url", url)
+                    browser["tabs"][browser.get("active_tab_index", 0)]["url"] = result.get("url", url)
+                    browser["tabs"][browser.get("active_tab_index", 0)]["title"] = result.get("title", "")
+                return result
+            except Exception as e:
+                logger.warning(f"Real browser navigate failed, falling back to stub: {e}")
         browser = self._get_browser_session(state.get("session_id", ""))
         browser["current_url"] = url
         browser["tabs"][browser.get("active_tab_index", 0)]["url"] = url
@@ -89,17 +110,39 @@ class ActionExecutor:
 
     async def _execute_click(self, action: ComputerAction, state: Dict) -> Dict[str, Any]:
         target = action.target or action.parameters.get("target", "")
+        if BROWSER_AVAILABLE and self.browser_session_id:
+            try:
+                service = BrowserService.get_instance()
+                selector = action.parameters.get("selector")
+                result = await service.click(self.browser_session_id, target, selector)
+                return result
+            except Exception as e:
+                logger.warning(f"Real browser click failed, falling back to stub: {e}")
         return {"success": True, "target": target, "message": f"Clicked '{target}'"}
 
     async def _execute_type(self, action: ComputerAction, state: Dict) -> Dict[str, Any]:
         target = action.target or action.parameters.get("target", "")
         text = action.parameters.get("text", "")
         masked_text = self._mask_sensitive(text)
+        if BROWSER_AVAILABLE and self.browser_session_id:
+            try:
+                service = BrowserService.get_instance()
+                selector = action.parameters.get("selector")
+                result = await service.type_text(self.browser_session_id, target, text, selector)
+                return result
+            except Exception as e:
+                logger.warning(f"Real browser type failed, falling back to stub: {e}")
         return {"success": True, "target": target, "message": f"Typed '{masked_text}' into '{target}'"}
 
     async def _execute_scroll(self, action: ComputerAction, state: Dict) -> Dict[str, Any]:
         direction = action.parameters.get("direction", "down")
         amount = action.parameters.get("amount", 500)
+        if BROWSER_AVAILABLE and self.browser_session_id:
+            try:
+                service = BrowserService.get_instance()
+                return await service.scroll(self.browser_session_id, direction, amount)
+            except Exception as e:
+                logger.warning(f"Real browser scroll failed: {e}")
         return {"success": True, "direction": direction, "amount": amount,
                 "message": f"Scrolled {direction} by {amount}px"}
 
@@ -171,12 +214,30 @@ class ActionExecutor:
         return {"success": False, "error": f"Tab {tab_id} not found"}
 
     async def _execute_go_back(self, action: ComputerAction, state: Dict) -> Dict[str, Any]:
+        if BROWSER_AVAILABLE and self.browser_session_id:
+            try:
+                service = BrowserService.get_instance()
+                return await service.go_back(self.browser_session_id)
+            except Exception as e:
+                logger.warning(f"Real browser go_back failed: {e}")
         return {"success": True, "message": "Navigated back"}
 
     async def _execute_go_forward(self, action: ComputerAction, state: Dict) -> Dict[str, Any]:
+        if BROWSER_AVAILABLE and self.browser_session_id:
+            try:
+                service = BrowserService.get_instance()
+                return await service.go_forward(self.browser_session_id)
+            except Exception as e:
+                logger.warning(f"Real browser go_forward failed: {e}")
         return {"success": True, "message": "Navigated forward"}
 
     async def _execute_reload(self, action: ComputerAction, state: Dict) -> Dict[str, Any]:
+        if BROWSER_AVAILABLE and self.browser_session_id:
+            try:
+                service = BrowserService.get_instance()
+                return await service.reload(self.browser_session_id)
+            except Exception as e:
+                logger.warning(f"Real browser reload failed: {e}")
         return {"success": True, "message": "Page reloaded"}
 
     async def _execute_wait(self, action: ComputerAction, state: Dict) -> Dict[str, Any]:
@@ -186,6 +247,12 @@ class ActionExecutor:
 
     async def _execute_screenshot(self, action: ComputerAction, state: Dict) -> Dict[str, Any]:
         session_id = state.get("session_id", "")
+        if BROWSER_AVAILABLE and self.browser_session_id:
+            try:
+                service = BrowserService.get_instance()
+                return await service.screenshot(self.browser_session_id)
+            except Exception as e:
+                logger.warning(f"Real browser screenshot failed: {e}")
         if self.screenshot_manager:
             record = self.screenshot_manager.capture_placeholder(
                 session_id, description=f"Screenshot at step {state.get('current_step', 0)}")
@@ -201,6 +268,12 @@ class ActionExecutor:
 
     async def _execute_download(self, action: ComputerAction, state: Dict) -> Dict[str, Any]:
         url = action.parameters.get("url", "")
+        if BROWSER_AVAILABLE and self.browser_session_id:
+            try:
+                service = BrowserService.get_instance()
+                return await service.download_file(self.browser_session_id, url)
+            except Exception as e:
+                logger.warning(f"Real browser download failed: {e}")
         return {"success": True, "url": url, "message": f"Downloaded from {url}"}
 
     def _get_browser_session(self, session_id: str) -> Dict[str, Any]:

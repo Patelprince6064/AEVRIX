@@ -171,6 +171,23 @@ class Settings(BaseSettings):
     COMPUTER_USE_ALLOWED_DOMAINS: List[str] = []
     COMPUTER_USE_BLOCKED_DOMAINS: List[str] = []
 
+    # Phase 18: Browser Agent
+    BROWSER_ENABLED: bool = True
+    BROWSER_HEADLESS: bool = True
+    BROWSER_TIMEOUT_SECONDS: float = 30.0
+    BROWSER_NAVIGATION_TIMEOUT: float = 20.0
+    BROWSER_ACTION_TIMEOUT: float = 10.0
+    BROWSER_SESSION_TIMEOUT: float = 3600.0
+    BROWSER_MAX_ACTIONS: int = 100
+    BROWSER_MAX_NAVIGATIONS: int = 50
+    BROWSER_MAX_SCREENSHOTS: int = 50
+    BROWSER_MAX_DOWNLOADS: int = 20
+    BROWSER_MAX_SESSIONS: int = 5
+    BROWSER_ALLOW_PRIVATE_IPS: bool = False
+    BROWSER_BLOCKED_DOMAINS: List[str] = []
+    BROWSER_SCREENSHOT_DIR: str = "data/browser_screenshots"
+    BROWSER_DOWNLOAD_DIR: str = "data/browser_downloads"
+
     # Phase 11: Advanced Intelligence, RAG, Personalization & Adaptive Learning
     INTELLIGENCE_ENABLED: bool = True
     MAX_CONTEXT_TOKENS: int = 12000

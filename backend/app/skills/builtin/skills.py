@@ -14,6 +14,7 @@ def get_builtin_skills() -> list[SkillDefinition]:
         _code_debugging_skill(),
         _verification_skill(),
         _content_writing_skill(),
+        _browser_interaction_skill(),
     ]
 
 
@@ -335,4 +336,55 @@ def _content_writing_skill() -> SkillDefinition:
         max_depth=3,
         max_retries=2,
         timeout_seconds=240.0,
+    )
+
+
+def _browser_interaction_skill() -> SkillDefinition:
+    return SkillDefinition(
+        id="sys-browser-interaction",
+        name="Browser Interaction",
+        slug="browser-interaction",
+        description="Controlled browser interaction for navigating websites, clicking elements, typing into forms, extracting information, taking screenshots, and downloading files. All sensitive actions require user approval.",
+        category=SkillCategory.BROWSER,
+        version="1.0.0",
+        status=SkillStatus.ACTIVE,
+        owner=SkillOwner.SYSTEM,
+        is_system=True,
+        enabled=True,
+        required_tools=["browser_navigate", "browser_click", "browser_type", "browser_extract"],
+        required_agents=[],
+        permissions=SkillPermissions(
+            allowed_tools=["browser_navigate", "browser_click", "browser_type",
+                           "browser_extract", "browser_screenshot", "browser_scroll"],
+            denied_tools=["file_delete", "python_execute"],
+            allowed_agents=[],
+            max_model_calls=15,
+            max_tool_calls=30,
+        ),
+        input_schema={
+            "type": "object",
+            "properties": {
+                "url": {"type": "string", "description": "Target URL to open"},
+                "goal": {"type": "string", "description": "What to accomplish on the website"},
+                "actions": {"type": "array", "description": "Specific actions to perform"},
+            },
+            "required": ["goal"],
+        },
+        output_schema={
+            "type": "object",
+            "properties": {
+                "result": {"type": "string"},
+                "screenshots": {"type": "array"},
+                "extracted_data": {"type": "object"},
+                "url": {"type": "string"},
+            },
+        },
+        configuration={
+            "requires_browser": True,
+            "max_actions": 30,
+            "requires_approval_for": ["purchase", "payment", "send_message", "delete_data"],
+        },
+        max_depth=3,
+        max_retries=2,
+        timeout_seconds=300.0,
     )
