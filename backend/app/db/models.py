@@ -1786,3 +1786,35 @@ class BrowserAuditLogDB(Base):
         Index("idx_browser_audit_user", "user_id"),
         Index("idx_browser_audit_action", "action_type"),
     )
+
+
+class ArtifactDB(Base):
+    """Generated document artifact model."""
+    __tablename__ = "artifacts"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    user_id = Column(String(36), nullable=False, index=True)
+    filename = Column(String(255), nullable=False)
+    format = Column(String(10), nullable=False)  # pdf, docx, xlsx, pptx
+    mime_type = Column(String(100), nullable=False)
+    size_bytes = Column(Integer, nullable=False, default=0)
+    status = Column(String(20), nullable=False, default="generating")  # generating, ready, failed, deleted, expired
+    title = Column(String(500), nullable=False, default="")
+    description = Column(Text, nullable=True, default="")
+    source = Column(String(50), nullable=True, default="manual")
+    sources_json = Column(Text, nullable=True, default="[]")
+    checksum = Column(String(64), nullable=True, default="")
+    page_count = Column(Integer, nullable=True)
+    sheet_count = Column(Integer, nullable=True)
+    slide_count = Column(Integer, nullable=True)
+    metadata_json = Column(Text, nullable=True, default="{}")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        Index("idx_artifact_user", "user_id"),
+        Index("idx_artifact_status", "status"),
+        Index("idx_artifact_format", "format"),
+        Index("idx_artifact_user_status", "user_id", "status"),
+    )

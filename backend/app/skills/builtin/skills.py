@@ -15,6 +15,7 @@ def get_builtin_skills() -> list[SkillDefinition]:
         _verification_skill(),
         _content_writing_skill(),
         _browser_interaction_skill(),
+        _document_generation_skill(),
     ]
 
 
@@ -155,7 +156,63 @@ def _document_analysis_skill() -> SkillDefinition:
         },
         max_depth=3,
         max_retries=2,
-        timeout_seconds=180.0,
+        timeout_seconds=300.0,
+    )
+
+
+def _document_generation_skill() -> SkillDefinition:
+    return SkillDefinition(
+        id="sys-document-generation",
+        name="Document Generation",
+        slug="document-generation",
+        description="Generate professional documents in multiple formats: PDF, DOCX, XLSX, PPTX. Supports reports, presentations, spreadsheets, research documents, and more. Integrates with memory, RAG, web search, browser, and Python analysis to produce high-quality artifacts.",
+        category=SkillCategory.DOCUMENT,
+        version="1.0.0",
+        status=SkillStatus.ACTIVE,
+        owner=SkillOwner.SYSTEM,
+        is_system=True,
+        enabled=True,
+        required_tools=[],
+        required_agents=["writing", "verification"],
+        permissions=SkillPermissions(
+            allowed_tools=["web_search", "file_read", "file_write", "document_search", "python_execute"],
+            denied_tools=["file_delete", "external_publish"],
+            allowed_agents=["writing", "research", "verification", "document"],
+            max_model_calls=25,
+            max_tool_calls=15,
+        ),
+        input_schema={
+            "type": "object",
+            "properties": {
+                "format": {"type": "string", "enum": ["pdf", "docx", "xlsx", "pptx"], "description": "Output format"},
+                "title": {"type": "string", "description": "Document title"},
+                "content_description": {"type": "string", "description": "Description of what the document should contain"},
+                "template_id": {"type": "string", "description": "Optional template to use"},
+                "sections": {"type": "array", "description": "Specific sections to include"},
+                "include_sources": {"type": "boolean", "default": True, "description": "Include source citations"},
+                "research_first": {"type": "boolean", "default": False, "description": "Research the topic before generating"},
+            },
+            "required": ["format", "title"],
+        },
+        output_schema={
+            "type": "object",
+            "properties": {
+                "artifact_id": {"type": "string"},
+                "filename": {"type": "string"},
+                "format": {"type": "string"},
+                "size_bytes": {"type": "integer"},
+                "status": {"type": "string"},
+            },
+        },
+        configuration={
+            "supports_formats": ["pdf", "docx", "xlsx", "pptx"],
+            "default_format": "pdf",
+            "auto_research": True,
+            "auto_verify": True,
+        },
+        max_depth=4,
+        max_retries=3,
+        timeout_seconds=300.0,
     )
 
 

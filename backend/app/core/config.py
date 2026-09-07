@@ -226,6 +226,18 @@ class Settings(BaseSettings):
     ENABLE_SKILL_AUTO_SELECT: bool = True
     SKILL_AUDIT_LOG_RETENTION_DAYS: int = 90
 
+    # Phase 19: Document & Artifact Generation System
+    ARTIFACTS_ENABLED: bool = True
+    MAX_PDF_SIZE_MB: int = 20
+    MAX_DOCX_SIZE_MB: int = 20
+    MAX_XLSX_SIZE_MB: int = 20
+    MAX_PPTX_SIZE_MB: int = 50
+    MAX_GENERATION_TIME: float = 120.0
+    MAX_ARTIFACTS_PER_USER: int = 100
+    MAX_ARTIFACTS_PER_REQUEST: int = 5
+    ARTIFACT_EXPIRY_DEFAULT_HOURS: Optional[int] = None
+    ARTIFACT_EXPIRY_MAX_HOURS: int = 720  # 30 days
+
     # Google OAuth
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: str = ""
