@@ -248,3 +248,9 @@ class OpenAIProvider(LLMProvider):
             raise LLMConnectionError(str(e), original_error=e)
         except Exception as e:
             raise LLMProviderError(f"OpenAI streaming error: {str(e)}", original_error=e)
+        finally:
+            if "response_stream" in locals() and hasattr(response_stream, "close"):
+                try:
+                    await response_stream.close()
+                except Exception:
+                    pass

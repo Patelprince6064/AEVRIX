@@ -2,10 +2,17 @@
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 import logging
+import os
 import re
+import sys
 import time
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urljoin, urlparse
+
+# Ensure project root is in sys.path when executed directly
+_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
 
 from agent.tools.base import BaseTool
 from agent.tools.context import ToolContext
@@ -277,3 +284,35 @@ class ExtractPageTool(BaseTool):
                 code="EXTRACTION_FAILED",
                 message=f"Page extraction failed: {str(e)}",
             )
+
+
+if __name__ == "__main__":
+    import json
+
+    sample_html = """
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <title>Sample Webpage</title>
+        <meta name="description" content="A demonstration of ContentExtractor.">
+    </head>
+    <body>
+        <nav><a href="/home">Home</a></nav>
+        <h1>Article Header</h1>
+        <p>This is a paragraph with key information about the agent.</p>
+        <a href="https://example.com/docs">Documentation Link</a>
+        <script>console.log('remove me');</script>
+    </body>
+    </html>
+    """
+    print("=" * 60)
+    print(" ContentExtractor Demo")
+    print("=" * 60)
+    result = ContentExtractor.extract_from_html(sample_html, url="https://example.com")
+    print(f"[*] Title: {result.title}")
+    print(f"[*] Headings: {result.headings}")
+    print(f"[*] Links: {result.links}")
+    print(f"[*] Characters: {result.character_count}")
+    print(f"[*] Content:\n{result.content}")
+    print("=" * 60)
+    print("[OK] ContentExtractor executed successfully!")

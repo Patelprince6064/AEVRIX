@@ -2,7 +2,14 @@
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import logging
+import os
+import sys
 from typing import Any, Dict, List, Optional, Set
+
+# Ensure project root is in sys.path when executed directly
+_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
 
 from agent.tools.web.extract import ContentExtractor, ExtractedContent
 
@@ -123,3 +130,60 @@ class BrowserSession:
             "current_title": self.current_page.title if self.current_page else None,
             "history_length": len(self.history),
         }
+
+
+if __name__ == "__main__":
+    import json
+
+    print("=" * 60)
+    print(" BrowserSession & BrowserContext Demo")
+    print("=" * 60)
+
+    # 1. Initialize session
+    session = BrowserSession(task_id="demo_task_001", max_actions=10, max_pages=3, max_depth=5)
+    print(f"[*] Initialized BrowserSession for task: {session.task_id}")
+
+    # 2. Open first page
+    html_page_1 = """
+    <!DOCTYPE html>
+    <html>
+    <head><title>Nova Agent Documentation</title></head>
+    <body>
+        <h1>Welcome to Nova Agent</h1>
+        <p>Nova is an intelligent autonomous assistant system.</p>
+        <a href="https://example.com/features">Features</a>
+    </body>
+    </html>
+    """
+    page1 = session.open_page("https://example.com/docs", html_page_1)
+    print(f"[+] Opened page 1: '{page1.title}' ({page1.url})")
+    print(f"    - Characters extracted: {len(page1.content)}")
+    print(f"    - Links discovered: {page1.extracted.links}")
+
+    # 3. Simulate scroll
+    new_scroll = session.scroll("down", amount=300)
+    print(f"[+] Scrolled down: scroll_position = {new_scroll}px")
+
+    # 4. Open second page
+    html_page_2 = """
+    <!DOCTYPE html>
+    <html>
+    <head><title>Nova Features</title></head>
+    <body>
+        <h1>Features & Capabilities</h1>
+        <p>Web browsing, sandbox execution, tool integration.</p>
+    </body>
+    </html>
+    """
+    page2 = session.open_page("https://example.com/features", html_page_2)
+    print(f"[+] Opened page 2: '{page2.title}' ({page2.url})")
+
+    # 5. Navigate back
+    prev_page = session.go_back()
+    print(f"[+] Navigated back to: '{prev_page.title if prev_page else 'None'}' ({prev_page.url if prev_page else ''})")
+
+    # 6. Print summary
+    print("\n--- Session Summary ---")
+    print(json.dumps(session.get_summary(), indent=2))
+    print("=" * 60)
+    print("[OK] BrowserContext executed successfully!")
