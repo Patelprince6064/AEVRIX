@@ -373,7 +373,11 @@ export const api = {
               parsed.type === 'aggregation_started' ||
               parsed.type === 'conflicts_detected' ||
               parsed.type === 'planning_started' ||
-              parsed.type === 'execution_started'
+              parsed.type === 'execution_started' ||
+              parsed.type === 'verification_started' ||
+              parsed.type === 'verification_completed' ||
+              parsed.type === 'multi_agent_step' ||
+              parsed.type === 'multi_agent_verification'
             ) {
               onAgentEvent?.(parsed);
             } else if (parsed.type === 'done') {

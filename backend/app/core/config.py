@@ -121,6 +121,18 @@ class Settings(BaseSettings):
     MAX_PARALLEL_SUBTASKS: int = 6
     APPROVAL_EXPIRY_SECONDS: float = 300.0  # 5 minutes before approval expires
 
+    # Phase 14: Multi-Agent Orchestration Engine
+    ENABLE_LLM_ORCHESTRATION: bool = True           # Use LLM for task decomposition
+    ENABLE_DOCUMENT_AGENT: bool = True               # Enable RAG/document agent
+    ENABLE_VERIFICATION_AGENT: bool = True           # Enable verification agent
+    ORCHESTRATION_MAX_AGENTS_PER_TASK: int = 6       # Max agents per orchestrated task
+    ORCHESTRATION_MAX_STEPS: int = 12                 # Max orchestration steps
+    ORCHESTRATION_MAX_LLM_CALLS: int = 20             # Max LLM calls per orchestration
+    ORCHESTRATION_AGENT_TIMEOUT: float = 120.0        # Per-agent timeout in orchestration
+    ORCHESTRATION_VERIFICATION_ENABLED: bool = True   # Auto-verify multi-agent results
+    ORCHESTRATION_AUTO_ROUTE: bool = True             # Auto-route complex tasks to multi-agent
+    ORCHESTRATION_COMPLEXITY_THRESHOLD: float = 0.6   # Threshold for multi-agent routing
+
     # Phase 9: Autonomous Workflows, Scheduler, Proactive Agents & Long-Running Tasks
     MAX_ACTIVE_WORKFLOWS: int = 50
     MAX_WORKFLOW_EXECUTIONS: int = 200

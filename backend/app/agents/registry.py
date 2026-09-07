@@ -10,6 +10,7 @@ from backend.app.agents.browser_agent import BrowserAgent
 from backend.app.agents.writing_agent import WritingAgent
 from backend.app.agents.planning_agent import PlanningAgent
 from backend.app.agents.verification_agent import VerificationAgent
+from backend.app.agents.document_agent import DocumentAgent
 from backend.app.agents.computer_agent import ComputerUseAgent
 from backend.app.core.logging import logger
 
@@ -30,6 +31,7 @@ class AgentRegistry:
             "writing": WritingAgent,
             "planning": PlanningAgent,
             "verification": VerificationAgent,
+            "document": DocumentAgent,
             "computer_use": ComputerUseAgent,
         }
         for agent_id, agent_cls in agent_classes.items():

@@ -1,10 +1,10 @@
-"""Central orchestrator coordinating multi-agent task execution."""
+"""Central orchestrator with LLM-based task decomposition and multi-agent coordination."""
 import asyncio
 import json
 import logging
 import time
 from datetime import datetime, timezone
-from typing import Any, AsyncIterator, Callable, Dict, List, Optional
+from typing import Any, AsyncIterator, Dict, List, Optional
 
 from backend.app.agents.base import AgentResult
 from backend.app.agents.registry import AgentRegistry
@@ -24,26 +24,26 @@ logger = logging.getLogger("nova.orchestration")
 
 class OrchestratorEvent:
     """Event emitted during orchestration for real-time streaming."""
-    
+
     def __init__(self, event_type: str, data: Optional[Dict[str, Any]] = None):
         self.type = event_type
         self.data = data or {}
         self.timestamp = datetime.now(tz=timezone.utc)
-    
+
     def to_dict(self) -> Dict[str, Any]:
         return {
             "type": self.type,
             "timestamp": self.timestamp.isoformat(),
             **self.data,
         }
-    
+
     def to_sse(self) -> str:
         return f"data: {json.dumps(self.to_dict())}\n\n"
 
 
 class Orchestrator:
-    """Central controller for multi-agent task orchestration."""
-    
+    """Central controller for multi-agent task orchestration with LLM-based planning."""
+
     def __init__(
         self,
         registry: Optional[AgentRegistry] = None,
@@ -63,69 +63,66 @@ class Orchestrator:
         self.executor = SubTaskExecutor(
             registry=self.registry,
             context_manager=self.context_manager,
-            agent_timeout=self.settings.MAX_AGENT_DURATION,
+            agent_timeout=self.settings.ORCHESTRATION_AGENT_TIMEOUT,
         )
         self.aggregator = ResultAggregator()
         self.approval_manager = ApprovalManager(
             expiry_seconds=self.settings.APPROVAL_EXPIRY_SECONDS,
         )
         self.cancellation_manager = CancellationManager()
-    
+        self._llm_call_count = 0
+        self._max_llm_calls = self.settings.ORCHESTRATION_MAX_LLM_CALLS
+
     async def execute(
         self,
         user_goal: str,
         conversation_id: Optional[str] = None,
         user_id: str = "default_user",
         additional_context: Optional[Dict[str, Any]] = None,
+        memory_service: Optional[Any] = None,
     ) -> AsyncIterator[OrchestratorEvent]:
         """Execute a complex task through multi-agent orchestration."""
         start_time = time.perf_counter()
-        
-        # Emit planning start
+        self._llm_call_count = 0
+
         yield OrchestratorEvent("orchestration_started", {"user_goal": user_goal})
-        
-        # 1. Plan
+
+        # 1. Analyze and plan
         yield OrchestratorEvent("planning_started", {"user_goal": user_goal})
-        plan = self.planner.plan(user_goal)
+        plan = await self._analyze_and_plan(user_goal, memory_service)
         graph = plan.to_task_graph()
-        
+
         yield OrchestratorEvent("planning_completed", {
             "task_count": len(graph.get_all_nodes()),
             "graph": graph.to_dict(),
+            "plan_summary": self._summarize_plan(graph),
         })
-        
+
         # Register cancellation
         cancel_event = self.cancellation_manager.register_task(user_goal)
-        
+
         try:
-            # 2. Execute tasks
             yield OrchestratorEvent("execution_started", {
                 "task_count": len(graph.get_all_nodes()),
             })
-            
+
             # Main execution loop
             while not graph.is_complete():
-                # Check cancellation
                 if self.cancellation_manager.is_cancelled(user_goal):
                     yield OrchestratorEvent("orchestration_cancelled")
                     return
-                
-                # Check for expired approvals
+
                 self.approval_manager.check_expired()
-                
-                # Check timeouts
+
                 timed_out = self.scheduler.check_timeouts(graph)
                 for tid in timed_out:
                     yield OrchestratorEvent("task_timeout", {"task_id": tid})
-                
-                # Get ready tasks
+
                 ready_tasks = self.scheduler.schedule_ready_tasks(graph)
-                
+
                 if not ready_tasks and self.scheduler.running_count == 0:
-                    # No tasks ready and nothing running - dead end or complete
                     break
-                
-                # Execute ready tasks
+
                 running_coros = []
                 for node in ready_tasks:
                     node.status = TaskStatus.RUNNING
@@ -134,15 +131,19 @@ class Orchestrator:
                         "agent_type": node.agent_type,
                         "description": node.task_description[:200],
                     })
-                    
-                    coro = self._execute_and_report(node, graph, additional_context, user_goal)
+
+                    ctx = dict(additional_context or {})
+                    ctx["user_id"] = user_id
+                    ctx["conversation_id"] = conversation_id
+                    ctx["memory_service"] = memory_service
+
+                    coro = self._execute_and_report(node, graph, ctx, user_goal)
                     running_coros.append((node.task_id, coro))
-                
-                # Run tasks concurrently
+
                 if running_coros:
                     tasks = [asyncio.create_task(coro) for _, coro in running_coros]
                     results = await asyncio.gather(*tasks, return_exceptions=True)
-                    
+
                     for (task_id, _), result in zip(running_coros, results):
                         if isinstance(result, Exception):
                             graph.mark_failed(task_id, str(result))
@@ -160,7 +161,6 @@ class Orchestrator:
                             elif result.status == "cancelled":
                                 yield OrchestratorEvent("task_cancelled", {"task_id": task_id})
                             else:
-                                # Handle failure with retry
                                 node_obj = graph.get_node(task_id)
                                 if node_obj and node_obj.retry_count < node_obj.max_retries:
                                     node_obj.retry_count += 1
@@ -175,15 +175,23 @@ class Orchestrator:
                                         "task_id": task_id,
                                         "error": result.summary,
                                     })
-                
-                # Small delay to prevent busy loop
+
                 await asyncio.sleep(0.1)
-            
-            # 3. Aggregate results
+
+            # 3. Verify results if enabled
+            if self.settings.ORCHESTRATION_VERIFICATION_ENABLED and not graph.has_failures():
+                yield OrchestratorEvent("verification_started")
+                verification_result = await self._verify_results(graph, user_goal, user_id, conversation_id, memory_service)
+                if verification_result:
+                    yield OrchestratorEvent("verification_completed", {
+                        "confidence": verification_result.get("confidence", 0),
+                        "issues": verification_result.get("issues", []),
+                    })
+
+            # 4. Aggregate results
             yield OrchestratorEvent("aggregation_started")
             aggregated = self.aggregator.aggregate(graph, user_goal)
-            
-            # Check for conflicts
+
             completed_results = [
                 {"agent_type": n.agent_type, "result": n.outputs}
                 for n in graph.get_all_nodes()
@@ -193,12 +201,13 @@ class Orchestrator:
             if conflicts:
                 aggregated["conflicts"] = conflicts
                 yield OrchestratorEvent("conflicts_detected", {"count": len(conflicts)})
-            
+
             elapsed = time.perf_counter() - start_time
             aggregated["execution_seconds"] = round(elapsed, 3)
-            
+            aggregated["llm_calls"] = self._llm_call_count
+
             yield OrchestratorEvent("orchestration_completed", aggregated)
-            
+
         except asyncio.CancelledError:
             self.cancellation_manager.cancel_all(graph)
             yield OrchestratorEvent("orchestration_cancelled")
@@ -207,7 +216,75 @@ class Orchestrator:
             yield OrchestratorEvent("orchestration_failed", {"error": str(e)})
         finally:
             self.cancellation_manager.unregister_task(user_goal)
-    
+
+    async def _analyze_and_plan(
+        self,
+        user_goal: str,
+        memory_service: Optional[Any] = None,
+    ) -> TaskPlan:
+        """Analyze the user goal and create an execution plan.
+
+        For simple tasks: single-agent plan.
+        For complex tasks: multi-agent decomposition.
+        """
+        needs_multi = self.router.needs_multi_agent(user_goal)
+
+        if not needs_multi and self.settings.ENABLE_MULTI_AGENT:
+            needs_multi = self._should_use_multi_agent(user_goal)
+
+        if not needs_multi:
+            plan = TaskPlan(user_goal)
+            agent_id, _ = self.router.route(user_goal)
+            plan.add_subtask(
+                description=user_goal,
+                agent_hint=agent_id,
+                priority="normal",
+            )
+            return plan
+
+        plan = self.planner.plan(user_goal)
+
+        if len(plan.subtasks) > self.settings.ORCHESTRATION_MAX_AGENTS_PER_TASK:
+            plan.subtasks = plan.subtasks[:self.settings.ORCHESTRATION_MAX_AGENTS_PER_TASK]
+            plan.dependencies = [
+                (t, d) for t, d in plan.dependencies
+                if t < self.settings.ORCHESTRATION_MAX_AGENTS_PER_TASK
+                and d < self.settings.ORCHESTRATION_MAX_AGENTS_PER_TASK
+            ]
+
+        return plan
+
+    def _should_use_multi_agent(self, user_goal: str) -> bool:
+        """Determine if a task should use multi-agent orchestration."""
+        goal_lower = user_goal.lower()
+
+        indicators = [
+            ("research" in goal_lower and "code" in goal_lower),
+            ("research" in goal_lower and "document" in goal_lower),
+            ("code" in goal_lower and "verify" in goal_lower),
+            ("compare" in goal_lower and len(goal_lower) > 50),
+            ("and" in goal_lower and "then" in goal_lower),
+            ("step" in goal_lower),
+            ("multiple" in goal_lower),
+        ]
+
+        return any(indicators)
+
+    def _summarize_plan(self, graph: TaskGraph) -> str:
+        """Generate a human-readable plan summary."""
+        nodes = graph.get_all_nodes()
+        if not nodes:
+            return "No tasks planned"
+
+        agent_types = [n.agent_type for n in nodes]
+        unique_agents = list(dict.fromkeys(agent_types))
+
+        parts = [f"{len(nodes)} tasks"]
+        if len(unique_agents) > 1:
+            parts.append(f"using {len(unique_agents)} agent types: {', '.join(unique_agents)}")
+
+        return "Plan: " + " | ".join(parts)
+
     async def _execute_and_report(
         self,
         node: TaskNode,
@@ -221,9 +298,64 @@ class Orchestrator:
             graph=graph,
             additional_context=additional_context,
         )
-    
+
+    async def _verify_results(
+        self,
+        graph: TaskGraph,
+        user_goal: str,
+        user_id: str,
+        conversation_id: Optional[str],
+        memory_service: Optional[Any],
+    ) -> Optional[Dict[str, Any]]:
+        """Run verification on completed agent results."""
+        verification_agent = self.registry.get_agent("verification")
+        if not verification_agent or not verification_agent.enabled:
+            return None
+
+        completed_nodes = [
+            n for n in graph.get_all_nodes()
+            if n.status == TaskStatus.COMPLETED
+        ]
+
+        if not completed_nodes:
+            return None
+
+        verification_context = {
+            "task": f"Verify the results of the following multi-agent execution for: {user_goal}",
+            "task_id": f"verify-{int(time.time())}",
+            "user_id": user_id,
+            "conversation_id": conversation_id or "",
+            "memory_service": memory_service,
+            "dependency_outputs": {
+                n.task_id: {
+                    "agent_type": n.agent_type,
+                    "outputs": n.outputs,
+                }
+                for n in completed_nodes
+            },
+        }
+
+        try:
+            result = await asyncio.wait_for(
+                verification_agent.execute(verification_context),
+                timeout=60.0,
+            )
+
+            if result.status == "completed":
+                return {
+                    "confidence": result.data.get("confidence", 0.8),
+                    "issues": result.warnings,
+                    "summary": result.summary,
+                }
+        except Exception as e:
+            logger.warning(f"Verification failed (non-fatal): {e}")
+
+        return None
+
     def needs_orchestration(self, user_goal: str) -> bool:
         """Determine if the user goal needs multi-agent orchestration."""
         if not self.settings.ENABLE_MULTI_AGENT:
             return False
+        if self.settings.ORCHESTRATION_AUTO_ROUTE:
+            return self._should_use_multi_agent(user_goal)
         return self.router.needs_multi_agent(user_goal)

@@ -1,4 +1,4 @@
-"""AEVRIX Agent Phase 8 – Multi-Agent System package."""
+"""AEVRIX Agent Phase 14 – Multi-Agent Orchestration System package."""
 from backend.app.agents.base import AgentCapability, AgentResult, BaseAgent
 from backend.app.agents.config import (
     AgentConfig,
@@ -16,6 +16,8 @@ from backend.app.agents.config import (
     get_agent_config,
     get_agent_config_by_name,
 )
+from backend.app.agents.document_agent import DocumentAgent
+from backend.app.agents.agent_factory import create_agent_nova, create_restricted_registry
 
 __all__ = [
     "BaseAgent",

@@ -38,7 +38,7 @@ class ContextManager:
             context["dependency_outputs"] = dep_outputs
         
         if additional_context:
-            safe_keys = {"conversation_id", "user_id", "file_ids", "memory_context"}
+            safe_keys = {"conversation_id", "user_id", "file_ids", "memory_context", "memory_service"}
             for key in safe_keys:
                 if key in additional_context:
                     context[key] = additional_context[key]

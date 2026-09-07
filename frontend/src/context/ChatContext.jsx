@@ -284,6 +284,20 @@ export function ChatProvider({ children }) {
         } else if (event.type === 'plan_updated' && event.plan) {
           currentActivity.plan = event.plan;
           currentActivity.steps = event.plan?.steps || [];
+        } else if (event.type === 'orchestration_started' || event.type === 'orchestration_completed' || event.type === 'orchestration_failed' || event.type === 'orchestration_cancelled') {
+          currentActivity.status = event.type === 'orchestration_completed' ? 'completed' : event.type === 'orchestration_failed' ? 'failed' : event.type === 'orchestration_cancelled' ? 'cancelled' : 'executing';
+        } else if (event.type === 'multi_agent_step') {
+          if (currentActivity.steps) {
+            currentActivity.steps = currentActivity.steps.map((s) =>
+              s.description === event.description || s.id === event.step ? { ...s, status: event.status } : s
+            );
+          }
+        } else if (event.type === 'multi_agent_verification') {
+          currentActivity.verification = { confidence: event.confidence, issues: event.issues };
+        } else if (event.type === 'verification_started') {
+          currentActivity.verification = { status: 'running' };
+        } else if (event.type === 'verification_completed') {
+          currentActivity.verification = { status: 'completed', confidence: event.confidence, issues: event.issues };
         } else if (event.type === 'agent_completed' || event.type === 'orchestration_completed') {
           currentActivity.status = 'completed';
           if (currentActivity.plan?.steps) {

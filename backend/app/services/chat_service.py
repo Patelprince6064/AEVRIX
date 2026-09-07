@@ -28,7 +28,8 @@ from backend.app.schemas.chat import ChatMessageCreate
 from backend.app.services.conversation_service import ConversationNotFoundError
 from backend.app.memory.service import MemoryService
 from backend.app.evaluation.service import EvaluationService
-from backend.app.orchestration.orchestrator import Orchestrator
+from backend.app.orchestration.orchestrator import Orchestrator, OrchestratorEvent
+from backend.app.agents.registry import AgentRegistry
 
 # In-memory registry for active task cancellation signals
 ACTIVE_TASK_CANCELLATIONS: Dict[str, asyncio.Event] = {}
@@ -110,6 +111,23 @@ class ChatService:
         self.agent = agent or get_nova_agent()
         self.memory_service = MemoryService(session)
         self.evaluation_service = EvaluationService(session=session)
+        self.settings = get_settings()
+        self.orchestrator: Orchestrator | None = None
+        self._agent_registry: AgentRegistry | None = None
+
+    def _get_orchestrator(self) -> Orchestrator:
+        """Lazy-init the orchestrator for multi-agent tasks."""
+        if self.orchestrator is None:
+            self.orchestrator = Orchestrator()
+        return self.orchestrator
+
+    def _needs_multi_agent(self, message: str) -> bool:
+        """Determine if a message should be routed to multi-agent orchestration."""
+        try:
+            orchestrator = self._get_orchestrator()
+            return orchestrator.needs_orchestration(message)
+        except Exception:
+            return False
 
 
     async def _get_conversation_or_raise(self, conversation_id: str) -> Conversation:
@@ -215,6 +233,26 @@ class ChatService:
 
             # Emit initial user message saved event
             yield f"data: {json.dumps({'type': 'user_message', 'message_id': user_msg.id, 'conversation_id': conversation.id})}\n\n"
+
+            # Check if this task needs multi-agent orchestration
+            use_multi_agent = False
+            if self.settings.ENABLE_MULTI_AGENT and self.settings.ORCHESTRATION_AUTO_ROUTE:
+                try:
+                    use_multi_agent = self._needs_multi_agent(data.message.strip())
+                except Exception as e:
+                    logger.warning(f"Multi-agent routing check failed (falling back to single-agent): {e}")
+
+            if use_multi_agent:
+                async for event in self._stream_multi_agent(
+                    data=data,
+                    conversation=conversation,
+                    user_msg=user_msg,
+                    start_time=start_time,
+                    task_id=None,
+                    cancel_event=cancel_event,
+                ):
+                    yield event
+                return
 
             # 2. Initialize Task & Context
             task = AgentTask(
@@ -518,3 +556,68 @@ class ChatService:
         finally:
             if task_id:
                 unregister_active_task(task_id)
+
+    async def _stream_multi_agent(
+        self,
+        data: ChatMessageCreate,
+        conversation: Conversation,
+        user_msg: DBMessage,
+        start_time: float,
+        task_id: str | None,
+        cancel_event: asyncio.Event,
+    ) -> AsyncIterator[str]:
+        """Stream multi-agent orchestration events for complex tasks."""
+        orchestrator = self._get_orchestrator()
+
+        try:
+            additional_ctx = {
+                "conversation_id": conversation.id,
+                "user_id": "default_user",
+                "memory_service": self.memory_service,
+            }
+
+            full_response_parts = []
+
+            async for event in orchestrator.execute(
+                user_goal=data.message.strip(),
+                conversation_id=conversation.id,
+                user_id="default_user",
+                additional_context=additional_ctx,
+                memory_service=self.memory_service,
+            ):
+                evt_dict = event.to_dict()
+
+                if event.type == "orchestration_completed":
+                    aggregated = event.data
+                    final_summary = aggregated.get("summary", "Multi-agent task completed.")
+                    full_response_parts.append(final_summary)
+
+                elif event.type == "task_completed":
+                    agent_type = event.data.get("agent_type", "unknown")
+                    yield f"data: {json.dumps({'type': 'multi_agent_step', 'step': agent_type, 'status': 'completed', 'description': f'{agent_type} agent completed'})}\n\n"
+
+                elif event.type == "task_failed":
+                    agent_type = event.data.get("task_id", "unknown")
+                    yield f"data: {json.dumps({'type': 'multi_agent_step', 'step': agent_type, 'status': 'failed', 'error': event.data.get('error', 'Unknown error')})}\n\n"
+
+                elif event.type == "verification_completed":
+                    yield f"data: {json.dumps({'type': 'multi_agent_verification', 'confidence': event.data.get('confidence', 0), 'issues': event.data.get('issues', [])})}\n\n"
+
+                yield f"data: {json.dumps(evt_dict)}\n\n"
+
+            full_response = "\n\n".join(full_response_parts) if full_response_parts else "Multi-agent task execution completed."
+
+            assistant_msg = await self.msg_repo.create(
+                conversation_id=conversation.id,
+                role="assistant",
+                content=full_response,
+            )
+
+            elapsed = time.perf_counter() - start_time
+            logger.info(f"Multi-agent stream finished in {elapsed:.3f}s for conv_id={conversation.id}")
+
+            yield f"data: {json.dumps({'type': 'done', 'message_id': assistant_msg.id, 'conversation_id': conversation.id, 'content': assistant_msg.content})}\n\n"
+
+        except Exception as e:
+            logger.exception(f"Multi-agent streaming error: {e}")
+            yield f"data: {json.dumps({'type': 'error', 'error': {'code': 'MULTI_AGENT_ERROR', 'message': str(e)}})}\n\n"
