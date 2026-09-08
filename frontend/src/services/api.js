@@ -452,4 +452,53 @@ export const api = {
       onError?.(err instanceof ApiError ? err : new ApiError(err.message || 'Connection failed', 0, 'NETWORK_ERROR'));
     }
   },
+
+  // Phase 20: Scheduler & Automation API
+  listScheduledTasks: async (status = null, limit = 50, offset = 0) => {
+    const params = new URLSearchParams();
+    if (status) params.set('status', status);
+    params.set('limit', limit);
+    params.set('offset', offset);
+    return request(`/scheduled-tasks?${params.toString()}`);
+  },
+
+  getScheduledTask: async (taskId) => request(`/scheduled-tasks/${taskId}`),
+
+  createScheduledTask: async (taskData) =>
+    request('/scheduled-tasks', {
+      method: 'POST',
+      body: JSON.stringify(taskData),
+    }),
+
+  updateScheduledTask: async (taskId, updates) =>
+    request(`/scheduled-tasks/${taskId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(updates),
+    }),
+
+  deleteScheduledTask: async (taskId) =>
+    request(`/scheduled-tasks/${taskId}`, { method: 'DELETE' }),
+
+  pauseScheduledTask: async (taskId) =>
+    request(`/scheduled-tasks/${taskId}/pause`, { method: 'POST' }),
+
+  resumeScheduledTask: async (taskId) =>
+    request(`/scheduled-tasks/${taskId}/resume`, { method: 'POST' }),
+
+  cancelScheduledTask: async (taskId) =>
+    request(`/scheduled-tasks/${taskId}/cancel`, { method: 'POST' }),
+
+  runScheduledTaskNow: async (taskId) =>
+    request(`/scheduled-tasks/${taskId}/run-now`, { method: 'POST' }),
+
+  getTaskExecutions: async (taskId, limit = 20, offset = 0) =>
+    request(`/scheduled-tasks/${taskId}/executions?limit=${limit}&offset=${offset}`),
+
+  parseSchedule: async (text, timezone = 'UTC') =>
+    request('/scheduled-tasks/parse', {
+      method: 'POST',
+      body: JSON.stringify({ text, timezone }),
+    }),
+
+  getSchedulerHealth: async () => request('/scheduled-tasks/health'),
 };

@@ -226,6 +226,16 @@ class Settings(BaseSettings):
     ENABLE_SKILL_AUTO_SELECT: bool = True
     SKILL_AUDIT_LOG_RETENTION_DAYS: int = 90
 
+    # Phase 20: Scheduler & Automation Engine
+    SCHEDULER_ENABLED: bool = True
+    SCHEDULER_POLL_INTERVAL: float = 30.0
+    MAX_SCHEDULED_TASKS_PER_USER: int = 50
+    MAX_SCHEDULED_TASK_EXECUTIONS: int = 200
+    SCHEDULER_MAX_CONCURRENT_EXECUTIONS: int = 5
+    SCHEDULER_TASK_TIMEOUT: float = 300.0
+    SCHEDULER_RETRY_DELAY: float = 60.0
+    SCHEDULER_APPROVAL_EXPIRY: float = 3600.0
+
     # Phase 19: Document & Artifact Generation System
     ARTIFACTS_ENABLED: bool = True
     MAX_PDF_SIZE_MB: int = 20

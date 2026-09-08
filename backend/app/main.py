@@ -127,8 +127,21 @@ async def lifespan(app: FastAPI):
 
     asyncio.create_task(_artifact_cleanup_task())
 
+    # Start scheduler engine
+    if settings.SCHEDULER_ENABLED:
+        from backend.app.scheduler.engine import get_scheduler_engine
+        scheduler = get_scheduler_engine()
+        scheduler.start()
+
     logger.info(f"AEVRIX Backend ready on {settings.APP_HOST}:{settings.APP_PORT} (Env: {settings.APP_ENV})")
     yield
+    # Shutdown scheduler engine
+    if settings.SCHEDULER_ENABLED:
+        try:
+            from backend.app.scheduler.engine import get_scheduler_engine
+            get_scheduler_engine().stop()
+        except Exception:
+            pass
     logger.info("AEVRIX Backend shutting down...")
 
 

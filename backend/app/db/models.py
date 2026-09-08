@@ -1818,3 +1818,78 @@ class ArtifactDB(Base):
         Index("idx_artifact_format", "format"),
         Index("idx_artifact_user_status", "user_id", "status"),
     )
+
+
+# ─── Phase 20: Scheduler & Automation Engine ─────────────────────────────────
+
+class ScheduledTaskDB(Base):
+    """Scheduled task definition for recurring/one-time/interval automation."""
+
+    __tablename__ = "scheduled_tasks"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    user_id = Column(String(36), nullable=False, index=True)
+    name = Column(String(200), nullable=False)
+    description = Column(Text, nullable=True, default="")
+    task_type = Column(String(30), nullable=False, default="one_time")
+    # one_time / recurring / interval / delay / condition_watch
+    schedule_json = Column(Text, nullable=False, default="{}")
+    # JSON: {type, frequency, time, day_of_week, day_of_month, interval_seconds, delay_seconds, condition_config}
+    timezone = Column(String(50), nullable=False, default="UTC")
+    prompt = Column(Text, nullable=False)
+    workflow_id = Column(String(36), nullable=True)
+    skill_id = Column(String(36), nullable=True)
+    agent_type = Column(String(100), nullable=True)
+    status = Column(String(30), nullable=False, default="active")
+    # active / paused / running / completed / failed / cancelled / expired / waiting_approval
+    enabled = Column(Boolean, nullable=False, default=True)
+    next_run_at = Column(DateTime(timezone=True), nullable=True)
+    last_run_at = Column(DateTime(timezone=True), nullable=True)
+    last_run_status = Column(String(30), nullable=True)
+    run_count = Column(Integer, nullable=False, default=0)
+    max_runs = Column(Integer, nullable=True)
+    retry_count = Column(Integer, nullable=False, default=0)
+    max_retries = Column(Integer, nullable=False, default=3)
+    retry_delay_seconds = Column(Float, nullable=False, default=60.0)
+    timeout_seconds = Column(Float, nullable=False, default=300.0)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    lock_key = Column(String(100), nullable=True, index=True)
+    lock_until = Column(DateTime(timezone=True), nullable=True)
+    metadata_json = Column(Text, nullable=True, default="{}")
+
+    __table_args__ = (
+        Index("idx_schedtask_user_status", "user_id", "status"),
+        Index("idx_schedtask_next_run", "next_run_at"),
+        Index("idx_schedtask_user_enabled", "user_id", "enabled"),
+    )
+
+
+class ScheduledTaskExecutionDB(Base):
+    """Execution history record for a scheduled task."""
+
+    __tablename__ = "scheduled_task_executions"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    task_id = Column(
+        String(36),
+        ForeignKey("scheduled_tasks.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id = Column(String(36), nullable=False, index=True)
+    scheduled_for = Column(DateTime(timezone=True), nullable=False)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+    status = Column(String(30), nullable=False, default="pending")
+    # pending / running / completed / failed / timed_out / cancelled
+    result_summary = Column(Text, nullable=True)
+    error_message = Column(Text, nullable=True)
+    duration_ms = Column(Float, nullable=True)
+    execution_metadata_json = Column(Text, nullable=True, default="{}")
+
+    __table_args__ = (
+        Index("idx_schedexec_task_status", "task_id", "status"),
+        Index("idx_schedexec_user", "user_id", "created_at" if False else "scheduled_for"),
+    )
