@@ -31,6 +31,7 @@ from agent.tools.memory import (
 )
 from agent.tools.documents import DocumentSearchTool
 from agent.tools.python import PythonAnalyzeTool, PythonExecuteTool
+from agent.tools.artifacts.generate_document import GenerateDocumentTool
 
 
 def create_default_tool_registry() -> ToolRegistry:
@@ -70,6 +71,9 @@ def create_default_tool_registry() -> ToolRegistry:
     # Phase 13 Document RAG tools
     registry.register(DocumentSearchTool())
 
+    # Phase 19 Document Generation tools
+    registry.register(GenerateDocumentTool())
+
     return registry
 
 
@@ -97,6 +101,7 @@ __all__ = [
     "MemoryUpdateTool",
     "MemoryDeleteTool",
     "MemoryListTool",
+    "GenerateDocumentTool",
     "create_default_tool_registry",
 ]
 

@@ -330,7 +330,7 @@ class TestBuiltinSkills:
 
     def test_get_builtin_skills(self):
         skills = get_builtin_skills()
-        assert len(skills) == 8
+        assert len(skills) == 9
 
     def test_builtin_skill_ids_unique(self):
         skills = get_builtin_skills()

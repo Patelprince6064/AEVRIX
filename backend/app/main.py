@@ -91,6 +91,42 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning("System skills initialization skipped: %s", e)
 
+    # Start artifact expiration cleanup task
+    import asyncio
+
+    async def _artifact_cleanup_task():
+        """Periodically clean up expired artifacts."""
+        while True:
+            try:
+                await asyncio.sleep(3600)  # Run every hour
+                from backend.app.services.artifact_service import ArtifactService
+                from backend.app.db.database import AsyncSessionLocal
+                from backend.app.db.models import ArtifactDB
+                from sqlalchemy import select
+                from datetime import datetime, timezone
+
+                async with AsyncSessionLocal() as session:
+                    now = datetime.now(tz=timezone.utc)
+                    query = select(ArtifactDB).where(
+                        ArtifactDB.expires_at.isnot(None),
+                        ArtifactDB.expires_at < now,
+                        ArtifactDB.status != "deleted",
+                    )
+                    result = await session.execute(query)
+                    expired = result.scalars().all()
+                    for artifact in expired:
+                        artifact.status = "expired"
+                        from backend.app.artifacts.storage import ArtifactStorage
+                        storage = ArtifactStorage()
+                        storage.delete(artifact.user_id, artifact.id, artifact.filename)
+                    if expired:
+                        await session.commit()
+                        logger.info("Cleaned up %d expired artifacts", len(expired))
+            except Exception as e:
+                logger.warning("Artifact cleanup error: %s", e)
+
+    asyncio.create_task(_artifact_cleanup_task())
+
     logger.info(f"AEVRIX Backend ready on {settings.APP_HOST}:{settings.APP_PORT} (Env: {settings.APP_ENV})")
     yield
     logger.info("AEVRIX Backend shutting down...")

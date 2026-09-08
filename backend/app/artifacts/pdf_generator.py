@@ -73,8 +73,8 @@ class PDFGenerator(ArtifactGenerator):
         }
         return styles
 
-    def _add_header_footer(self, doc: SimpleDocTemplate, content: ArtifactContent):
-        """Configure header and footer."""
+    def _make_on_page(self, content: ArtifactContent):
+        """Create an on_page callback for header and footer."""
         def on_page(canvas, doc_obj):
             canvas.saveState()
             # Header
@@ -91,7 +91,7 @@ class PDFGenerator(ArtifactGenerator):
             if content.footer:
                 canvas.drawString(doc_obj.leftMargin, 20, content.footer)
             canvas.restoreState()
-        doc.build([], onFirstPage=on_page, onLaterPages=on_page)
+        return on_page
 
     def _build_section_flowables(
         self, section: DocumentSection, styles: Dict[str, ParagraphStyle]
@@ -206,8 +206,9 @@ class PDFGenerator(ArtifactGenerator):
                 src_text = f"[{i}] {src.get('title', '')} - {src.get('url', src.get('source', ''))}"
                 story.append(Paragraph(src_text, styles["source"]))
 
-        # Build
-        doc.build(story)
+        # Build with header/footer callbacks
+        on_page = self._make_on_page(content)
+        doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
         logger.info("PDF generated: %s", output_path)
 
         # Return metadata
