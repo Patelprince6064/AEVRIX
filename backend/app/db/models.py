@@ -2102,3 +2102,160 @@ class MissionEventDB(Base):
         Index("idx_mevent_mission_type", "mission_id", "event_type"),
         Index("idx_mevent_created", "mission_id", "created_at"),
     )
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Phase 23: Production Scaling & Reliability
+# ═══════════════════════════════════════════════════════════════════════════════
+
+
+class JobDB(Base):
+    """Persistent background job with full lifecycle tracking."""
+
+    __tablename__ = "jobs"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    job_type = Column(String(100), nullable=False, index=True)
+    user_id = Column(String(36), nullable=False, index=True)
+    mission_id = Column(String(36), nullable=True, index=True)
+    task_id = Column(String(36), nullable=True, index=True)
+    status = Column(String(20), nullable=False, default="pending", index=True)
+    # pending/queued/running/waiting/completed/failed/retrying/cancelled/timed_out/stale/dead_letter
+    priority = Column(Integer, nullable=False, default=0)  # higher = more urgent
+    attempt = Column(Integer, nullable=False, default=0)
+    max_attempts = Column(Integer, nullable=False, default=3)
+    handler = Column(String(200), nullable=True)
+    args_json = Column(Text, nullable=True, default="{}")
+    kwargs_json = Column(Text, nullable=True, default="{}")
+    result_json = Column(Text, nullable=True)
+    error = Column(Text, nullable=True)
+    error_type = Column(String(100), nullable=True)
+    worker_id = Column(String(100), nullable=True, index=True)
+    heartbeat_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False, index=True)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+    failed_at = Column(DateTime(timezone=True), nullable=True)
+    timeout_at = Column(DateTime(timezone=True), nullable=True)
+    next_retry_at = Column(DateTime(timezone=True), nullable=True, index=True)
+    idempotency_key = Column(String(255), nullable=True, unique=True, index=True)
+    metadata_json = Column(Text, nullable=True, default="{}")
+
+    __table_args__ = (
+        Index("idx_job_status_priority", "status", "priority"),
+        Index("idx_job_user_status", "user_id", "status"),
+        Index("idx_job_worker_heartbeat", "worker_id", "heartbeat_at"),
+        Index("idx_job_next_retry", "next_retry_at", "status"),
+    )
+
+
+class WorkerDB(Base):
+    """Worker instance registry for heartbeat tracking."""
+
+    __tablename__ = "workers"
+
+    id = Column(String(100), primary_key=True)
+    worker_type = Column(String(50), nullable=False, default="general")
+    # general/agent/tool/artifact/embedding/browser/python
+    status = Column(String(20), nullable=False, default="active")
+    # active/idle/stopping/stopped
+    hostname = Column(String(255), nullable=True)
+    pid = Column(Integer, nullable=True)
+    started_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    last_heartbeat = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    jobs_completed = Column(Integer, nullable=False, default=0)
+    jobs_failed = Column(Integer, nullable=False, default=0)
+    current_job_id = Column(String(36), nullable=True)
+    metadata_json = Column(Text, nullable=True, default="{}")
+
+
+class DistributedLockDB(Base):
+    """Database-backed distributed lock with expiration."""
+
+    __tablename__ = "distributed_locks"
+
+    lock_key = Column(String(255), primary_key=True)
+    owner = Column(String(100), nullable=False)
+    acquired_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    renewal_count = Column(Integer, nullable=False, default=0)
+    metadata_json = Column(Text, nullable=True, default="{}")
+
+
+class MetricsDB(Base):
+    """Aggregated metrics for observability dashboard."""
+
+    __tablename__ = "metrics"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    metric_name = Column(String(200), nullable=False, index=True)
+    metric_type = Column(String(20), nullable=False)  # counter/gauge/histogram
+    value = Column(Float, nullable=False)
+    labels_json = Column(Text, nullable=True, default="{}")
+    recorded_at = Column(DateTime(timezone=True), default=utc_now, nullable=False, index=True)
+    service = Column(String(100), nullable=True, default="aevrix")
+
+    __table_args__ = (
+        Index("idx_metrics_name_time", "metric_name", "recorded_at"),
+    )
+
+
+class DeadLetterDB(Base):
+    """Dead letter queue for jobs exceeding retry limits."""
+
+    __tablename__ = "dead_letters"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    job_id = Column(String(36), nullable=False, index=True)
+    job_type = Column(String(100), nullable=False)
+    user_id = Column(String(36), nullable=False, index=True)
+    payload_json = Column(Text, nullable=True, default="{}")
+    error = Column(Text, nullable=True)
+    error_type = Column(String(100), nullable=True)
+    attempts = Column(Integer, nullable=False, default=0)
+    failure_reason = Column(String(200), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False, index=True)
+    resolved = Column(Boolean, nullable=False, default=False)
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
+    resolved_by = Column(String(36), nullable=True)
+
+
+class AuditTrailDB(Base):
+    """Production audit trail for all state changes."""
+
+    __tablename__ = "audit_trail"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    event_type = Column(String(100), nullable=False, index=True)
+    entity_type = Column(String(100), nullable=False, index=True)
+    entity_id = Column(String(36), nullable=False, index=True)
+    user_id = Column(String(36), nullable=True, index=True)
+    action = Column(String(50), nullable=False)
+    old_value_json = Column(Text, nullable=True)
+    new_value_json = Column(Text, nullable=True)
+    request_id = Column(String(100), nullable=True)
+    ip_address = Column(String(50), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False, index=True)
+
+    __table_args__ = (
+        Index("idx_audit_entity", "entity_type", "entity_id"),
+        Index("idx_audit_user_time", "user_id", "created_at"),
+    )
+
+
+class RateLimitDB(Base):
+    """Persistent rate limiting for distributed environments."""
+
+    __tablename__ = "rate_limits"
+
+    id = Column(String(255), primary_key=True)
+    user_id = Column(String(36), nullable=False, index=True)
+    endpoint = Column(String(100), nullable=False)
+    window_start = Column(DateTime(timezone=True), nullable=False)
+    request_count = Column(Integer, nullable=False, default=0)
+    max_requests = Column(Integer, nullable=False)
+    window_seconds = Column(Integer, nullable=False, default=60)
+
+    __table_args__ = (
+        Index("idx_ratelimit_user_endpoint", "user_id", "endpoint", "window_start"),
+    )

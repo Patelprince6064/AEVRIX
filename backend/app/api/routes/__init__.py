@@ -23,6 +23,7 @@ from backend.app.api.routes.skills import router as skills_router
 from backend.app.api.routes.browser import router as browser_router
 from backend.app.api.routes.artifacts import router as artifacts_router
 from backend.app.api.routes.scheduler import router as scheduler_router
+from backend.app.api.routes.production import router as production_router
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(auth_router)
@@ -47,6 +48,7 @@ api_router.include_router(workflows_router)
 api_router.include_router(browser_router)
 api_router.include_router(artifacts_router)
 api_router.include_router(scheduler_router)
+api_router.include_router(production_router)
 
 __all__ = ["api_router"]
 

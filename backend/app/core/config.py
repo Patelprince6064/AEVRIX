@@ -291,6 +291,97 @@ class Settings(BaseSettings):
     ARTIFACT_EXPIRY_DEFAULT_HOURS: Optional[int] = None
     ARTIFACT_EXPIRY_MAX_HOURS: int = 720  # 30 days
 
+    # Phase 23: Production Scaling & Reliability
+    # Worker System
+    WORKER_ENABLED: bool = True
+    WORKER_COUNT: int = 2
+    WORKER_POLL_INTERVAL: float = 2.0
+    WORKER_HEARTBEAT_INTERVAL: float = 15.0
+    WORKER_STALE_THRESHOLD: float = 60.0
+    WORKER_SHUTDOWN_TIMEOUT: float = 30.0
+
+    # Job System
+    JOB_MAX_RETRIES: int = 3
+    JOB_RETRY_BACKOFF_BASE: float = 2.0
+    JOB_RETRY_MAX_DELAY: float = 120.0
+    JOB_VISIBILITY_TIMEOUT: float = 300.0
+    JOB_MAX_AGE_HOURS: float = 24.0
+    DEAD_LETTER_ENABLED: bool = True
+    DEAD_LETTER_MAX_AGE_DAYS: int = 7
+
+    # Distributed Locking
+    LOCK_DEFAULT_TIMEOUT: float = 300.0
+    LOCK_RENEWAL_INTERVAL: float = 30.0
+    LOCK_MAX_ACQUIRE_WAIT: float = 10.0
+
+    # Concurrency Limits
+    MAX_CONCURRENT_JOBS: int = 20
+    MAX_CONCURRENT_MISSIONS: int = 10
+    MAX_CONCURRENT_BROWSER_JOBS: int = 3
+    MAX_CONCURRENT_PYTHON_JOBS: int = 5
+    MAX_CONCURRENT_ARTIFACT_JOBS: int = 5
+    MAX_CONCURRENT_EMBEDDING_JOBS: int = 3
+    MAX_CONCURRENT_WEB_REQUESTS: int = 10
+    MAX_CONCURRENT_LLM_CALLS: int = 8
+
+    # User Quotas
+    QUOTA_MAX_ACTIVE_MISSIONS: int = 5
+    QUOTA_MAX_DAILY_TASKS: int = 100
+    QUOTA_MAX_FILE_STORAGE_MB: int = 500
+    QUOTA_MAX_CONCURRENT_JOBS: int = 5
+    QUOTA_MAX_ARTIFACT_SIZE_MB: int = 50
+    QUOTA_MAX_BROWSER_ACTIONS: int = 50
+    QUOTA_MAX_PYTHON_RUNTIME_SECONDS: float = 300.0
+    QUOTA_MAX_LLM_CALLS_PER_HOUR: int = 200
+
+    # Backpressure
+    BACKPRESSURE_QUEUE_LIMIT: int = 500
+    BACKPRESSURE_ENABLED: bool = True
+    BACKPRESSURE_REJECT_THRESHOLD: float = 0.9
+
+    # Health Checks
+    HEALTH_CHECK_ENABLED: bool = True
+    READINESS_CHECK_ENABLED: bool = True
+    HEALTH_CHECK_TIMEOUT: float = 5.0
+
+    # Observability & Metrics
+    METRICS_ENABLED: bool = True
+    METRICS_RETENTION_HOURS: int = 24
+    STRUCTURED_LOGGING_ENABLED: bool = True
+    LOG_LEVEL: str = "INFO"
+    TRACE_ENABLED: bool = True
+    ALERTING_ENABLED: bool = False
+
+    # Timeouts
+    HTTP_REQUEST_TIMEOUT: float = 30.0
+    DATABASE_QUERY_TIMEOUT: float = 10.0
+    LLM_REQUEST_TIMEOUT: float = 60.0
+    BROWSER_TASK_TIMEOUT: float = 120.0
+    PYTHON_EXECUTION_TIMEOUT: float = 60.0
+    ARTIFACT_GENERATION_TIMEOUT: float = 120.0
+    QUEUE_OPERATION_TIMEOUT: float = 5.0
+    FILE_PROCESSING_TIMEOUT: float = 300.0
+
+    # Graceful Shutdown
+    GRACEFUL_SHUTDOWN_ENABLED: bool = True
+    GRACEFUL_SHUTDOWN_TIMEOUT: float = 30.0
+
+    # Cache
+    CACHE_ENABLED: bool = True
+    CACHE_TTL_SECONDS: float = 300.0
+    CACHE_MAX_SIZE: int = 1000
+
+    # Database Pooling
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 20
+    DB_POOL_TIMEOUT: float = 10.0
+    DB_POOL_RECYCLE: float = 3600.0
+
+    # File Storage
+    FILE_STORAGE_BACKEND: str = "local"  # 'local' | 's3'
+    TEMP_FILE_MAX_AGE_HOURS: float = 24.0
+    FILE_CLEANUP_INTERVAL_HOURS: float = 1.0
+
     # Google OAuth
     GOOGLE_CLIENT_ID: str = ""
     GOOGLE_CLIENT_SECRET: str = ""
