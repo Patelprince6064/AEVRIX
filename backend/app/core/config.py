@@ -240,7 +240,7 @@ class Settings(BaseSettings):
     MISSIONS_ENABLED: bool = True
     MAX_ACTIVE_MISSIONS_PER_USER: int = 5
     MAX_GLOBAL_ACTIVE_MISSIONS: int = 20
-    MISSION_MAX_RUNTIME: float = 3600.0        # 1 hour default
+    MISSION_MAX_RUNTIME: float = 3600.0
     MISSION_MAX_STEPS: int = 50
     MISSION_MAX_TOOL_CALLS: int = 200
     MISSION_MAX_MODEL_CALLS: int = 100
@@ -256,6 +256,28 @@ class Settings(BaseSettings):
     MISSION_REPLANNING_ENABLED: bool = True
     MISSION_MAX_REPLANS: int = 5
     MISSION_DATA_RETENTION_DAYS: int = 90
+
+    # Phase 22: Advanced Security & Sandboxing
+    SECURITY_ENABLED: bool = True
+    SECURITY_POLICY_VERSION: str = "22.0"
+    TOOL_GATEWAY_ENABLED: bool = True
+    SANDBOX_DEFAULT_TIMEOUT: float = 30.0
+    SANDBOX_DEFAULT_MEMORY_MB: int = 512
+    SANDBOX_MAX_TIMEOUT: float = 120.0
+    SANDBOX_NETWORK_DEFAULT: str = "deny"
+    SECRET_REDACTION_ENABLED: bool = True
+    SSRF_PROTECTION_ENABLED: bool = True
+    PROMPT_INJECTION_DEFENSE_ENABLED: bool = True
+    SECURITY_MONITORING_ENABLED: bool = True
+    AUDIT_LOGGING_ENABLED: bool = True
+    MAX_LOGIN_ATTEMPTS: int = 10
+    LOGIN_LOCKOUT_DURATION: float = 900.0
+    MAX_PASSWORD_LENGTH: int = 128
+    MIN_PASSWORD_LENGTH: int = 8
+    SECURITY_AUDIT_MAX_EVENTS: int = 50000
+    ARCHIVE_MAX_FILES: int = 100
+    ARCHIVE_MAX_EXTRACT_SIZE: int = 104857600
+    FILE_UPLOAD_SCAN_ENABLED: bool = True
 
     # Phase 19: Document & Artifact Generation System
     ARTIFACTS_ENABLED: bool = True
