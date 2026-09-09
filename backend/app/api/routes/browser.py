@@ -50,18 +50,28 @@ async def create_session(
     data: BrowserSessionCreateRequest,
     current_user: dict = Depends(get_current_user),
 ):
-    service = _get_service()
-    session = await service.create_session(
-        user_id=current_user["user_id"],
-        metadata=data.metadata,
-    )
-    return session.to_dict()
+    try:
+        service = _get_service()
+        session = await service.create_session(
+            user_id=current_user["user_id"],
+            metadata=data.metadata,
+        )
+        return session.to_dict()
+    except Exception as e:
+        from backend.app.core.logging import logger
+        logger.warning("create_session failed: %s", e)
+        raise HTTPException(status_code=500, detail="Failed to create browser session")
 
 
 @router.get("/sessions", summary="List browser sessions")
 async def list_sessions(current_user: dict = Depends(get_current_user)):
-    service = _get_service()
-    return service.list_sessions(user_id=current_user["user_id"])
+    try:
+        service = _get_service()
+        return service.list_sessions(user_id=current_user["user_id"])
+    except Exception as e:
+        from backend.app.core.logging import logger
+        logger.warning("list_sessions failed: %s", e)
+        raise HTTPException(status_code=500, detail="Failed to list browser sessions")
 
 
 @router.get("/sessions/{session_id}", summary="Get session details")
@@ -270,8 +280,13 @@ async def get_pending_approvals(
     session_id: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user),
 ):
-    service = _get_service()
-    return service.approval.get_pending(session_id)
+    try:
+        service = _get_service()
+        return service.approval.get_pending(session_id)
+    except Exception as e:
+        from backend.app.core.logging import logger
+        logger.warning("get_pending_approvals failed: %s", e)
+        raise HTTPException(status_code=500, detail="Failed to get pending approvals")
 
 
 @router.post("/approvals/{request_id}", summary="Approve or reject")

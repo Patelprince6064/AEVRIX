@@ -29,6 +29,7 @@ engine_kwargs: dict[str, Any] = {
 # SQLite specific connect args for async
 if settings.DATABASE_URL.startswith("sqlite"):
     engine_kwargs["connect_args"] = {"check_same_thread": False}
+    engine_kwargs["pool_timeout"] = 30
 else:
     # PostgreSQL connection pooling
     engine_kwargs["pool_size"] = settings.DB_POOL_SIZE
@@ -46,6 +47,8 @@ if settings.DATABASE_URL.startswith("sqlite"):
     def _set_sqlite_pragma(dbapi_connection, connection_record):
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA busy_timeout=5000")
         cursor.close()
 
 AsyncSessionLocal = async_sessionmaker(

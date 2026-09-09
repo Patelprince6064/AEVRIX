@@ -1,19 +1,20 @@
 import { api } from './api';
 
-const API_BASE = '/api/artifacts';
+const ARTIFACTS_PATH = '/artifacts';       // used with api.request() which prepends /api
+const ARTIFACTS_URL = '/api/artifacts';    // used with raw fetch()
 
 export const artifactApi = {
   async listArtifacts({ limit = 50, offset = 0 } = {}) {
     const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-    return api.request(`${API_BASE}/?${params}`);
+    return api.request(`${ARTIFACTS_PATH}/?${params}`);
   },
 
   async getArtifact(artifactId) {
-    return api.request(`${API_BASE}/${artifactId}`);
+    return api.request(`${ARTIFACTS_PATH}/${artifactId}`);
   },
 
   async generateArtifact(data) {
-    return api.request(`${API_BASE}/generate`, {
+    return api.request(`${ARTIFACTS_PATH}/generate`, {
       method: 'POST',
       body: JSON.stringify(data),
     });
@@ -21,7 +22,7 @@ export const artifactApi = {
 
   async generateArtifactStream(data, callbacks = {}) {
     const token = localStorage.getItem('nova_token');
-    const response = await fetch(`${API_BASE}/generate-stream`, {
+    const response = await fetch(`${ARTIFACTS_URL}/generate-stream`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -59,19 +60,19 @@ export const artifactApi = {
   },
 
   async deleteArtifact(artifactId) {
-    return api.request(`${API_BASE}/${artifactId}`, { method: 'DELETE' });
+    return api.request(`${ARTIFACTS_PATH}/${artifactId}`, { method: 'DELETE' });
   },
 
   async validateArtifact(artifactId) {
-    return api.request(`${API_BASE}/${artifactId}/validate`, { method: 'POST' });
+    return api.request(`${ARTIFACTS_PATH}/${artifactId}/validate`, { method: 'POST' });
   },
 
   getDownloadUrl(artifactId) {
     const token = localStorage.getItem('nova_token');
-    return `${API_BASE}/${artifactId}/download${token ? `?token=${token}` : ''}`;
+    return `${ARTIFACTS_URL}/${artifactId}/download${token ? `?token=${token}` : ''}`;
   },
 
   async getTemplates() {
-    return api.request(`${API_BASE}/templates`);
+    return api.request(`${ARTIFACTS_PATH}/templates`);
   },
 };

@@ -65,6 +65,7 @@ async function request(endpoint, options = {}) {
 }
 
 export const api = {
+  request,
   checkHealth: async () => request('/health'),
 
   listConversations: async (limit = 100, offset = 0) =>

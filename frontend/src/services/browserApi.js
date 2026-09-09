@@ -1,6 +1,6 @@
 import { api } from './api';
 
-const BROWSER_API = '/api/browser';
+const BROWSER_API = '/browser';
 
 export const browserApi = {
   createSession: async (metadata = {}) => {

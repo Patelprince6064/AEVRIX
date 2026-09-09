@@ -14,21 +14,29 @@ export function BrowserPage() {
   const [urlInput, setUrlInput] = useState('');
   const [actionLog, setActionLog] = useState([]);
 
-  const loadSessions = useCallback(async () => {
+  const loadSessions = useCallback(async (retryCount = 0) => {
     try {
       const data = await browserApi.listSessions();
       setSessions(Array.isArray(data) ? data : []);
     } catch (e) {
-      setError(e.message);
+      if (retryCount < 2 && e.status === 500) {
+        setTimeout(() => loadSessions(retryCount + 1), 1000 * (retryCount + 1));
+      } else {
+        setError(e.message);
+      }
     }
   }, []);
 
-  const loadApprovals = useCallback(async () => {
+  const loadApprovals = useCallback(async (retryCount = 0) => {
     try {
       const data = await browserApi.getPendingApprovals();
       setPendingApprovals(Array.isArray(data) ? data : []);
     } catch (e) {
-      console.error('Failed to load approvals:', e);
+      if (retryCount < 2 && e.status === 500) {
+        setTimeout(() => loadApprovals(retryCount + 1), 1000 * (retryCount + 1));
+      } else {
+        console.error('Failed to load approvals:', e);
+      }
     }
   }, []);
 
