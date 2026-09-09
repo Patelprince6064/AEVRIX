@@ -1893,3 +1893,212 @@ class ScheduledTaskExecutionDB(Base):
         Index("idx_schedexec_task_status", "task_id", "status"),
         Index("idx_schedexec_user", "user_id", "created_at" if False else "scheduled_for"),
     )
+
+
+# ─── Phase 21: Long-Running Autonomous Agent Engine ─────────────────────────
+
+
+class MissionDB(Base):
+    """Persistent mission record for long-running autonomous agent work."""
+
+    __tablename__ = "missions"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    user_id = Column(String(36), nullable=False, index=True)
+    title = Column(String(500), nullable=False, default="")
+    objective = Column(Text, nullable=False)
+    description = Column(Text, nullable=True, default="")
+    status = Column(String(30), nullable=False, default="draft")
+    # draft/planning/ready/running/waiting/waiting_for_approval/paused/
+    # replanning/completed/failed/cancelled/expired/timed_out
+    priority = Column(String(20), nullable=False, default="normal")
+    # low/normal/high/critical
+
+    plan_json = Column(Text, nullable=True, default="{}")
+    plan_version = Column(Integer, nullable=False, default=1)
+    current_step = Column(Integer, nullable=False, default=0)
+    total_steps = Column(Integer, nullable=False, default=0)
+    progress = Column(Float, nullable=False, default=0.0)
+
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+    paused_at = Column(DateTime(timezone=True), nullable=True)
+    failed_at = Column(DateTime(timezone=True), nullable=True)
+    cancelled_at = Column(DateTime(timezone=True), nullable=True)
+    deadline = Column(DateTime(timezone=True), nullable=True)
+
+    max_runtime = Column(Float, nullable=False, default=3600.0)
+    max_steps = Column(Integer, nullable=False, default=50)
+    max_tool_calls = Column(Integer, nullable=False, default=200)
+    max_model_calls = Column(Integer, nullable=False, default=100)
+    max_cost = Column(Float, nullable=True)
+
+    total_tool_calls = Column(Integer, nullable=False, default=0)
+    total_model_calls = Column(Integer, nullable=False, default=0)
+    total_subagents = Column(Integer, nullable=False, default=0)
+    replan_count = Column(Integer, nullable=False, default=0)
+    retry_count = Column(Integer, nullable=False, default=0)
+
+    last_heartbeat = Column(DateTime(timezone=True), nullable=True)
+    worker_id = Column(String(100), nullable=True)
+    lease_until = Column(DateTime(timezone=True), nullable=True)
+
+    error = Column(Text, nullable=True)
+    metadata_json = Column(Text, nullable=True, default="{}")
+    summary_json = Column(Text, nullable=True, default="{}")
+    notification_config_json = Column(Text, nullable=True, default="{}")
+
+    __table_args__ = (
+        Index("idx_mission_user_status", "user_id", "status"),
+        Index("idx_mission_status", "status"),
+        Index("idx_mission_worker", "worker_id"),
+        Index("idx_mission_heartbeat", "last_heartbeat"),
+    )
+
+
+class MissionTaskDB(Base):
+    """Individual task within a mission plan."""
+
+    __tablename__ = "mission_tasks"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    mission_id = Column(
+        String(36),
+        ForeignKey("missions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    step_number = Column(Integer, nullable=False, default=0)
+    title = Column(String(500), nullable=False, default="")
+    description = Column(Text, nullable=True, default="")
+    status = Column(String(30), nullable=False, default="pending")
+    # pending/ready/running/waiting/waiting_for_approval/completed/
+    # failed/skipped/blocked/cancelled
+
+    assigned_agent = Column(String(100), nullable=True)
+    assigned_skill = Column(String(100), nullable=True)
+    required_tools_json = Column(Text, nullable=True, default="[]")
+
+    dependencies_json = Column(Text, nullable=True, default="[]")
+    result_json = Column(Text, nullable=True, default="{}")
+    verification_status = Column(String(20), nullable=True, default="pending")
+    # pending/passed/failed/skipped
+
+    retry_count = Column(Integer, nullable=False, default=0)
+    max_retries = Column(Integer, nullable=False, default=3)
+    error = Column(Text, nullable=True)
+
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+    metadata_json = Column(Text, nullable=True, default="{}")
+
+    __table_args__ = (
+        Index("idx_mtask_mission_step", "mission_id", "step_number"),
+        Index("idx_mtask_mission_status", "mission_id", "status"),
+    )
+
+
+class MissionExecutionDB(Base):
+    """Execution record for each task execution attempt within a mission."""
+
+    __tablename__ = "mission_executions"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    mission_id = Column(
+        String(36),
+        ForeignKey("missions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    task_id = Column(
+        String(36),
+        ForeignKey("mission_tasks.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    attempt_number = Column(Integer, nullable=False, default=1)
+    worker_id = Column(String(100), nullable=True)
+    status = Column(String(30), nullable=False, default="pending")
+    # pending/running/completed/failed/cancelled/timed_out
+
+    input_json = Column(Text, nullable=True, default="{}")
+    output_json = Column(Text, nullable=True, default="{}")
+    error = Column(Text, nullable=True)
+    tool_calls_used = Column(Integer, nullable=False, default=0)
+    model_calls_used = Column(Integer, nullable=False, default=0)
+    duration_ms = Column(Float, nullable=True)
+
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+    last_heartbeat = Column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        Index("idx_mexec_mission_task", "mission_id", "task_id"),
+        Index("idx_mexec_worker", "worker_id"),
+        Index("idx_mexec_status", "status"),
+    )
+
+
+class MissionCheckpointDB(Base):
+    """Checkpoint for mission recovery after crashes/restarts."""
+
+    __tablename__ = "mission_checkpoints"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    mission_id = Column(
+        String(36),
+        ForeignKey("missions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    checkpoint_number = Column(Integer, nullable=False, default=0)
+    plan_version = Column(Integer, nullable=False, default=1)
+    current_step = Column(Integer, nullable=False, default=0)
+    mission_status = Column(String(30), nullable=False)
+
+    completed_tasks_json = Column(Text, nullable=True, default="[]")
+    pending_tasks_json = Column(Text, nullable=True, default="[]")
+    task_results_json = Column(Text, nullable=True, default="{}")
+    observations_json = Column(Text, nullable=True, default="[]")
+    plan_json = Column(Text, nullable=True, default="{}")
+    metadata_json = Column(Text, nullable=True, default="{}")
+
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    __table_args__ = (
+        Index("idx_mcp_mission_num", "mission_id", "checkpoint_number"),
+    )
+
+
+class MissionEventDB(Base):
+    """Event log for mission timeline and observability."""
+
+    __tablename__ = "mission_events"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
+    mission_id = Column(
+        String(36),
+        ForeignKey("missions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    task_id = Column(String(36), nullable=True, index=True)
+    event_type = Column(String(50), nullable=False)
+    # mission_created/mission_planning/mission_started/mission_task_started/
+    # mission_task_completed/mission_task_failed/mission_replanning/
+    # mission_waiting/mission_waiting_approval/mission_checkpoint/
+    # mission_paused/mission_resumed/mission_completed/mission_failed/
+    # mission_cancelled/mission_timed_out/mission_error
+    data_json = Column(Text, nullable=True, default="{}")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    __table_args__ = (
+        Index("idx_mevent_mission_type", "mission_id", "event_type"),
+        Index("idx_mevent_created", "mission_id", "created_at"),
+    )

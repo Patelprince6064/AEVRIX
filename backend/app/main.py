@@ -133,8 +133,21 @@ async def lifespan(app: FastAPI):
         scheduler = get_scheduler_engine()
         scheduler.start()
 
+    # Start mission engine
+    if settings.MISSIONS_ENABLED:
+        from backend.app.mission.service import get_mission_service
+        mission_svc = get_mission_service()
+        mission_svc.start()
+
     logger.info(f"AEVRIX Backend ready on {settings.APP_HOST}:{settings.APP_PORT} (Env: {settings.APP_ENV})")
     yield
+    # Shutdown mission engine
+    if settings.MISSIONS_ENABLED:
+        try:
+            from backend.app.mission.service import get_mission_service
+            get_mission_service().stop()
+        except Exception:
+            pass
     # Shutdown scheduler engine
     if settings.SCHEDULER_ENABLED:
         try:

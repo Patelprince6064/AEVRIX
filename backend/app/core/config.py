@@ -236,6 +236,27 @@ class Settings(BaseSettings):
     SCHEDULER_RETRY_DELAY: float = 60.0
     SCHEDULER_APPROVAL_EXPIRY: float = 3600.0
 
+    # Phase 21: Long-Running Autonomous Agent Engine
+    MISSIONS_ENABLED: bool = True
+    MAX_ACTIVE_MISSIONS_PER_USER: int = 5
+    MAX_GLOBAL_ACTIVE_MISSIONS: int = 20
+    MISSION_MAX_RUNTIME: float = 3600.0        # 1 hour default
+    MISSION_MAX_STEPS: int = 50
+    MISSION_MAX_TOOL_CALLS: int = 200
+    MISSION_MAX_MODEL_CALLS: int = 100
+    MISSION_MAX_SUBAGENTS: int = 10
+    MISSION_MAX_RETRIES: int = 3
+    MISSION_RETRY_BACKOFF_BASE: float = 2.0
+    MISSION_RETRY_MAX_DELAY: float = 120.0
+    MISSION_HEARTBEAT_TIMEOUT: float = 120.0
+    MISSION_CHECKPOINT_INTERVAL: float = 10.0
+    MISSION_APPROVAL_TIMEOUT: float = 3600.0
+    MISSION_PLANNING_TIMEOUT: float = 120.0
+    MISSION_VERIFICATION_ENABLED: bool = True
+    MISSION_REPLANNING_ENABLED: bool = True
+    MISSION_MAX_REPLANS: int = 5
+    MISSION_DATA_RETENTION_DAYS: int = 90
+
     # Phase 19: Document & Artifact Generation System
     ARTIFACTS_ENABLED: bool = True
     MAX_PDF_SIZE_MB: int = 20
