@@ -59,7 +59,7 @@ def _skill_to_response(skill: SkillDefinition) -> SkillResponse:
 # ------------------------------------------------------------------
 
 @router.post(
-    "/",
+    "",
     status_code=status.HTTP_201_CREATED,
     summary="Create a new skill",
 )
@@ -114,7 +114,7 @@ async def create_skill(
     return _skill_to_response(saved_skill)
 
 
-@router.get("/", summary="List skills for the current user")
+@router.get("", summary="List skills for the current user")
 async def list_skills(
     category: Optional[str] = Query(None),
     include_disabled: bool = Query(False),

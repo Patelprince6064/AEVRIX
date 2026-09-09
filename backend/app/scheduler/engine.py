@@ -275,7 +275,14 @@ class SchedulerEngine:
                 yield _db_session_override
 
             return _override()
-        return self._get_session()
+        from contextlib import asynccontextmanager
+
+        @asynccontextmanager
+        async def _new_session():
+            async with AsyncSessionLocal() as session:
+                yield session
+
+        return _new_session()
 
     # ─── CRUD Operations ─────────────────────────────────────────────────
 

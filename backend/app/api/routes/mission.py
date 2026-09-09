@@ -64,7 +64,7 @@ def _mission_to_response(mission) -> MissionResponse:
 
 
 @router.post(
-    "/",
+    "",
     status_code=status.HTTP_201_CREATED,
     summary="Create a new mission",
 )
@@ -97,7 +97,7 @@ async def create_mission(
 
 
 @router.get(
-    "/",
+    "",
     summary="List missions",
 )
 async def list_missions(

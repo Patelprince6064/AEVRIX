@@ -77,7 +77,7 @@ async def generate_artifact(
     )
 
 
-@router.get("/", response_model=ArtifactListResponse)
+@router.get("", response_model=ArtifactListResponse)
 async def list_artifacts(
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0),

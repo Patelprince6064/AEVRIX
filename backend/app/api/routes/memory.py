@@ -73,19 +73,24 @@ async def list_memories(
     session: AsyncSession = Depends(get_db),
 ):
     """List persistent memories for the current user."""
-    service = MemoryService(session)
-    memories = await service.list_memories(
-        user_id=current_user["user_id"],
-        project_id=project_id,
-        memory_type=memory_type,
-        status=status_filter if status_filter != "all" else None,
-        limit=limit,
-        offset=offset,
-    )
-    return MemoryListResponse(
-        total=len(memories),
-        memories=[_to_memory_response(m) for m in memories],
-    )
+    try:
+        service = MemoryService(session)
+        memories = await service.list_memories(
+            user_id=current_user["user_id"],
+            project_id=project_id,
+            memory_type=memory_type,
+            status=status_filter if status_filter != "all" else None,
+            limit=limit,
+            offset=offset,
+        )
+        return MemoryListResponse(
+            total=len(memories),
+            memories=[_to_memory_response(m) for m in memories],
+        )
+    except Exception as e:
+        from backend.app.core.logging import logger
+        logger.warning("list_memories failed: %s", e)
+        raise HTTPException(status_code=500, detail=f"Failed to list memories: {e}")
 
 
 @router.post("/memory", response_model=MemoryResponse, status_code=status.HTTP_201_CREATED)
@@ -282,18 +287,23 @@ async def get_memory_settings(
     session: AsyncSession = Depends(get_db),
 ):
     """Get user's memory configuration settings."""
-    service = MemoryService(session)
-    settings_db = await service.get_settings(user_id=current_user["user_id"])
-    return MemorySettingsResponse(
-        user_id=settings_db.user_id,
-        enabled=settings_db.enabled,
-        automatic_memory=getattr(settings_db, "automatic_memory", True),
-        min_importance=settings_db.min_importance,
-        min_confidence=settings_db.min_confidence,
-        max_memories=settings_db.max_memories,
-        max_memory_tokens=getattr(settings_db, "max_memory_tokens", 2000),
-        updated_at=settings_db.updated_at,
-    )
+    try:
+        service = MemoryService(session)
+        settings_db = await service.get_settings(user_id=current_user["user_id"])
+        return MemorySettingsResponse(
+            user_id=settings_db.user_id,
+            enabled=settings_db.enabled,
+            automatic_memory=getattr(settings_db, "automatic_memory", None) or True,
+            min_importance=settings_db.min_importance,
+            min_confidence=settings_db.min_confidence,
+            max_memories=settings_db.max_memories,
+            max_memory_tokens=getattr(settings_db, "max_memory_tokens", None) or 2000,
+            updated_at=settings_db.updated_at,
+        )
+    except Exception as e:
+        from backend.app.core.logging import logger
+        logger.warning("get_memory_settings failed: %s", e)
+        raise HTTPException(status_code=500, detail=f"Failed to get memory settings: {e}")
 
 
 @router.patch("/settings/memory", response_model=MemorySettingsResponse)

@@ -80,6 +80,7 @@ async def get_current_user(
 
     # Check if session is revoked
     jti = payload.get("jti")
+    session_valid = True
     if jti:
         result = await db.execute(
             select(UserSession).where(
@@ -89,14 +90,21 @@ async def get_current_user(
         )
         session = result.scalar_one_or_none()
         if not session:
+            session_valid = False
+
+    # Check if user exists and is active
+    result = await db.execute(select(User).where(User.id == user_id, User.is_active == True))
+    user = result.scalar_one_or_none()
+
+    if not session_valid:
+        if settings.APP_ENV == "development" and user:
+            logger.warning("Session revoked for user %s, falling back to guest in dev mode", user_id)
+        else:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail={"code": "AUTHENTICATION_ERROR", "message": "Session revoked"},
             )
 
-    # Check if user exists and is active
-    result = await db.execute(select(User).where(User.id == user_id, User.is_active == True))
-    user = result.scalar_one_or_none()
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

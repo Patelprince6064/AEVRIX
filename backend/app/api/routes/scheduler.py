@@ -19,7 +19,7 @@ router = APIRouter(prefix="/scheduled-tasks", tags=["scheduler"])
 
 
 @router.post(
-    "/",
+    "",
     status_code=status.HTTP_201_CREATED,
     summary="Create a scheduled task",
 )
@@ -71,7 +71,7 @@ async def parse_schedule(
 
 
 @router.get(
-    "/",
+    "",
     summary="List scheduled tasks",
 )
 async def list_scheduled_tasks(
