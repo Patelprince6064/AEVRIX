@@ -329,7 +329,6 @@ export function AuthPage() {
                   {mode === 'login' && (
                     <button
                       type="button"
-                      onClick={() => alert('Password reset dispatched to operator email.')}
                       className="text-[11px] text-zinc-500 hover:text-violet-400 transition-colors"
                     >
                       Forgot key?

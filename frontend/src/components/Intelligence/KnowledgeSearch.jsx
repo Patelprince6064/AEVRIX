@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Search, Filter, FileText, Code, Globe, Database } from 'lucide-react';
-import api from '../services/api';
+import { api } from '../../services/api';
 
 export default function KnowledgeSearch() {
   const [query, setQuery] = useState('');

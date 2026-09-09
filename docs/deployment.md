@@ -1,192 +1,111 @@
-# NOVA Agent - Deployment Guide
+# Deployment Guide
 
-## Prerequisites
+## Development
 
-- Docker and Docker Compose
-- Python 3.11+
-- Node.js 20+
-- PostgreSQL 16+ (production)
-
-## Development Setup
-
-### 1. Clone Repository
 ```bash
-git clone <repository-url>
-cd nova-agent
-```
-
-### 2. Environment Configuration
-```bash
-cp .env.example .env
-# Edit .env with your configuration
-```
-
-### 3. Backend Setup
-```bash
+# Backend
 cd backend
+python -m venv venv
+venv\Scripts\activate  # Windows
 pip install -r requirements.txt
-uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
-```
+cp .env.example .env
+python -m uvicorn backend.app.main:app --reload --port 8000
 
-### 4. Frontend Setup
-```bash
+# Frontend
 cd frontend
 npm install
 npm run dev
 ```
 
-### 5. Database Setup
-```bash
-cd backend
-python -m alembic upgrade head
-```
+Frontend: http://localhost:5173 | Backend: http://localhost:8000
 
-## Production Deployment
+## Production (Docker)
 
-### Docker Deployment
+AEVRIX includes a `docker-compose.yml` with three services:
 
-#### 1. Configure Environment
+### Services
+
+| Service | Image | Port |
+|---------|-------|------|
+| `postgres` | postgres:16-alpine | 5432 |
+| `backend` | Custom build | 8000 |
+| `frontend` | Custom build | 80 |
+
+### Steps
+
+1. Configure environment:
 ```bash
 cp .env.example .env
-# Edit .env with production values
+# Set POSTGRES_PASSWORD, JWT_SECRET, SECRET_KEY, LLM_API_KEY
 ```
 
-#### 2. Build and Start
+2. Start all services:
 ```bash
-docker-compose up -d --build
+docker compose up -d
 ```
 
-#### 3. Run Migrations
+3. Verify health:
 ```bash
-docker-compose exec backend python -m alembic upgrade head
+curl http://localhost:8000/health
 ```
-
-#### 4. Verify Deployment
-```bash
-curl http://localhost:8000/api/health
-```
-
-### Manual Deployment
-
-#### 1. Backend
-```bash
-cd backend
-pip install -r requirements.txt
-gunicorn backend.app.main:app -w 4 -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:8000
-```
-
-#### 2. Frontend
-```bash
-cd frontend
-npm run build
-# Serve dist/ with nginx or similar
-```
-
-#### 3. Database
-```bash
-cd backend
-python -m alembic upgrade head
-```
-
-## Configuration
 
 ### Environment Variables
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| APP_ENV | Environment | development |
-| APP_HOST | Bind host | 0.0.0.0 |
-| APP_PORT | Bind port | 8000 |
-| DEBUG | Debug mode | false |
-| DATABASE_URL | Database URL | sqlite+aiosqlite:///./nova.db |
-| JWT_SECRET | JWT secret | CHANGE_ME |
-| LLM_PROVIDER | LLM provider | mock |
-| LLM_API_KEY | LLM API key | |
-| LLM_MODEL | LLM model | gpt-4o-mini |
+Required for production:
+- `POSTGRES_PASSWORD` — Database password
+- `JWT_SECRET` — 64-character random string
+- `SECRET_KEY` — 64-character random string
+- `LLM_API_KEY` — LLM provider API key
 
-### Production Configuration
+Optional:
+- `LLM_PROVIDER` — "openai" (default)
+- `LLM_MODEL` — Model identifier
+- `LLM_BASE_URL` — Custom API endpoint
+- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — Google OAuth
+- `CORS_ORIGINS` — Comma-separated allowed origins
 
-For production, update:
-1. `APP_ENV=production`
-2. `DEBUG=false`
-3. `DATABASE_URL` to PostgreSQL
-4. `JWT_SECRET` to secure random string
-5. `LLM_API_KEY` to real API key
-6. `CORS_ORIGINS` to your domain
+## Database
+
+- **Dev**: SQLite (`nova.db`) — zero configuration
+- **Prod**: PostgreSQL with pgvector extension for vector search
+- Connection string: `postgresql+asyncpg://user:pass@host:5432/db`
+- Auto-initialization on startup (creates tables and default roles)
+
+## Production Features
+
+The backend includes these production features (Phase 23):
+- Worker pool for background job processing
+- Distributed locking for coordination
+- Backpressure and rate limiting
+- Health checks and readiness probes
+- Structured logging with request IDs
+- Metrics collection (HTTP requests, durations, errors)
+- Graceful shutdown with request draining
+
+## Reverse Proxy
+
+For production, place behind nginx or similar:
+
+```nginx
+server {
+    listen 80;
+    server_name your-domain.com;
+
+    location /api/ {
+        proxy_pass http://backend:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
+    location / {
+        proxy_pass http://frontend:80;
+    }
+}
+```
 
 ## Monitoring
 
-### Health Checks
-- `GET /api/health` - Basic health check
-- `GET /api/health/live` - Liveness probe
-- `GET /api/health/ready` - Readiness probe
-
-### Logs
-- Application logs: stdout/stderr
-- Access logs: via nginx
-- Audit logs: database
-
-### Metrics
-- Request count
-- Response time
-- Error rate
-- Queue depth
-- Worker health
-
-## Backup
-
-### Database Backup
-```bash
-# PostgreSQL
-pg_dump nova_db > backup.sql
-
-# SQLite
-cp nova.db nova_backup.db
-```
-
-### Restore
-```bash
-# PostgreSQL
-psql nova_db < backup.sql
-
-# SQLite
-cp nova_backup.db nova.db
-```
-
-## Scaling
-
-### Horizontal Scaling
-- Scale backend instances
-- Use load balancer
-- Share database
-- Use Redis for cache
-
-### Vertical Scaling
-- Increase CPU/memory
-- Optimize queries
-- Add indexes
-- Connection pooling
-
-## Troubleshooting
-
-### Common Issues
-
-1. **Database connection failed**
-   - Check DATABASE_URL
-   - Verify database is running
-   - Check credentials
-
-2. **Authentication errors**
-   - Verify JWT_SECRET is set
-   - Check token expiration
-   - Verify user is active
-
-3. **LLM errors**
-   - Check LLM_API_KEY
-   - Verify LLM_PROVIDER
-   - Check API quota
-
-4. **File upload errors**
-   - Check storage permissions
-   - Verify file size limits
-   - Check disk space
+- Health endpoint: `/api/health`
+- Production status: `/api/production/health`
+- Metrics: `/api/production/metrics` (if enabled)
+- Scheduler status: `/api/scheduler/health`

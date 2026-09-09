@@ -1,132 +1,104 @@
-# NOVA Agent - Security Guide
+# Security Architecture
 
-## Security Architecture
+## Overview
 
-### Authentication
+AEVRIX implements defense-in-depth security across authentication, tool execution, code sandboxing, input validation, and audit logging.
 
-#### JWT Tokens
-- Tokens expire after 24 hours
-- Tokens include user ID, email, role, and JWT ID
-- Tokens can be revoked via session management
-- Secret key must be changed in production
+## Security Layers
 
-#### API Keys
-- Keys are hashed with SHA-256 before storage
-- Only key prefix is displayed to users
-- Keys can be scoped to specific permissions
-- Keys can be revoked at any time
+### 1. Authentication & Authorization
 
-#### Password Security
-- Passwords are hashed using PBKDF2 with SHA-256
-- Random salt is generated for each password
-- 100,000 iterations for key derivation
+- JWT tokens with session tracking and revocation
+- API key authentication with scoped permissions
+- Google OAuth with account linking
+- Role-based access control (user, admin, super_admin)
+- All data scoped by `user_id`
 
-### Authorization
+### 2. Rate Limiting & Backpressure
 
-#### Role-Based Access Control (RBAC)
-- **User**: Standard user permissions
-- **Admin**: Administrative permissions
-- **Super Admin**: Full system access
+- Per-IP rate limiting with endpoint-specific limits
+- Backpressure system rejects requests when system is overloaded
+- HTTP 429 (rate limited) and 503 (overloaded) responses with Retry-After headers
 
-#### Resource Ownership
-- Users can only access their own resources
-- Project isolation prevents cross-project access
-- Server-side ownership checks on all endpoints
+### 3. Tool Gateway
 
-### Security Controls
+`backend/app/security/tool_gateway.py`:
+- All tool invocations pass through the gateway
+- Policy engine assesses risk level per tool/action
+- Input validation against schemas
+- Secret redaction in logs and outputs
+- Full audit trail of every invocation
 
-#### Rate Limiting
-- Login: 5 attempts per minute
-- Registration: 3 attempts per 5 minutes
-- Chat: 30 requests per minute
-- Default: 100 requests per minute
+### 4. Code Sandboxing
 
-#### Input Validation
-- All inputs validated server-side
-- Pydantic schemas for request validation
-- SQL injection prevention via ORM
-- XSS prevention via output encoding
+`backend/app/security/sandbox_policy.py`:
+- Network access control (deny/allowlist/allow_all)
+- Filesystem isolation (read_only/isolated/restricted)
+- CPU, memory, and timeout limits
+- Python module allowlist/blocklist
+- Builtin function blocklist (eval, exec, compile, __import__)
+- Dangerous pattern detection (os.system, subprocess, path traversal)
 
-#### File Security
+### 5. Prompt Injection Defense
+
+`backend/app/security/prompt_defense.py`:
+- 20+ direct injection patterns detected and neutralized
+- Indirect injection patterns for external content
+- Agent outputs sanitized before use as context
+- Severity scoring (low/medium/high/critical)
+
+### 6. URL Validation
+
+`backend/app/security/url_validator.py`:
+- SSRF protection blocks private IPs and localhost
+- Domain allowlist/blocklist
+- Protocol validation (https preferred)
+- Download URL validation
+
+### 7. Secret Redaction
+
+`backend/app/security/secret_redaction.py`:
+- API keys, tokens, passwords redacted from logs
+- Pattern-based detection for common secret formats
+- Applied to all tool outputs and error messages
+
+### 8. File Security
+
+`backend/app/security/file_security.py`:
 - File type validation
-- File size limits
-- MIME type verification
-- Secure storage paths
-- Path traversal prevention
+- Archive extraction limits (max files, max size)
+- Upload content scanning
 
-#### Code Execution Security
-- AST-based static analysis
-- Dangerous module blocking
-- Resource limits (CPU, memory, timeout)
-- Filesystem isolation
-- Network restrictions
+### 9. Audit Logging
 
-#### SSRF Protection
-- Block localhost access
-- Block private IP ranges
-- Block cloud metadata endpoints
-- Validate allowed domains
+`backend/app/security/audit.py`:
+- All security-relevant events logged
+- Login attempts, tool invocations, policy decisions
+- Configurable retention (default 90 days)
 
-### Audit Logging
+### 10. Security Monitoring
 
-All security events are logged:
-- Login attempts (success/failure)
-- Logout events
-- API key creation/revocation
-- Permission changes
-- Resource access
+`backend/app/security/monitoring.py`:
+- Real-time security event monitoring
+- Anomaly detection for suspicious patterns
+- Alert thresholds for brute force and injection attempts
 
-### Data Protection
+## Security Headers
 
-#### Secrets Management
-- Never commit .env files
-- Mask secrets in logs
-- Use environment variables
-- Rotate secrets regularly
+Applied to all HTTP responses:
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `X-XSS-Protection: 1; mode=block`
+- `Strict-Transport-Security: max-age=31536000; includeSubDomains`
 
-#### User Data Isolation
-- Database-level user isolation
-- Project-level data isolation
-- Conversation-level isolation
-- Memory-level isolation
+## Configuration
 
-### Deployment Security
-
-#### Production Checklist
-1. Change JWT_SECRET
-2. Change default database password
-3. Enable HTTPS
-4. Configure CORS properly
-5. Set up rate limiting
-6. Enable audit logging
-7. Configure backup strategy
-8. Set up monitoring
-
-#### Docker Security
-- Use non-root containers
-- Use minimal base images
-- Pin dependency versions
-- Health checks configured
-- No secrets in images
-
-### Security Testing
-
-Regular security testing should include:
-- Authentication bypass attempts
-- Authorization bypass attempts
-- IDOR testing
-- SQL injection testing
-- XSS testing
-- SSRF testing
-- File upload abuse testing
-- Rate limit bypass testing
-
-### Incident Response
-
-If a security incident is detected:
-1. Log the event
-2. Notify administrators
-3. Block malicious IPs
-4. Revoke compromised credentials
-5. Review audit logs
-6. Update security controls
+Key security settings:
+- `SECURITY_ENABLED`: true
+- `TOOL_GATEWAY_ENABLED`: true
+- `SECRET_REDACTION_ENABLED`: true
+- `SSRF_PROTECTION_ENABLED`: true
+- `PROMPT_INJECTION_DEFENSE_ENABLED`: true
+- `MAX_LOGIN_ATTEMPTS`: 10
+- `LOGIN_LOCKOUT_DURATION`: 900s
+- `MIN_PASSWORD_LENGTH`: 8

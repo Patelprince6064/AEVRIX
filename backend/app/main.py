@@ -228,6 +228,7 @@ app = FastAPI(
     description="Backend API and Agent orchestration platform for AEVRIX Agent.",
     version="1.0.0",
     lifespan=lifespan,
+    redirect_slashes=False,
     docs_url="/docs" if (settings.DEBUG or settings.APP_ENV == "development") else None,
     redoc_url="/redoc" if (settings.DEBUG or settings.APP_ENV == "development") else None,
 )

@@ -65,6 +65,22 @@ async function request(endpoint, options = {}) {
 }
 
 export const api = {
+  get: async (url, options = {}) => {
+    const token = localStorage.getItem('nova_token');
+    const headers = { 'Content-Type': 'application/json', ...options.headers };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const response = await fetch(url, { ...options, headers });
+    if (!response.ok) throw new Error(`API error: ${response.status}`);
+    return response.json();
+  },
+  post: async (url, body = {}, options = {}) => {
+    const token = localStorage.getItem('nova_token');
+    const headers = { 'Content-Type': 'application/json', ...options.headers };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const response = await fetch(url, { method: 'POST', body: JSON.stringify(body), ...options, headers });
+    if (!response.ok) throw new Error(`API error: ${response.status}`);
+    return response.json();
+  },
   request,
   checkHealth: async () => request('/health'),
 

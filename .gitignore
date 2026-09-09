@@ -37,6 +37,8 @@ frontend/dist-ssr/
 .env
 *.env
 !.env.example
+backend/.env
+frontend/.env
 nova.db
 *.sqlite3
 *.db
@@ -48,12 +50,14 @@ nova.db
 logs/
 backend.log
 backend_err.log
+artifact_debug.log
 
 # Data directories (runtime data, not source)
 data/uploads/
 data/generated/
 data/computer_use/
 data/memory/
+backend/data/
 backend/data/artifacts/
 
 # Docker overrides (may contain secrets)

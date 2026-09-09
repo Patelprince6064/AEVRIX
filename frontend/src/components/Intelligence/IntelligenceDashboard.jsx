@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Activity, Brain, Database, Search, BarChart3, Settings, RefreshCw, Zap, Target, TrendingUp } from 'lucide-react';
-import api from '../services/api';
+import { api } from '../../services/api';
 
 export default function IntelligenceDashboard() {
   const [stats, setStats] = useState(null);

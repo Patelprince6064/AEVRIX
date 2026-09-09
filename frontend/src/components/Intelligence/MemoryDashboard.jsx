@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Database, Search, Trash2, Edit3, Plus, RefreshCw } from 'lucide-react';
-import api from '../services/api';
+import { api } from '../../services/api';
 
 export default function MemoryDashboard() {
   const [memories, setMemories] = useState([]);

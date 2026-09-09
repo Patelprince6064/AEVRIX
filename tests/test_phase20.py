@@ -459,7 +459,7 @@ class TestSchedulerAPI:
         from backend.app.scheduler.engine import set_db_session_override, clear_db_session_override
         set_db_session_override(test_session)
         try:
-            response = await authenticated_client.post("/api/scheduled-tasks/", json={
+            response = await authenticated_client.post("/api/scheduled-tasks", json={
                 "name": "API Test Task",
                 "prompt": "Summarize AI news",
                 "schedule": {"type": "recurring", "frequency": "daily", "time": "08:00"},
@@ -477,12 +477,12 @@ class TestSchedulerAPI:
         from backend.app.scheduler.engine import set_db_session_override, clear_db_session_override
         set_db_session_override(test_session)
         try:
-            await authenticated_client.post("/api/scheduled-tasks/", json={
+            await authenticated_client.post("/api/scheduled-tasks", json={
                 "name": "List Test",
                 "prompt": "Test",
                 "schedule": {"type": "recurring", "frequency": "daily", "time": "09:00"},
             })
-            response = await authenticated_client.get("/api/scheduled-tasks/")
+            response = await authenticated_client.get("/api/scheduled-tasks")
         finally:
             clear_db_session_override()
         assert response.status_code == 200
@@ -495,7 +495,7 @@ class TestSchedulerAPI:
         from backend.app.scheduler.engine import set_db_session_override, clear_db_session_override
         set_db_session_override(test_session)
         try:
-            create_resp = await authenticated_client.post("/api/scheduled-tasks/", json={
+            create_resp = await authenticated_client.post("/api/scheduled-tasks", json={
                 "name": "Get API Test",
                 "prompt": "Test",
                 "schedule": {"type": "recurring", "frequency": "daily", "time": "09:00"},
@@ -512,7 +512,7 @@ class TestSchedulerAPI:
         from backend.app.scheduler.engine import set_db_session_override, clear_db_session_override
         set_db_session_override(test_session)
         try:
-            create_resp = await authenticated_client.post("/api/scheduled-tasks/", json={
+            create_resp = await authenticated_client.post("/api/scheduled-tasks", json={
                 "name": "Update API Test",
                 "prompt": "Test",
                 "schedule": {"type": "recurring", "frequency": "daily", "time": "09:00"},
@@ -531,7 +531,7 @@ class TestSchedulerAPI:
         from backend.app.scheduler.engine import set_db_session_override, clear_db_session_override
         set_db_session_override(test_session)
         try:
-            create_resp = await authenticated_client.post("/api/scheduled-tasks/", json={
+            create_resp = await authenticated_client.post("/api/scheduled-tasks", json={
                 "name": "Pause API Test",
                 "prompt": "Test",
                 "schedule": {"type": "recurring", "frequency": "daily", "time": "09:00"},
@@ -552,7 +552,7 @@ class TestSchedulerAPI:
         from backend.app.scheduler.engine import set_db_session_override, clear_db_session_override
         set_db_session_override(test_session)
         try:
-            create_resp = await authenticated_client.post("/api/scheduled-tasks/", json={
+            create_resp = await authenticated_client.post("/api/scheduled-tasks", json={
                 "name": "Cancel API Test",
                 "prompt": "Test",
                 "schedule": {"type": "recurring", "frequency": "daily", "time": "09:00"},
@@ -569,7 +569,7 @@ class TestSchedulerAPI:
         from backend.app.scheduler.engine import set_db_session_override, clear_db_session_override
         set_db_session_override(test_session)
         try:
-            create_resp = await authenticated_client.post("/api/scheduled-tasks/", json={
+            create_resp = await authenticated_client.post("/api/scheduled-tasks", json={
                 "name": "Delete API Test",
                 "prompt": "Test",
                 "schedule": {"type": "recurring", "frequency": "daily", "time": "09:00"},
@@ -593,7 +593,7 @@ class TestSchedulerAPI:
 
     @pytest.mark.asyncio
     async def test_unauthenticated_access_denied(self, client: AsyncClient):
-        response = await client.get("/api/scheduled-tasks/")
+        response = await client.get("/api/scheduled-tasks")
         assert response.status_code in (401, 403)
 
     @pytest.mark.asyncio
@@ -601,7 +601,7 @@ class TestSchedulerAPI:
         from backend.app.scheduler.engine import set_db_session_override, clear_db_session_override
         set_db_session_override(test_session)
         try:
-            create_resp = await authenticated_client.post("/api/scheduled-tasks/", json={
+            create_resp = await authenticated_client.post("/api/scheduled-tasks", json={
                 "name": "Isolation Test",
                 "prompt": "Test",
                 "schedule": {"type": "recurring", "frequency": "daily", "time": "09:00"},
@@ -861,14 +861,14 @@ class TestRegression:
     @pytest.mark.asyncio
     async def test_workflows_endpoint(self, authenticated_client: AsyncClient):
         response = await authenticated_client.get("/api/workflows/")
-        assert response.status_code in (200, 307)
+        assert response.status_code == 200
 
     @pytest.mark.asyncio
     async def test_skills_endpoint(self, authenticated_client: AsyncClient):
-        response = await authenticated_client.get("/api/skills/")
+        response = await authenticated_client.get("/api/skills")
         assert response.status_code == 200
 
     @pytest.mark.asyncio
     async def test_memory_endpoint(self, authenticated_client: AsyncClient):
-        response = await authenticated_client.get("/api/memory/")
-        assert response.status_code in (200, 307)
+        response = await authenticated_client.get("/api/memory")
+        assert response.status_code == 200

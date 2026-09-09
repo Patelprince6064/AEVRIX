@@ -412,7 +412,7 @@ class TestMissionAPI:
 
     @pytest.mark.asyncio
     async def test_create_mission(self, authenticated_client):
-        response = await authenticated_client.post("/api/missions/", json={
+        response = await authenticated_client.post("/api/missions", json={
             "objective": "Research AI frameworks",
             "priority": "normal",
         })
@@ -423,17 +423,17 @@ class TestMissionAPI:
 
     @pytest.mark.asyncio
     async def test_list_missions(self, authenticated_client):
-        await authenticated_client.post("/api/missions/", json={"objective": "Test 1"})
-        await authenticated_client.post("/api/missions/", json={"objective": "Test 2"})
+        await authenticated_client.post("/api/missions", json={"objective": "Test 1"})
+        await authenticated_client.post("/api/missions", json={"objective": "Test 2"})
 
-        response = await authenticated_client.get("/api/missions/")
+        response = await authenticated_client.get("/api/missions")
         assert response.status_code == 200
         data = response.json()
         assert data["total"] >= 2
 
     @pytest.mark.asyncio
     async def test_get_mission(self, authenticated_client):
-        create_resp = await authenticated_client.post("/api/missions/", json={"objective": "Test"})
+        create_resp = await authenticated_client.post("/api/missions", json={"objective": "Test"})
         mission_id = create_resp.json()["id"]
 
         response = await authenticated_client.get(f"/api/missions/{mission_id}")
@@ -442,7 +442,7 @@ class TestMissionAPI:
 
     @pytest.mark.asyncio
     async def test_plan_mission(self, authenticated_client):
-        create_resp = await authenticated_client.post("/api/missions/", json={"objective": "Research AI"})
+        create_resp = await authenticated_client.post("/api/missions", json={"objective": "Research AI"})
         mission_id = create_resp.json()["id"]
 
         response = await authenticated_client.post(f"/api/missions/{mission_id}/plan")
@@ -451,7 +451,7 @@ class TestMissionAPI:
 
     @pytest.mark.asyncio
     async def test_cancel_mission(self, authenticated_client):
-        create_resp = await authenticated_client.post("/api/missions/", json={"objective": "Test"})
+        create_resp = await authenticated_client.post("/api/missions", json={"objective": "Test"})
         mission_id = create_resp.json()["id"]
 
         response = await authenticated_client.post(f"/api/missions/{mission_id}/cancel")
@@ -475,7 +475,7 @@ class TestMissionAPI:
 
     @pytest.mark.asyncio
     async def test_unauthorized_access(self, client):
-        response = await client.get("/api/missions/")
+        response = await client.get("/api/missions")
         assert response.status_code in (401, 403)
 
 

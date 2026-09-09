@@ -1,5 +1,0 @@
-[2026-08-28 18:53:25] [INFO    ] [nova] Initializing NOVA Agent Backend...
-[2026-08-28 18:53:25] [INFO    ] [nova] Connecting to database: sqlite+aiosqlite:///./nova.db
-[2026-08-28 18:53:25] [INFO    ] [nova] Database tables initialized successfully.
-[2026-08-28 18:53:25] [INFO    ] [nova] NOVA Backend ready on 0.0.0.0:8000 (Env: development)
- INFO:     127.0.0.1:47449 - "GET / HTTP/1.1" 404 Not Found

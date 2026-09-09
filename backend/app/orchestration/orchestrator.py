@@ -436,6 +436,8 @@ class Orchestrator:
             ("and" in goal_lower and "then" in goal_lower),
             ("step" in goal_lower),
             ("multiple" in goal_lower),
+            # Detect 3+ action verbs connected by "and" (multi-step tasks)
+            (len([w for w in ["research", "analyze", "create", "generate", "write", "build", "design", "implement", "deploy", "test", "compare", "evaluate", "summarize", "review", "optimize"] if w in goal_lower]) >= 3),
         ]
 
         return any(indicators)
