@@ -31,50 +31,58 @@ async def generate_artifact(
     current_user: dict = Depends(get_current_user),
 ):
     """Generate a new document artifact."""
-    service = ArtifactService(db)
-    user_id = current_user["user_id"]
+    try:
+        service = ArtifactService(db)
+        user_id = current_user["user_id"]
 
-    request_data = body.model_dump()
-    result = await service.generate_artifact(user_id, request_data)
+        request_data = body.model_dump()
+        result = await service.generate_artifact(user_id, request_data)
 
-    if result.get("error") and not result.get("metadata"):
-        raise HTTPException(status_code=400, detail=result["error"])
+        if result.get("error") and not result.get("metadata"):
+            raise HTTPException(status_code=400, detail=result["error"])
 
-    metadata = result["metadata"]
-    # Store to DB
-    from backend.app.db.models import ArtifactDB
-    artifact_db = ArtifactDB(
-        id=metadata.id,
-        user_id=metadata.user_id,
-        filename=metadata.filename,
-        format=metadata.format.value,
-        mime_type=metadata.mime_type,
-        size_bytes=metadata.size_bytes,
-        status=metadata.status.value,
-        title=metadata.title,
-        description=metadata.description,
-        source=metadata.source,
-        sources_json=json.dumps(metadata.sources),
-        checksum=metadata.checksum,
-        page_count=metadata.page_count,
-        sheet_count=metadata.sheet_count,
-        slide_count=metadata.slide_count,
-        metadata_json=json.dumps(metadata.metadata_json),
-        expires_at=metadata.expires_at,
-    )
-    db.add(artifact_db)
-    await db.commit()
-    await db.refresh(artifact_db)
+        metadata = result["metadata"]
+        # Store to DB
+        from backend.app.db.models import ArtifactDB
+        artifact_db = ArtifactDB(
+            id=metadata.id,
+            user_id=metadata.user_id,
+            filename=metadata.filename,
+            format=metadata.format.value,
+            mime_type=metadata.mime_type,
+            size_bytes=metadata.size_bytes,
+            status=metadata.status.value,
+            title=metadata.title,
+            description=metadata.description or "",
+            source=metadata.source or "manual",
+            sources_json=json.dumps(metadata.sources or []),
+            checksum=metadata.checksum or "",
+            page_count=metadata.page_count,
+            sheet_count=metadata.sheet_count,
+            slide_count=metadata.slide_count,
+            metadata_json=json.dumps(metadata.metadata_json or {}),
+            expires_at=metadata.expires_at,
+        )
+        db.add(artifact_db)
+        await db.flush()
+        await db.refresh(artifact_db)
 
-    validation = result.get("validation")
-    verification = result.get("verification")
+        validation = result.get("validation")
+        verification = result.get("verification")
 
-    return ArtifactGenerateResponse(
-        artifact=ArtifactResponse(**service._row_to_response(artifact_db)),
-        validation=ArtifactValidationResponse(**validation) if validation else None,
-        verification=ArtifactVerificationResponse(**verification) if verification else None,
-        message="Artifact generated successfully" if metadata.status.value == "ready" else result.get("error", "Generation failed"),
-    )
+        return ArtifactGenerateResponse(
+            artifact=ArtifactResponse(**service._row_to_response(artifact_db)),
+            validation=ArtifactValidationResponse(**validation) if validation else None,
+            verification=ArtifactVerificationResponse(**verification) if verification else None,
+            message="Artifact generated successfully" if metadata.status.value == "ready" else result.get("error", "Generation failed"),
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        import traceback
+        from backend.app.core.logging import logger
+        logger.error("generate_artifact failed: %s\n%s", e, traceback.format_exc())
+        raise HTTPException(status_code=500, detail=f"Failed to generate artifact: {e}")
 
 
 @router.get("", response_model=ArtifactListResponse)

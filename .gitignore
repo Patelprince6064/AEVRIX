@@ -40,6 +40,8 @@ frontend/dist-ssr/
 nova.db
 *.sqlite3
 *.db
+*.db-wal
+*.db-shm
 
 # Logs
 *.log
@@ -52,6 +54,7 @@ data/uploads/
 data/generated/
 data/computer_use/
 data/memory/
+backend/data/artifacts/
 
 # Docker overrides (may contain secrets)
 docker-compose.override.yml

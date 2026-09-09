@@ -174,9 +174,9 @@ class ArtifactService:
             subtitle=data.get("subtitle", ""),
             author=data.get("author", ""),
             sections=sections,
-            tables=data.get("tables", []),
-            sources=data.get("sources", []),
-            options=data.get("options", {}),
+            tables=data.get("tables", []) or [],
+            sources=data.get("sources", []) or [],
+            options=data.get("options") or {},
         )
 
     async def list_artifacts(
