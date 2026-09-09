@@ -51,6 +51,13 @@ class LLMConnectionError(LLMProviderError):
         super().__init__(message=message, code="LLM_CONNECTION_ERROR", original_error=original_error)
 
 
+class LLMRateLimitError(LLMProviderError):
+    """Raised when provider rate limit is hit (HTTP 429)."""
+    def __init__(self, message: str = "AI provider rate limit reached", retry_after: float | None = None, original_error: Exception | None = None):
+        super().__init__(message=message, code="LLM_RATE_LIMIT_ERROR", original_error=original_error)
+        self.retry_after = retry_after
+
+
 class LLMProvider(ABC):
     """Abstract interface for all LLM providers in AEVRIX Agent."""
 

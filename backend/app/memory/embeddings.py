@@ -60,10 +60,11 @@ class FastEmbedProvider(EmbeddingProvider):
 class OpenAIEmbeddingProvider(EmbeddingProvider):
     """OpenAI API-based embedding provider (text-embedding-3-small)."""
 
-    def __init__(self, api_key: str, model_name: str = "text-embedding-3-small", dimensions: int = 1536):
+    def __init__(self, api_key: str, model_name: str = "text-embedding-3-small", dimensions: int = 1536, base_url: str | None = None):
         self._api_key = api_key
         self._model_name = model_name
         self._dimensions = dimensions
+        self._base_url = base_url
 
     @property
     def dimensions(self) -> int:
@@ -77,7 +78,7 @@ class OpenAIEmbeddingProvider(EmbeddingProvider):
         if not texts:
             return []
         from openai import AsyncOpenAI
-        client = AsyncOpenAI(api_key=self._api_key)
+        client = AsyncOpenAI(api_key=self._api_key, base_url=self._base_url)
         response = await client.embeddings.create(
             input=texts,
             model=self._model_name,

@@ -231,7 +231,7 @@ class SkillExecutor:
 
         # Fall back to direct tool execution
         return await self._execute_via_tools(
-            skill, input_data, user_id, db, execution_id
+            skill, input_data, user_id, db, execution_id, conversation_id
         )
 
     async def _execute_via_workflow(
@@ -321,6 +321,7 @@ class SkillExecutor:
         user_id: str,
         db: AsyncSession,
         execution_id: str,
+        conversation_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Execute skill via direct tool execution."""
         from backend.app.agents.registry import AgentRegistry

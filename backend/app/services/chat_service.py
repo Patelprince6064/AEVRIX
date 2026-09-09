@@ -1,6 +1,7 @@
 """Chat Service coordinating FastAPI, AevrixAgent, Planning, Tool Execution, and Persistence."""
 import asyncio
 import json
+import logging
 import time
 from typing import AsyncIterator, Dict, Optional, Tuple
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,7 +11,7 @@ from agent.core.context import AgentContext
 from agent.core.message import Message, Role
 from agent.core.state import AgentState
 from agent.core.task import AgentTask
-from agent.models.base import LLMProvider, LLMProviderError
+from agent.models.base import LLMProvider, LLMProviderError, LLMRateLimitError
 from agent.models.providers.mock_provider import MockProvider
 from agent.models.providers.openai_provider import OpenAIProvider
 from agent.tools.builtin import create_default_tool_registry
@@ -31,8 +32,22 @@ from backend.app.evaluation.service import EvaluationService
 from backend.app.orchestration.orchestrator import Orchestrator, OrchestratorEvent
 from backend.app.agents.registry import AgentRegistry
 
+logger = logging.getLogger("nova.chat_service")
+
 # In-memory registry for active task cancellation signals
 ACTIVE_TASK_CANCELLATIONS: Dict[str, asyncio.Event] = {}
+
+# LLM concurrency control - prevents uncontrolled concurrent API calls
+_llm_semaphore: asyncio.Semaphore | None = None
+
+
+def get_llm_semaphore() -> asyncio.Semaphore:
+    """Get or create the global LLM concurrency semaphore."""
+    global _llm_semaphore
+    if _llm_semaphore is None:
+        settings = get_settings()
+        _llm_semaphore = asyncio.Semaphore(settings.MAX_CONCURRENT_LLM_CALLS)
+    return _llm_semaphore
 
 
 def register_active_task(task_id: str, cancel_event: asyncio.Event) -> None:
@@ -548,8 +563,15 @@ class ChatService:
             logger.error(f"Stream error: Conversation not found - {str(e)}")
             yield f"data: {json.dumps({'type': 'error', 'error': {'code': 'NOT_FOUND', 'message': str(e)}})}\n\n"
         except LLMProviderError as e:
-            logger.error(f"Stream error: LLM provider failure - {str(e)}")
-            yield f"data: {json.dumps({'type': 'error', 'error': {'code': e.code, 'message': 'Unable to generate response from AI provider.'}})}\n\n"
+            if e.code == "LLM_RATE_LIMIT_ERROR":
+                logger.warning(f"Stream error: Rate limit hit - {str(e)}")
+                yield f"data: {json.dumps({'type': 'error', 'error': {'code': 'RATE_LIMITED', 'message': 'AI provider rate limit reached. Please wait and try again shortly.'}})}\n\n"
+            elif e.code == "LLM_AUTH_ERROR":
+                logger.error(f"Stream error: Authentication failed - {str(e)}")
+                yield f"data: {json.dumps({'type': 'error', 'error': {'code': 'AUTH_ERROR', 'message': 'Authentication failed. Please check your API key configuration.'}})}\n\n"
+            else:
+                logger.error(f"Stream error: LLM provider failure - {str(e)}")
+                yield f"data: {json.dumps({'type': 'error', 'error': {'code': e.code, 'message': 'Unable to generate response from AI provider.'}})}\n\n"
         except Exception as e:
             logger.exception(f"Unexpected streaming exception: {str(e)}")
             yield f"data: {json.dumps({'type': 'error', 'error': {'code': 'INTERNAL_ERROR', 'message': 'An unexpected error occurred during generation.'}})}\n\n"

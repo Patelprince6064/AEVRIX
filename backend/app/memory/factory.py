@@ -19,6 +19,7 @@ def create_embedding_provider(settings: Settings | None = None) -> EmbeddingProv
             api_key=settings.LLM_API_KEY,
             model_name=getattr(settings, "EMBEDDING_MODEL", "text-embedding-3-small"),
             dimensions=getattr(settings, "EMBEDDING_DIMENSIONS", 1536),
+            base_url=getattr(settings, "LLM_BASE_URL", None),
         )
     elif provider == "mock":
         return MockEmbeddingProvider(dimensions=getattr(settings, "EMBEDDING_DIMENSIONS", 384))

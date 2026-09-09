@@ -1,14 +1,21 @@
 {
   "include": [
-    ".",
-    "backend",
+    "backend/app",
+    "backend/alembic",
+    "backend/__init__.py",
     "agent"
   ],
   "exclude": [
     "**/node_modules",
     "**/__pycache__",
     "**/dist",
-    "tests"
+    "**/venv",
+    "**/.venv",
+    "**/site-packages",
+    "tests",
+    "frontend",
+    "sandbox",
+    "data"
   ],
   "extraPaths": [
     ".",

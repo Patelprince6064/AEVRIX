@@ -77,7 +77,15 @@ class ActionSelector:
 
         except Exception as e:
             logger.error(f"ActionSelector error: {str(e)}")
-            error_msg = f"I encountered an issue connecting to the AI provider. Please check your API key and model configuration. (Error: {str(e)[:200]})"
+            error_str = str(e).lower()
+            if "429" in error_str or "rate" in error_str or "rate_limit" in error_str:
+                error_msg = "AI provider rate limit reached. The request will be retried. Please wait a moment."
+            elif "401" in error_str or "auth" in error_str or "api key" in error_str:
+                error_msg = "Authentication failed. Please check your API key configuration."
+            elif "connection" in error_str or "connect" in error_str:
+                error_msg = "Unable to connect to AI provider. Please check your network and provider status."
+            else:
+                error_msg = f"AI provider error: {str(e)[:200]}"
             if state.consecutive_retries >= context.config.max_retries_per_action:
                 return Action(
                     type=ActionType.FINAL_RESPONSE,
@@ -155,7 +163,13 @@ class ActionSelector:
                 yield ("action", None, fallback_action)
             except Exception as batch_err:
                 logger.error(f"Batch fallback also failed: {batch_err}")
-                error_msg = f"I'm unable to generate a response right now. Please check your API configuration and try again. (Error: {str(e)[:200]})"
+                batch_err_str = str(batch_err).lower()
+                if "429" in batch_err_str or "rate" in batch_err_str:
+                    error_msg = "AI provider rate limit reached. Please wait and try again shortly."
+                elif "401" in batch_err_str or "auth" in batch_err_str:
+                    error_msg = "Authentication failed. Please check your API key configuration."
+                else:
+                    error_msg = f"AI provider error: {str(e)[:200]}"
                 yield ("action", None, Action(
                     type=ActionType.FINAL_RESPONSE,
                     content=error_msg,

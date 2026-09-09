@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from agent.memory.types import MemoryAuditAction, MemoryImportance, MemorySourceType, MemoryStatus, MemoryType
+from agent.memory.types import MemoryAuditAction, MemoryImportance, MemorySourceType, MemoryStatus, MemoryType  # pyright: ignore[reportMissingImports]
 
 
 def generate_uuid() -> str:

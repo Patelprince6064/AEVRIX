@@ -74,6 +74,18 @@ async def lifespan(app: FastAPI):
 
     logger.info("=== AEVRIX Backend Starting (Phase 23: Production Scaling) ===")
 
+    # Log LLM configuration (never log API keys)
+    logger.info("--- LLM Configuration ---")
+    logger.info("  LLM Provider: %s", settings.LLM_PROVIDER)
+    logger.info("  LLM Model:    %s", settings.LLM_MODEL)
+    logger.info("  LLM Base URL: %s", settings.LLM_BASE_URL or "(default)")
+    logger.info("  LLM API Key:  %s", "***configured***" if settings.LLM_API_KEY else "***MISSING***")
+    if settings.LLM_PROVIDER == "openai" and not settings.LLM_API_KEY:
+        logger.warning("  WARNING: LLM_PROVIDER='openai' but LLM_API_KEY is empty! LLM calls will fall back to mock.")
+    if not settings.LLM_MODEL:
+        logger.error("  ERROR: LLM_MODEL is empty! This will cause API failures.")
+    logger.info("-------------------------")
+
     # ── Startup Phase ──────────────────────────────────────────────────────
 
     # 1. Initialize database

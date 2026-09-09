@@ -1,5 +1,8 @@
 """OpenAI LLM Provider Implementation with Tool Calling support."""
+import asyncio
 import json
+import logging
+import random
 from typing import Any, AsyncIterator, Dict, List, Optional
 
 from agent.core.message import Message, Role, ToolCall
@@ -8,11 +11,14 @@ from agent.models.base import (
     LLMConnectionError,
     LLMProvider,
     LLMProviderError,
+    LLMRateLimitError,
     LLMResponse,
     LLMStreamChunk,
     ResponseType,
 )
 from agent.tools.schema import ToolSchema
+
+logger = logging.getLogger("nova.agent.openai_provider")
 
 try:
     from openai import APIConnectionError, AuthenticationError, AsyncOpenAI
@@ -24,6 +30,11 @@ except ImportError:
 
 class OpenAIProvider(LLMProvider):
     """OpenAI API provider with tool calling for AEVRIX Agent."""
+
+    # Retry configuration for 429 errors
+    MAX_RETRIES = 3
+    BASE_BACKOFF = 1.0
+    MAX_BACKOFF = 30.0
 
     def __init__(
         self,
@@ -45,6 +56,73 @@ class OpenAIProvider(LLMProvider):
             base_url=base_url,
             timeout=timeout,
         )
+
+    def _classify_http_error(self, status_code: int, error_body: str) -> LLMProviderError:
+        """Classify HTTP errors into specific LLM error types."""
+        if status_code == 401:
+            return LLMAuthenticationError("Invalid API key or authentication failed.")
+        elif status_code == 403:
+            return LLMProviderError(f"Access denied by provider: {error_body[:200]}", code="LLM_ACCESS_DENIED")
+        elif status_code == 429:
+            return LLMRateLimitError(
+                "AI provider rate limit reached. Please wait and try again.",
+                retry_after=self._parse_retry_after(error_body),
+            )
+        elif status_code == 408:
+            return LLMConnectionError("Request to AI provider timed out.")
+        elif status_code >= 500:
+            return LLMProviderError(f"AI provider server error ({status_code}): {error_body[:200]}", code="LLM_SERVER_ERROR")
+        else:
+            return LLMProviderError(f"AI provider error ({status_code}): {error_body[:200]}")
+
+    @staticmethod
+    def _parse_retry_after(error_body: str) -> float | None:
+        """Try to extract Retry-After value from error body."""
+        try:
+            data = json.loads(error_body) if error_body else {}
+            return data.get("retry_after") or data.get("retry-after")
+        except Exception:
+            return None
+
+    async def _retry_with_backoff(self, operation, *args, **kwargs):
+        """Execute operation with exponential backoff on 429 errors."""
+        last_error = None
+        for attempt in range(self.MAX_RETRIES):
+            try:
+                return await operation(*args, **kwargs)
+            except Exception as e:
+                last_error = e
+                if not self._is_rate_limit_error(e):
+                    raise
+
+                retry_after = self._extract_retry_after(e)
+                if attempt < self.MAX_RETRIES - 1:
+                    backoff = retry_after or min(
+                        self.BASE_BACKOFF * (2 ** attempt) + random.uniform(0, 0.5),
+                        self.MAX_BACKOFF,
+                    )
+                    logger.warning(
+                        "Rate limit hit (attempt %d/%d), retrying in %.1fs...",
+                        attempt + 1, self.MAX_RETRIES, backoff,
+                    )
+                    await asyncio.sleep(backoff)
+
+        raise last_error
+
+    @staticmethod
+    def _is_rate_limit_error(error: Exception) -> bool:
+        """Check if an error is a rate limit error."""
+        if isinstance(error, LLMRateLimitError):
+            return True
+        error_str = str(error).lower()
+        return "429" in error_str or "rate" in error_str or "rate_limit" in error_str
+
+    @staticmethod
+    def _extract_retry_after(error: Exception) -> float | None:
+        """Extract retry_after from error if available."""
+        if isinstance(error, LLMRateLimitError):
+            return error.retry_after
+        return None
 
     @staticmethod
     def _reconstruct_tool_name(chunks: list[str]) -> str:
@@ -114,7 +192,7 @@ class OpenAIProvider(LLMProvider):
         if not messages:
             raise LLMProviderError("Cannot generate response for empty message list.")
 
-        try:
+        async def _do_generate():
             formatted_messages = self._format_messages(messages)
             openai_tools = self._format_tools(tools)
 
@@ -159,12 +237,23 @@ class OpenAIProvider(LLMProvider):
                 content=message.content or "",
                 raw_response=response,
             )
+
+        try:
+            return await self._retry_with_backoff(_do_generate)
         except AuthenticationError as e:
             raise LLMAuthenticationError(str(e), original_error=e)
         except APIConnectionError as e:
             raise LLMConnectionError(str(e), original_error=e)
+        except LLMProviderError:
+            raise
         except Exception as e:
-            raise LLMProviderError(f"OpenAI generation error: {str(e)}", original_error=e)
+            error_str = str(e)
+            if "429" in error_str or "rate" in error_str.lower():
+                raise LLMRateLimitError(
+                    "AI provider rate limit reached. Please wait and try again.",
+                    original_error=e,
+                )
+            raise LLMProviderError(f"OpenAI generation error: {error_str}", original_error=e)
 
     async def stream(
         self,
@@ -175,6 +264,7 @@ class OpenAIProvider(LLMProvider):
         if not messages:
             raise LLMProviderError("Cannot stream response for empty message list.")
 
+        response_stream = None
         try:
             formatted_messages = self._format_messages(messages)
             openai_tools = self._format_tools(tools)
@@ -246,10 +336,18 @@ class OpenAIProvider(LLMProvider):
             raise LLMAuthenticationError(str(e), original_error=e)
         except APIConnectionError as e:
             raise LLMConnectionError(str(e), original_error=e)
+        except LLMProviderError:
+            raise
         except Exception as e:
-            raise LLMProviderError(f"OpenAI streaming error: {str(e)}", original_error=e)
+            error_str = str(e)
+            if "429" in error_str or "rate" in error_str.lower():
+                raise LLMRateLimitError(
+                    "AI provider rate limit reached. Please wait and try again.",
+                    original_error=e,
+                )
+            raise LLMProviderError(f"OpenAI streaming error: {error_str}", original_error=e)
         finally:
-            if "response_stream" in locals() and hasattr(response_stream, "close"):
+            if response_stream is not None and hasattr(response_stream, "close"):
                 try:
                     await response_stream.close()
                 except Exception:

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   ShieldCheck,
   Terminal,
@@ -47,7 +47,11 @@ export function AuthPage() {
     }
   }, [loginWithGoogle]);
 
+  const googleInitRef = useRef(false);
+
   useEffect(() => {
+    if (googleInitRef.current) return;
+
     const loadGoogleScript = () => {
       if (typeof window.google === 'undefined') {
         return;
@@ -81,6 +85,7 @@ export function AuthPage() {
             }
           );
         }
+        googleInitRef.current = true;
       } catch (err) {
         console.warn('Google Identity Services initialization failed:', err);
       }
@@ -101,7 +106,7 @@ export function AuthPage() {
     }
 
     return () => clearInterval(interval);
-  }, [handleGoogleSignIn, mode]);
+  }, [handleGoogleSignIn]);
 
   const getPasswordStrength = (pass) => {
     if (!pass) return 0;

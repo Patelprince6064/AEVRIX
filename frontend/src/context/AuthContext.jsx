@@ -76,6 +76,8 @@ export function AuthProvider({ children }) {
           localStorage.removeItem('nova_token');
           localStorage.removeItem('nova_user');
         });
+    } else if (!token) {
+      localStorage.removeItem('nova_user');
     }
   }, []);
 
@@ -109,7 +111,7 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const register = async ({ name, email, password, username }) => {
+  const register = async ({ name, email, password, org, role }) => {
     setLoading(true);
     setError(null);
     try {
@@ -117,9 +119,11 @@ export function AuthProvider({ children }) {
         method: 'POST',
         body: JSON.stringify({
           email,
-          username: username || email.split('@')[0],
+          username: email.split('@')[0],
           password,
           full_name: name,
+          organization: org,
+          role: role,
         }),
       });
 
