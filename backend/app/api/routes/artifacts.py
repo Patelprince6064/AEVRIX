@@ -2,12 +2,15 @@
 import json
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.security import HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.auth.middleware import get_current_user
+from backend.app.auth.jwt import decode_access_token
+from backend.app.auth.models import User
 from backend.app.db.database import get_db
 from backend.app.services.artifact_service import ArtifactService
 from backend.app.schemas.artifacts import (
@@ -148,10 +151,61 @@ async def get_artifact(
 @router.get("/{artifact_id}/download")
 async def download_artifact(
     artifact_id: str,
+    request: Request,
+    token: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(get_current_user),
 ):
-    """Download an artifact file."""
+    """Download an artifact file.
+
+    Auth: Authorization header (standard API) or ?token= query param (browser <a> downloads).
+    """
+    from backend.app.core.config import get_settings
+    from backend.app.auth.middleware import get_current_user
+    settings = get_settings()
+
+    current_user = None
+
+    # 1. Try Authorization header
+    try:
+        credentials = await HTTPBearer(auto_error=False).__call__(request)
+        if credentials and credentials.credentials:
+            current_user = await get_current_user(credentials=credentials, db=db)
+    except Exception:
+        pass
+
+    # 2. Try ?token= query param (for browser <a href> downloads)
+    if not current_user and token:
+        payload = decode_access_token(token)
+        if payload:
+            user_id = payload.get("sub")
+            if user_id:
+                result = await db.execute(
+                    select(User).where(User.id == user_id, User.is_active == True)
+                )
+                user = result.scalar_one_or_none()
+                if user:
+                    current_user = {
+                        "user_id": user.id,
+                        "email": user.email,
+                        "username": user.username,
+                        "role": payload.get("role", "user"),
+                        "token_jti": payload.get("jti"),
+                    }
+
+    # 3. Dev mode fallback
+    if not current_user and settings.APP_ENV == "development":
+        try:
+            current_user = await get_current_user(credentials=None, db=db)
+        except Exception:
+            pass
+
+    if not current_user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     service = ArtifactService(db)
     path = await service.get_artifact_path(current_user["user_id"], artifact_id)
     if not path:

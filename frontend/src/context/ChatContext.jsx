@@ -190,6 +190,7 @@ export function ChatProvider({ children }) {
 
     let fullAccumulated = '';
     const currentToolCallsMap = new Map();
+    const currentArtifacts = [];
     let currentActivity = {
       taskId: null,
       status: 'planning',
@@ -224,6 +225,22 @@ export function ChatProvider({ children }) {
             toolResult: event.tool_result,
             status: 'completed',
           });
+          // Extract artifact data from generate_document tool results
+          const result = event.tool_result;
+          if (result?.output?.artifact_id && result.output.status === 'ready') {
+            const exists = currentArtifacts.find(a => a.artifact_id === result.output.artifact_id);
+            if (!exists) {
+              currentArtifacts.push({
+                artifact_id: result.output.artifact_id,
+                filename: result.output.filename,
+                format: result.output.format,
+                title: result.output.title,
+                size_bytes: result.output.size_bytes,
+                status: result.output.status,
+                verification_score: result.output.verification_score,
+              });
+            }
+          }
         } else if (event.type === 'tool_execution_error') {
           currentToolCallsMap.set(callId, {
             toolCall: tc,
@@ -350,6 +367,7 @@ export function ChatProvider({ children }) {
           toolExecutions: finalTools,
           agentActivity: finalActivity,
           documentSources: currentDocumentSources.length > 0 ? currentDocumentSources : undefined,
+          artifacts: currentArtifacts.length > 0 ? [...currentArtifacts] : undefined,
           created_at: new Date().toISOString(),
         };
 

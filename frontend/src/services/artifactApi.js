@@ -72,6 +72,27 @@ export const artifactApi = {
     return `${ARTIFACTS_URL}/${artifactId}/download${token ? `?token=${token}` : ''}`;
   },
 
+  async downloadArtifact(artifactId, filename) {
+    const token = localStorage.getItem('nova_token');
+    const url = `${ARTIFACTS_URL}/${artifactId}/download${token ? `?token=${token}` : ''}`;
+    const response = await fetch(url);
+    if (!response.ok) {
+      if (response.status === 401) throw new Error('Not authenticated');
+      if (response.status === 404) throw new Error('Artifact not found');
+      if (response.status === 409) throw new Error('Artifact is not ready');
+      throw new Error('Download failed');
+    }
+    const blob = await response.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = filename || `artifact_${artifactId}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(blobUrl);
+  },
+
   async getTemplates() {
     return api.request(`${ARTIFACTS_PATH}/templates`);
   },

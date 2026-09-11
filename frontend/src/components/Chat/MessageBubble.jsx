@@ -5,6 +5,7 @@ import { Copy, Check, FileText } from 'lucide-react';
 import { CodeBlock } from './CodeBlock';
 import { ToolCall } from '../ToolExecution/ToolCall';
 import { AgentActivityPanel } from '../AgentActivity/AgentActivityPanel';
+import { ArtifactDownloadCard } from '../Artifacts/ArtifactDownloadCard';
 import { formatTime } from '../../utils/date';
 
 export function MessageBubble({
@@ -103,6 +104,29 @@ export function MessageBubble({
           ))}
         </div>
       )}
+
+      {/* Artifact Download Cards */}
+      {!isStreaming && message.artifacts && message.artifacts.length > 0 && (
+        <div className="space-y-2 mb-2">
+          {message.artifacts.map((artifact, idx) => (
+            <ArtifactDownloadCard key={artifact.artifact_id || idx} artifact={artifact} />
+          ))}
+        </div>
+      )}
+
+      {/* Live Artifact Cards (during streaming when tool completes) */}
+      {isStreaming && activeToolCalls.length > 0 && (() => {
+        const liveArtifacts = activeToolCalls
+          .filter(tc => tc.status === 'completed' && tc.toolResult?.output?.artifact_id)
+          .map(tc => tc.toolResult.output);
+        return liveArtifacts.length > 0 ? (
+          <div className="space-y-2 mb-2">
+            {liveArtifacts.map((a, idx) => (
+              <ArtifactDownloadCard key={a.artifact_id || idx} artifact={a} />
+            ))}
+          </div>
+        ) : null;
+      })()}
 
       {/* Structured Content Frame (only if text content exists) */}
       {(message.content || isStreaming) && (

@@ -39,11 +39,12 @@ function formatFileSize(bytes) {
   return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`;
 }
 
-function ArtifactCard({ artifact, onDelete, onDownload }) {
+function ArtifactCard({ artifact, onDelete, onDownload, downloading }) {
   const FormatIcon = FORMAT_ICONS[artifact.format] || File;
   const StatusIcon = STATUS_ICONS[artifact.status] || Clock;
   const formatColor = FORMAT_COLORS[artifact.format] || 'text-gray-400';
   const statusColor = STATUS_COLORS[artifact.status] || 'text-gray-400';
+  const isDownloading = downloading === artifact.id;
 
   return (
     <div className="group bg-[#080808] border border-white/[0.06] hover:border-white/[0.15] p-4 transition-all flex flex-col justify-between space-y-3">
@@ -58,10 +59,11 @@ function ArtifactCard({ artifact, onDelete, onDownload }) {
               <>
                 <button
                   onClick={() => onDownload(artifact)}
-                  className="p-1 text-gray-500 hover:text-white transition-colors"
-                  title="Download"
+                  disabled={isDownloading}
+                  className="p-1 text-gray-500 hover:text-white transition-colors disabled:opacity-40"
+                  title={isDownloading ? 'Downloading...' : 'Download'}
                 >
-                  <Download className="w-3.5 h-3.5" />
+                  {isDownloading ? <Loader className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
                 </button>
                 <button
                   onClick={() => onDelete(artifact.id)}
@@ -273,16 +275,17 @@ export function ArtifactsPage() {
     }
   };
 
-  const handleDownload = (artifact) => {
-    const token = localStorage.getItem('nova_token');
-    const url = `/api/artifacts/${artifact.id}/download`;
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = artifact.filename;
-    a.target = '_blank';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+  const [downloading, setDownloading] = useState(null);
+
+  const handleDownload = async (artifact) => {
+    setDownloading(artifact.id);
+    try {
+      await artifactApi.downloadArtifact(artifact.id, artifact.filename);
+    } catch (e) {
+      setError('Download failed: ' + e.message);
+    } finally {
+      setDownloading(null);
+    }
   };
 
   const handleGenerate = async (data) => {
@@ -362,6 +365,7 @@ export function ArtifactsPage() {
                 artifact={artifact}
                 onDelete={handleDelete}
                 onDownload={handleDownload}
+                downloading={downloading}
               />
             ))}
           </div>

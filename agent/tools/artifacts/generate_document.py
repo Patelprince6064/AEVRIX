@@ -371,6 +371,36 @@ class GenerateDocumentTool(BaseTool):
             metadata.checksum = ArtifactSecurity.compute_checksum(stored_path)
             metadata.status = ArtifactStatus.READY
 
+            # Persist to database so download endpoint can find it
+            try:
+                import json as _json
+                from backend.app.db.database import AsyncSessionLocal
+                from backend.app.db.models import ArtifactDB
+                async with AsyncSessionLocal() as session:
+                    artifact_db = ArtifactDB(
+                        id=artifact_id,
+                        user_id=user_id,
+                        filename=filename,
+                        format=fmt_enum.value,
+                        mime_type=metadata.mime_type,
+                        size_bytes=metadata.size_bytes,
+                        status=ArtifactStatus.READY.value,
+                        title=title,
+                        description=request_data.get("subtitle", ""),
+                        source="chat",
+                        sources_json=_json.dumps(request_data.get("sources", [])),
+                        checksum=metadata.checksum,
+                        page_count=metadata.page_count,
+                        sheet_count=metadata.sheet_count,
+                        slide_count=metadata.slide_count,
+                        metadata_json=_json.dumps({}),
+                    )
+                    session.add(artifact_db)
+                    await session.commit()
+            except Exception as db_err:
+                from backend.app.core.logging import logger
+                logger.warning("Failed to persist artifact DB record: %s", db_err)
+
             # Cleanup temp
             try:
                 os.remove(tmp_path)
