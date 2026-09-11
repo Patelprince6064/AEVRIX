@@ -1,6 +1,8 @@
 """Generate Document Tool for AEVRIX Agent - enables chat-based artifact generation."""
 import os
+import re
 import json
+import hashlib
 import asyncio
 from typing import Any, Dict, Optional
 
@@ -96,6 +98,95 @@ class GenerateDocumentTool(BaseTool):
             },
         )
 
+    @staticmethod
+    def _repair_json(raw: str) -> Optional[list]:
+        """Attempt to repair common JSON issues in LLM output.
+
+        Handles: trailing commas, single quotes, unescaped newlines in strings,
+        JavaScript-style comments, bare strings, leading/trailing garbage.
+        Returns parsed list/dict on success, None on failure.
+        """
+        if not raw or not isinstance(raw, str):
+            return None
+
+        text = raw.strip()
+
+        # Strip markdown code fences
+        if text.startswith("```"):
+            lines = text.split("\n")
+            if lines[-1].strip() == "```":
+                lines = lines[1:-1]
+            elif lines[0].strip().startswith("```"):
+                lines = lines[1:]
+            text = "\n".join(lines).strip()
+
+        # If already valid, return directly
+        try:
+            result = json.loads(text)
+            return result
+        except (json.JSONDecodeError, TypeError):
+            pass
+
+        # Remove JavaScript-style comments
+        text = re.sub(r'//.*?$', '', text, flags=re.MULTILINE)
+        text = re.sub(r'/\*.*?\*/', '', text, flags=re.DOTALL)
+
+        # Replace single quotes with double quotes (simple heuristic)
+        single_quoted = text.replace("'", '"')
+        try:
+            result = json.loads(single_quoted)
+            return result
+        except (json.JSONDecodeError, TypeError):
+            pass
+
+        # Remove trailing commas before ] or }
+        cleaned = re.sub(r',\s*([}\]])', r'\1', text)
+        try:
+            result = json.loads(cleaned)
+            return result
+        except (json.JSONDecodeError, TypeError):
+            pass
+
+        # Try fixing unescaped newlines inside string values
+        def fix_newlines_in_strings(match):
+            s = match.group(0)
+            s = s.replace('\n', '\\n').replace('\r', '\\r').replace('\t', '\\t')
+            return s
+
+        cleaned2 = re.sub(r'"[^"]*"', fix_newlines_in_strings, text, flags=re.DOTALL)
+        cleaned2 = re.sub(r',\s*([}\]])', r'\1', cleaned2)
+        try:
+            result = json.loads(cleaned2)
+            return result
+        except (json.JSONDecodeError, TypeError):
+            pass
+
+        return None
+
+    def _find_existing_artifact(self, user_id: str, title: str, fmt: str) -> Optional[Dict[str, Any]]:
+        """Check for an existing artifact with same title+format+user (idempotency)."""
+        try:
+            from backend.app.artifacts.storage import ArtifactStorage
+            storage = ArtifactStorage()
+            files = storage.list_user_artifacts(user_id)
+            from backend.app.artifacts.base import EXTENSIONS, ArtifactFormat
+            ext = EXTENSIONS.get(ArtifactFormat(fmt), f".{fmt}")
+            safe_title = title.lower().replace(" ", "_").replace("-", "_")
+            for fname in files:
+                if fname.endswith(ext):
+                    fname_lower = fname.lower()
+                    if safe_title[:20] in fname_lower or fname_lower.startswith(safe_title[:20]):
+                        artifact_id = fname.split("_", 1)[0]
+                        fpath = os.path.join(storage._user_dir(user_id), fname)
+                        return {
+                            "artifact_id": artifact_id,
+                            "filename": fname,
+                            "size_bytes": os.path.getsize(fpath) if os.path.exists(fpath) else 0,
+                        }
+        except Exception:
+            pass
+        return None
+
     async def execute(self, arguments: Dict[str, Any], context: Optional[ToolContext] = None) -> ToolResult:
         fmt = arguments.get("format", "pdf").lower()
         title = arguments.get("title", "").strip()
@@ -109,6 +200,25 @@ class GenerateDocumentTool(BaseTool):
             return ToolResult.error_result(
                 tool_name=self.name,
                 error=f"Unsupported format: {fmt}. Must be pdf, docx, xlsx, or pptx.",
+            )
+
+        user_id = context.user_id if context else "default_user"
+
+        # Idempotency: check for existing artifact with same title+format+user
+        existing = self._find_existing_artifact(user_id, title, fmt)
+        if existing:
+            return ToolResult.success_result(
+                tool_name=self.name,
+                output={
+                    "artifact_id": existing["artifact_id"],
+                    "filename": existing["filename"],
+                    "format": fmt,
+                    "title": title,
+                    "size_bytes": existing.get("size_bytes", 0),
+                    "status": "ready",
+                    "message": f"Existing {fmt.upper()} document '{title}' reused (idempotent).",
+                    "idempotent": True,
+                },
             )
 
         # Build request data
@@ -126,41 +236,41 @@ class GenerateDocumentTool(BaseTool):
         if arguments.get("filename"):
             request_data["filename"] = arguments["filename"]
 
-        # Parse sections
+        # Parse sections with repair
         sections_json = arguments.get("sections_json")
         if sections_json:
-            try:
-                sections = json.loads(sections_json) if isinstance(sections_json, str) else sections_json
-                request_data["sections"] = sections
-            except (json.JSONDecodeError, TypeError):
+            repaired = self._repair_json(sections_json)
+            if repaired is not None:
+                request_data["sections"] = repaired
+            else:
                 return ToolResult.error_result(
                     tool_name=self.name,
-                    error="Invalid sections_json format. Must be valid JSON.",
+                    error="Invalid sections_json format. Must be valid JSON array of section objects.",
                 )
         elif arguments.get("content"):
             request_data["sections"] = [
                 {"title": "Content", "content": arguments["content"], "level": 1}
             ]
 
-        # Parse top-level tables
+        # Parse top-level tables with repair
         tables_json = arguments.get("tables_json")
         if tables_json:
-            try:
-                tables = json.loads(tables_json) if isinstance(tables_json, str) else tables_json
-                request_data["tables"] = tables
-            except (json.JSONDecodeError, TypeError):
+            repaired = self._repair_json(tables_json)
+            if repaired is not None:
+                request_data["tables"] = repaired
+            else:
                 return ToolResult.error_result(
                     tool_name=self.name,
                     error="Invalid tables_json format. Must be valid JSON.",
                 )
 
-        # Parse sources
+        # Parse sources with repair
         sources_json = arguments.get("sources_json")
         if sources_json:
-            try:
-                sources = json.loads(sources_json) if isinstance(sources_json, str) else sources_json
-                request_data["sources"] = sources
-            except (json.JSONDecodeError, TypeError):
+            repaired = self._repair_json(sources_json)
+            if repaired is not None:
+                request_data["sources"] = repaired
+            else:
                 return ToolResult.error_result(
                     tool_name=self.name,
                     error="Invalid sources_json format. Must be valid JSON.",

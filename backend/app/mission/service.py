@@ -358,9 +358,14 @@ class MissionService:
                             task.status = TaskStatus.READY.value
                             task.error = None
                             await db.commit()
+                            await asyncio.sleep(0.5)
+                            continue
                         elif settings.MISSION_REPLANNING_ENABLED:
                             await self._handle_replanning(db, mission, await self._get_mission_tasks(db, mission_id))
                             await db.commit()
+                    elif result["status"] == "completed":
+                        task.error = None
+                        await db.commit()
 
                     await asyncio.sleep(0.5)
 
@@ -385,7 +390,7 @@ class MissionService:
         completed_ids = {t.id for t in tasks if t.status == TaskStatus.COMPLETED.value}
         ready = []
         for task in tasks:
-            if task.status != TaskStatus.PENDING.value:
+            if task.status not in (TaskStatus.PENDING.value, TaskStatus.READY.value):
                 continue
             deps = json.loads(task.dependencies_json or "[]")
             if all(dep in completed_ids for dep in deps):

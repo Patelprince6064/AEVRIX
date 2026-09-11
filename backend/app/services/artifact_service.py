@@ -1,5 +1,6 @@
 """Artifact service for Phase 19 Document & Artifact Generation System."""
 import asyncio
+import hashlib
 import json
 import os
 import tempfile
@@ -55,7 +56,7 @@ class ArtifactService:
         user_id: str,
         request_data: Dict[str, Any],
     ) -> Dict[str, Any]:
-        """Generate an artifact from a request."""
+        """Generate an artifact from a request with idempotency."""
         format_str = request_data.get("format", "pdf").lower()
         try:
             fmt = ArtifactFormat(format_str)
@@ -67,6 +68,18 @@ class ArtifactService:
         if not filename:
             safe_name = ArtifactSecurity.sanitize_filename(title)
             filename = safe_name + EXTENSIONS[fmt]
+
+        # Idempotency: compute content hash and check for existing artifact
+        content_hash = self._compute_content_hash(request_data)
+        existing = await self._find_existing_by_hash(user_id, content_hash)
+        if existing:
+            logger.info("Artifact idempotent hit: reusing %s for title='%s'", existing["id"], title)
+            return {
+                "metadata": existing,
+                "validation": {"valid": True, "idempotent": True},
+                "verification": {"verified": True, "idempotent": True},
+                "idempotent": True,
+            }
 
         artifact_id = str(uuid.uuid4())
 
@@ -123,7 +136,7 @@ class ArtifactService:
             # Store
             stored_path = self.storage.store(user_id, artifact_id, tmp_path, filename)
             metadata.size_bytes = os.path.getsize(stored_path)
-            metadata.checksum = ArtifactSecurity.compute_checksum(stored_path)
+            metadata.checksum = content_hash
             metadata.status = ArtifactStatus.READY
 
             return {
@@ -177,6 +190,51 @@ class ArtifactService:
             tables=data.get("tables", []) or [],
             sources=data.get("sources", []) or [],
             options=data.get("options") or {},
+        )
+
+    @staticmethod
+    def _compute_content_hash(request_data: Dict[str, Any]) -> str:
+        """Compute a stable content hash for idempotency checking."""
+        key_parts = [
+            request_data.get("format", ""),
+            request_data.get("title", ""),
+            request_data.get("subtitle", ""),
+            json.dumps(request_data.get("sections", []), sort_keys=True, default=str),
+            json.dumps(request_data.get("tables", []), sort_keys=True, default=str),
+            json.dumps(request_data.get("sources", []), sort_keys=True, default=str),
+        ]
+        content_str = "|".join(key_parts)
+        return hashlib.sha256(content_str.encode()).hexdigest()[:32]
+
+    async def _find_existing_by_hash(
+        self, user_id: str, content_hash: str
+    ) -> Optional[ArtifactMetadata]:
+        """Find an existing READY artifact with matching content hash."""
+        from backend.app.db.models import ArtifactDB
+        query = (
+            select(ArtifactDB)
+            .where(ArtifactDB.user_id == user_id)
+            .where(ArtifactDB.status == ArtifactStatus.READY.value)
+            .where(ArtifactDB.checksum == content_hash)
+            .order_by(ArtifactDB.created_at.desc())
+            .limit(1)
+        )
+        result = await self.session.execute(query)
+        row = result.scalar_one_or_none()
+        if not row:
+            return None
+        return ArtifactMetadata(
+            id=row.id,
+            user_id=row.user_id,
+            filename=row.filename,
+            format=ArtifactFormat(row.format),
+            mime_type=row.mime_type,
+            size_bytes=row.size_bytes or 0,
+            status=ArtifactStatus.READY,
+            title=row.title or "",
+            description=row.description or "",
+            checksum=row.checksum or "",
+            page_count=row.page_count,
         )
 
     async def list_artifacts(

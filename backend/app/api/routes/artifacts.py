@@ -4,6 +4,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse, StreamingResponse
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.auth.middleware import get_current_user
@@ -42,6 +43,21 @@ async def generate_artifact(
             raise HTTPException(status_code=400, detail=result["error"])
 
         metadata = result["metadata"]
+
+        # Idempotent hit: artifact already exists
+        if result.get("idempotent"):
+            from backend.app.db.models import ArtifactDB
+            query = select(ArtifactDB).where(ArtifactDB.id == metadata.id)
+            db_result = await db.execute(query)
+            existing_db = db_result.scalar_one_or_none()
+            if existing_db:
+                return ArtifactGenerateResponse(
+                    artifact=ArtifactResponse(**service._row_to_response(existing_db)),
+                    validation=ArtifactValidationResponse(**result.get("validation", {})),
+                    verification=ArtifactVerificationResponse(**result.get("verification", {})),
+                    message="Artifact reused (idempotent)",
+                )
+
         # Store to DB
         from backend.app.db.models import ArtifactDB
         artifact_db = ArtifactDB(
@@ -191,44 +207,9 @@ async def generate_artifact_stream(
     user_id = current_user["user_id"]
     request_data = body.model_dump()
 
-    # Store artifact record first for DB persistence
-    from backend.app.db.models import ArtifactDB
-    import uuid
-    from backend.app.artifacts.base import ArtifactFormat, MIME_TYPES, EXTENSIONS, ArtifactStatus
-    from backend.app.artifacts.security import ArtifactSecurity as Sec
-
-    format_str = request_data.get("format", "pdf")
-    title = request_data.get("title", "Untitled")
-    safe_name = Sec.sanitize_filename(title)
-    filename = request_data.get("filename") or (safe_name + EXTENSIONS.get(ArtifactFormat(format_str), ".pdf"))
-
-    artifact_id = str(uuid.uuid4())
-    artifact_db = ArtifactDB(
-        id=artifact_id,
-        user_id=user_id,
-        filename=filename,
-        format=format_str,
-        mime_type=MIME_TYPES.get(ArtifactFormat(format_str), "application/octet-stream"),
-        size_bytes=0,
-        status=ArtifactStatus.GENERATING.value,
-        title=title,
-        description=request_data.get("subtitle", ""),
-        source=request_data.get("source", "manual"),
-        sources_json=json.dumps(request_data.get("sources", [])),
-    )
-    db.add(artifact_db)
-    await db.commit()
-
     async def event_generator():
         async for event in service.stream_generation_events(user_id, request_data):
             yield event
-        # Update DB status after generation
-        try:
-            from sqlalchemy import update
-            # Refresh to get latest status
-            await db.refresh(artifact_db)
-        except Exception:
-            pass
 
     return StreamingResponse(
         event_generator(),
