@@ -9,7 +9,13 @@ from agent.core.observation import Observation
 from agent.core.planner import Plan, StepStatus
 from agent.core.prompt_builder import PromptBuilder
 from agent.core.state import AgentState
-from agent.models.base import ResponseType
+from agent.models.base import (
+    LLMAuthenticationError,
+    LLMConnectionError,
+    LLMProviderError,
+    LLMRateLimitError,
+    ResponseType,
+)
 from agent.tools.schema import ToolSchema
 
 logger = logging.getLogger("nova.agent.action_selector")
@@ -75,11 +81,33 @@ class ActionSelector:
                 content=content,
             )
 
+        except LLMRateLimitError as e:
+            logger.warning(f"ActionSelector rate limit: {e}")
+            error_msg = "AI provider rate limit reached. Please wait and try again shortly."
+            if state.consecutive_retries >= context.config.max_retries_per_action:
+                return Action(type=ActionType.FINAL_RESPONSE, content=error_msg)
+            return Action(type=ActionType.REPLAN, reason=f"Rate limit: {e}")
+        except LLMAuthenticationError as e:
+            logger.error(f"ActionSelector auth error: {e}")
+            error_msg = "Authentication failed. Please check your API key configuration."
+            return Action(type=ActionType.FINAL_RESPONSE, content=error_msg)
+        except LLMConnectionError as e:
+            logger.error(f"ActionSelector connection error: {e}")
+            error_msg = "Unable to connect to AI provider. Please check your network and provider status."
+            if state.consecutive_retries >= context.config.max_retries_per_action:
+                return Action(type=ActionType.FINAL_RESPONSE, content=error_msg)
+            return Action(type=ActionType.REPLAN, reason=f"Connection error: {e}")
+        except LLMProviderError as e:
+            logger.error(f"ActionSelector provider error: {e}")
+            error_msg = f"AI provider error: {e.message[:200]}"
+            if state.consecutive_retries >= context.config.max_retries_per_action:
+                return Action(type=ActionType.FINAL_RESPONSE, content=error_msg)
+            return Action(type=ActionType.REPLAN, reason=f"Provider error: {e}")
         except Exception as e:
             logger.error(f"ActionSelector error: {str(e)}")
             error_str = str(e).lower()
             if "429" in error_str or "rate" in error_str or "rate_limit" in error_str:
-                error_msg = "AI provider rate limit reached. The request will be retried. Please wait a moment."
+                error_msg = "AI provider rate limit reached. Please wait and try again shortly."
             elif "401" in error_str or "auth" in error_str or "api key" in error_str:
                 error_msg = "Authentication failed. Please check your API key configuration."
             elif "connection" in error_str or "connect" in error_str:
@@ -87,14 +115,8 @@ class ActionSelector:
             else:
                 error_msg = f"AI provider error: {str(e)[:200]}"
             if state.consecutive_retries >= context.config.max_retries_per_action:
-                return Action(
-                    type=ActionType.FINAL_RESPONSE,
-                    content=error_msg,
-                )
-            return Action(
-                type=ActionType.REPLAN,
-                reason=f"Action selection failed: {str(e)}",
-            )
+                return Action(type=ActionType.FINAL_RESPONSE, content=error_msg)
+            return Action(type=ActionType.REPLAN, reason=f"Action selection failed: {str(e)}")
 
     async def select_action_stream(
         self,
@@ -149,6 +171,22 @@ class ActionSelector:
 
             yield ("action", None, Action(type=ActionType.FINAL_RESPONSE, content=full_content))
 
+        except LLMRateLimitError as e:
+            logger.warning(f"Streaming action selection rate limit: {e}")
+            error_msg = "AI provider rate limit reached. Please wait and try again shortly."
+            yield ("action", None, Action(type=ActionType.REPLAN, reason=f"Rate limit: {e}"))
+        except LLMAuthenticationError as e:
+            logger.error(f"Streaming action selection auth error: {e}")
+            error_msg = "Authentication failed. Please check your API key configuration."
+            yield ("action", None, Action(type=ActionType.FINAL_RESPONSE, content=error_msg))
+        except LLMConnectionError as e:
+            logger.error(f"Streaming action selection connection error: {e}")
+            error_msg = "Unable to connect to AI provider. Please check your network and provider status."
+            yield ("action", None, Action(type=ActionType.REPLAN, reason=f"Connection error: {e}"))
+        except LLMProviderError as e:
+            logger.error(f"Streaming action selection provider error: {e}")
+            error_msg = f"AI provider error: {e.message[:200]}"
+            yield ("action", None, Action(type=ActionType.REPLAN, reason=f"Provider error: {e}"))
         except Exception as e:
             logger.error(f"Streaming action selection failed, falling back to batch: {e}")
             try:
@@ -161,18 +199,23 @@ class ActionSelector:
                     document_context=document_context,
                 )
                 yield ("action", None, fallback_action)
-            except Exception as batch_err:
-                logger.error(f"Batch fallback also failed: {batch_err}")
-                batch_err_str = str(batch_err).lower()
-                if "429" in batch_err_str or "rate" in batch_err_str:
-                    error_msg = "AI provider rate limit reached. Please wait and try again shortly."
-                elif "401" in batch_err_str or "auth" in batch_err_str:
-                    error_msg = "Authentication failed. Please check your API key configuration."
-                else:
-                    error_msg = f"AI provider error: {str(e)[:200]}"
+            except LLMRateLimitError as batch_err:
+                logger.warning(f"Batch fallback rate limit: {batch_err}")
                 yield ("action", None, Action(
                     type=ActionType.FINAL_RESPONSE,
-                    content=error_msg,
+                    content="AI provider rate limit reached. Please wait and try again shortly.",
+                ))
+            except LLMAuthenticationError as batch_err:
+                logger.error(f"Batch fallback auth error: {batch_err}")
+                yield ("action", None, Action(
+                    type=ActionType.FINAL_RESPONSE,
+                    content="Authentication failed. Please check your API key configuration.",
+                ))
+            except Exception as batch_err:
+                logger.error(f"Batch fallback also failed: {batch_err}")
+                yield ("action", None, Action(
+                    type=ActionType.FINAL_RESPONSE,
+                    content=f"AI provider error: {str(e)[:200]}",
                 ))
 
     def _try_parse_structured_action(

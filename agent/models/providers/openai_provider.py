@@ -255,100 +255,120 @@ class OpenAIProvider(LLMProvider):
                 )
             raise LLMProviderError(f"OpenAI generation error: {error_str}", original_error=e)
 
+    async def _stream_with_retry(
+        self,
+        formatted_messages: List[dict],
+        openai_tools: Optional[List[dict]],
+    ) -> AsyncIterator[LLMStreamChunk]:
+        """Internal streaming generator with retry on 429 for initial connection."""
+        last_error = None
+        for attempt in range(self.MAX_RETRIES):
+            response_stream = None
+            try:
+                kwargs: Dict[str, Any] = {
+                    "model": self.model,
+                    "messages": formatted_messages,
+                    "stream": True,
+                }
+                if openai_tools:
+                    kwargs["tools"] = openai_tools
+                    kwargs["tool_choice"] = "auto"
+
+                response_stream = await self.client.chat.completions.create(**kwargs)
+
+                accumulated_tool_calls: Dict[int, Dict[str, Any]] = {}
+
+                async for chunk in response_stream:
+                    if not chunk.choices or len(chunk.choices) == 0:
+                        continue
+
+                    delta = chunk.choices[0].delta
+
+                    if delta and delta.content:
+                        yield LLMStreamChunk(type="delta", content=delta.content)
+
+                    if delta and delta.tool_calls:
+                        for tc_chunk in delta.tool_calls:
+                            idx = tc_chunk.index
+                            if idx not in accumulated_tool_calls:
+                                accumulated_tool_calls[idx] = {
+                                    "id": tc_chunk.id or f"call_{idx}",
+                                    "name": "",
+                                    "name_chunks": [],
+                                    "arguments_str": "",
+                                }
+                            if tc_chunk.id:
+                                accumulated_tool_calls[idx]["id"] = tc_chunk.id
+                            if tc_chunk.function and tc_chunk.function.name:
+                                accumulated_tool_calls[idx]["name_chunks"].append(tc_chunk.function.name)
+                            if tc_chunk.function and tc_chunk.function.arguments:
+                                accumulated_tool_calls[idx]["arguments_str"] += tc_chunk.function.arguments
+
+                if accumulated_tool_calls:
+                    for idx, tc_data in accumulated_tool_calls.items():
+                        tc_data["name"] = self._reconstruct_tool_name(tc_data["name_chunks"])
+
+                if accumulated_tool_calls:
+                    for idx, tc_data in accumulated_tool_calls.items():
+                        try:
+                            args = json.loads(tc_data["arguments_str"]) if tc_data["arguments_str"] else {}
+                        except Exception:
+                            args = {"raw": tc_data["arguments_str"]}
+                        yield LLMStreamChunk(
+                            type="tool_call",
+                            tool_call=ToolCall(
+                                id=tc_data["id"],
+                                name=tc_data["name"],
+                                arguments=args,
+                            ),
+                        )
+                return
+
+            except AuthenticationError as e:
+                raise LLMAuthenticationError(str(e), original_error=e)
+            except APIConnectionError as e:
+                raise LLMConnectionError(str(e), original_error=e)
+            except LLMProviderError:
+                raise
+            except Exception as e:
+                last_error = e
+                if not self._is_rate_limit_error(e):
+                    error_str = str(e)
+                    if "401" in error_str or "auth" in error_str.lower():
+                        raise LLMAuthenticationError(str(e), original_error=e)
+                    raise LLMProviderError(f"OpenAI streaming error: {error_str}", original_error=e)
+
+                if attempt < self.MAX_RETRIES - 1:
+                    retry_after = self._extract_retry_after(e)
+                    backoff = retry_after or min(
+                        self.BASE_BACKOFF * (2 ** attempt) + random.uniform(0, 0.5),
+                        self.MAX_BACKOFF,
+                    )
+                    logger.warning(
+                        "Stream rate limit hit (attempt %d/%d), retrying in %.1fs...",
+                        attempt + 1, self.MAX_RETRIES, backoff,
+                    )
+                    await asyncio.sleep(backoff)
+            finally:
+                if response_stream is not None and hasattr(response_stream, "close"):
+                    try:
+                        await response_stream.close()
+                    except Exception:
+                        pass
+
+        raise last_error
+
     async def stream(
         self,
         messages: List[Message],
         tools: Optional[List[ToolSchema]] = None,
     ) -> AsyncIterator[LLMStreamChunk]:
-        """Stream response chunks or tool calls."""
+        """Stream response chunks or tool calls with retry on 429."""
         if not messages:
             raise LLMProviderError("Cannot stream response for empty message list.")
 
-        response_stream = None
-        try:
-            formatted_messages = self._format_messages(messages)
-            openai_tools = self._format_tools(tools)
+        formatted_messages = self._format_messages(messages)
+        openai_tools = self._format_tools(tools)
 
-            kwargs: Dict[str, Any] = {
-                "model": self.model,
-                "messages": formatted_messages,
-                "stream": True,
-            }
-            if openai_tools:
-                kwargs["tools"] = openai_tools
-                kwargs["tool_choice"] = "auto"
-
-            response_stream = await self.client.chat.completions.create(**kwargs)
-
-            accumulated_tool_calls: Dict[int, Dict[str, Any]] = {}
-
-            async for chunk in response_stream:
-                if not chunk.choices or len(chunk.choices) == 0:
-                    continue
-
-                delta = chunk.choices[0].delta
-
-                # If text delta
-                if delta and delta.content:
-                    yield LLMStreamChunk(type="delta", content=delta.content)
-
-                # If tool calls delta
-                if delta and delta.tool_calls:
-                    for tc_chunk in delta.tool_calls:
-                        idx = tc_chunk.index
-                        if idx not in accumulated_tool_calls:
-                            accumulated_tool_calls[idx] = {
-                                "id": tc_chunk.id or f"call_{idx}",
-                                "name": "",
-                                "name_chunks": [],
-                                "arguments_str": "",
-                            }
-                        if tc_chunk.id:
-                            accumulated_tool_calls[idx]["id"] = tc_chunk.id
-                        if tc_chunk.function and tc_chunk.function.name:
-                            accumulated_tool_calls[idx]["name_chunks"].append(tc_chunk.function.name)
-                        if tc_chunk.function and tc_chunk.function.arguments:
-                            accumulated_tool_calls[idx]["arguments_str"] += tc_chunk.function.arguments
-
-            # Reconstruct tool call names from accumulated chunks
-            if accumulated_tool_calls:
-                for idx, tc_data in accumulated_tool_calls.items():
-                    tc_data["name"] = self._reconstruct_tool_name(tc_data["name_chunks"])
-
-            # If tool calls were accumulated, emit them
-            if accumulated_tool_calls:
-                for idx, tc_data in accumulated_tool_calls.items():
-                    try:
-                        args = json.loads(tc_data["arguments_str"]) if tc_data["arguments_str"] else {}
-                    except Exception:
-                        args = {"raw": tc_data["arguments_str"]}
-
-                    yield LLMStreamChunk(
-                        type="tool_call",
-                        tool_call=ToolCall(
-                            id=tc_data["id"],
-                            name=tc_data["name"],
-                            arguments=args,
-                        ),
-                    )
-
-        except AuthenticationError as e:
-            raise LLMAuthenticationError(str(e), original_error=e)
-        except APIConnectionError as e:
-            raise LLMConnectionError(str(e), original_error=e)
-        except LLMProviderError:
-            raise
-        except Exception as e:
-            error_str = str(e)
-            if "429" in error_str or "rate" in error_str.lower():
-                raise LLMRateLimitError(
-                    "AI provider rate limit reached. Please wait and try again.",
-                    original_error=e,
-                )
-            raise LLMProviderError(f"OpenAI streaming error: {error_str}", original_error=e)
-        finally:
-            if response_stream is not None and hasattr(response_stream, "close"):
-                try:
-                    await response_stream.close()
-                except Exception:
-                    pass
+        async for chunk in self._stream_with_retry(formatted_messages, openai_tools):
+            yield chunk
