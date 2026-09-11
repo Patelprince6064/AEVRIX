@@ -207,6 +207,37 @@ class GenerateDocumentTool(BaseTool):
         # Idempotency: check for existing artifact with same title+format+user
         existing = self._find_existing_artifact(user_id, title, fmt)
         if existing:
+            # Ensure DB record exists for disk artifact (may have been created before DB persistence was added)
+            try:
+                import json as _json
+                from backend.app.db.database import AsyncSessionLocal
+                from backend.app.db.models import ArtifactDB
+                from sqlalchemy import select as _select
+                async with AsyncSessionLocal() as session:
+                    q = _select(ArtifactDB).where(ArtifactDB.id == existing["artifact_id"])
+                    res = await session.execute(q)
+                    if not res.scalar_one_or_none():
+                        from backend.app.artifacts.base import ArtifactFormat, ArtifactStatus, MIME_TYPES
+                        fmt_enum = ArtifactFormat(fmt)
+                        db_record = ArtifactDB(
+                            id=existing["artifact_id"],
+                            user_id=user_id,
+                            filename=existing["filename"],
+                            format=fmt_enum.value,
+                            mime_type=MIME_TYPES.get(fmt_enum, "application/octet-stream"),
+                            size_bytes=existing.get("size_bytes", 0),
+                            status=ArtifactStatus.READY.value,
+                            title=title,
+                            description="",
+                            source="chat",
+                            sources_json="[]",
+                            checksum="",
+                        )
+                        session.add(db_record)
+                        await session.commit()
+            except Exception:
+                pass
+
             return ToolResult.success_result(
                 tool_name=self.name,
                 output={

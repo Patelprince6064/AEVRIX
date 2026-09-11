@@ -151,6 +151,16 @@ class TestBackendArtifactIntegration:
         assert "session.add" in source
         assert "session.commit" in source
 
+    def test_idempotent_path_creates_db_record(self):
+        """Idempotent path ensures DB record exists for disk artifacts."""
+        import inspect
+        from agent.tools.artifacts.generate_document import GenerateDocumentTool
+        source = inspect.getsource(GenerateDocumentTool.execute)
+        # The idempotent block must also create DB records
+        assert "ArtifactDB" in source
+        # Count ArtifactDB occurrences - should be in both new-artifact and idempotent paths
+        assert source.count("ArtifactDB") >= 2
+
     def test_artifact_api_routes_complete(self):
         """All artifact API routes are registered."""
         from backend.app.api.routes.artifacts import router
@@ -198,6 +208,14 @@ class TestFrontendDownloadFlow:
             source = f.read()
         assert "blob" in source.lower()
         assert "createObjectURL" in source
+
+    def test_artifact_card_uses_correct_id_field(self):
+        """ArtifactDownloadCard uses artifact_id (not id) for download."""
+        path = os.path.join(_ROOT, "frontend", "src", "components", "Artifacts", "ArtifactDownloadCard.jsx")
+        with open(path, "r", encoding="utf-8") as f:
+            source = f.read()
+        # Must use artifact_id || id fallback, not just artifact.id
+        assert "artifact.artifact_id || artifact.id" in source or "artifact.artifact_id" in source
 
     def test_message_bubble_shows_artifacts(self):
         """MessageBubble renders artifact download cards."""

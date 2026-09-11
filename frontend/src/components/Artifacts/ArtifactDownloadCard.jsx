@@ -36,7 +36,8 @@ export function ArtifactDownloadCard({ artifact }) {
     setDownloading(true);
     setError(null);
     try {
-      await artifactApi.downloadArtifact(artifact.id, artifact.filename);
+      const artifactId = artifact.artifact_id || artifact.id;
+      await artifactApi.downloadArtifact(artifactId, artifact.filename);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -44,6 +45,7 @@ export function ArtifactDownloadCard({ artifact }) {
     }
   };
 
+  const artifactId = artifact.artifact_id || artifact.id;
   const pageCount = artifact.page_count || artifact.validation?.page_count;
   const verificationScore = artifact.verification_score ?? artifact.verification?.quality_score;
   const isVerified = verificationScore != null ? verificationScore >= 0.7 : artifact.status === 'ready';
