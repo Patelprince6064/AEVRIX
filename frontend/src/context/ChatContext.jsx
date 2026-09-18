@@ -19,21 +19,16 @@ export function ChatProvider({ children }) {
   const abortControllerRef = useRef(null);
 
   const loadConversations = useCallback(async () => {
-    const token = localStorage.getItem('nova_token');
-    const user = localStorage.getItem('nova_user');
-    if (!token && !user) {
-      setIsLoadingList(false);
-      return [];
-    }
     try {
       setIsLoadingList(true);
       const list = await api.listConversations();
-      setConversations(list);
+      setConversations(Array.isArray(list) ? list : []);
       return list;
     } catch (err) {
       if (err.status === 401) {
         localStorage.removeItem('nova_token');
         localStorage.removeItem('nova_user');
+        window.dispatchEvent(new CustomEvent('nova:auth-error'));
         setConversations([]);
         return [];
       }

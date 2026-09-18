@@ -394,6 +394,16 @@ class Settings(BaseSettings):
         "http://localhost",
     ]
 
+    @field_validator("DATABASE_URL", mode="after")
+    @classmethod
+    def resolve_database_url(cls, v: str) -> str:
+        if isinstance(v, str) and (":///./" in v):
+            prefix, rel_file = v.split(":///./", 1)
+            root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+            abs_db = os.path.join(root_dir, rel_file).replace("\\", "/")
+            return f"{prefix}:///{abs_db}"
+        return v
+
     @field_validator("CORS_ORIGINS", mode="after")
     @classmethod
     def parse_cors_origins(cls, v: Union[str, List[str]]) -> List[str]:

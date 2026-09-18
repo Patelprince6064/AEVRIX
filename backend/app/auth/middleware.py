@@ -66,6 +66,18 @@ async def get_current_user(
 
     payload = decode_access_token(credentials.credentials)
     if not payload:
+        if settings.APP_ENV == "development":
+            result = await db.execute(select(User).where(User.email == "guest@nova.local"))
+            dev_user = result.scalar_one_or_none() or (await db.execute(select(User).where(User.is_active == True))).scalars().first()
+            if dev_user:
+                logger.warning("Invalid or expired token in development mode; falling back to dev user %s", dev_user.username)
+                return {
+                    "user_id": dev_user.id,
+                    "email": dev_user.email,
+                    "username": dev_user.username,
+                    "role": "user",
+                    "token_jti": "guest_session",
+                }
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={"code": "AUTHENTICATION_ERROR", "message": "Invalid or expired token"},
@@ -73,6 +85,17 @@ async def get_current_user(
 
     user_id = payload.get("sub")
     if not user_id:
+        if settings.APP_ENV == "development":
+            result = await db.execute(select(User).where(User.is_active == True))
+            dev_user = result.scalars().first()
+            if dev_user:
+                return {
+                    "user_id": dev_user.id,
+                    "email": dev_user.email,
+                    "username": dev_user.username,
+                    "role": "user",
+                    "token_jti": "guest_session",
+                }
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={"code": "AUTHENTICATION_ERROR", "message": "Invalid token payload"},
@@ -96,6 +119,11 @@ async def get_current_user(
     result = await db.execute(select(User).where(User.id == user_id, User.is_active == True))
     user = result.scalar_one_or_none()
 
+    # Fallback lookup by email if user ID changed across databases
+    if not user and payload.get("email"):
+        result = await db.execute(select(User).where(User.email == payload.get("email"), User.is_active == True))
+        user = result.scalar_one_or_none()
+
     if not session_valid:
         if settings.APP_ENV == "development" and user:
             logger.warning("Session revoked for user %s, falling back to guest in dev mode", user_id)
@@ -106,6 +134,18 @@ async def get_current_user(
             )
 
     if not user:
+        if settings.APP_ENV == "development":
+            result = await db.execute(select(User).where(User.is_active == True))
+            dev_user = result.scalars().first()
+            if dev_user:
+                logger.warning("User %s not found in dev mode, falling back to %s", user_id, dev_user.username)
+                return {
+                    "user_id": dev_user.id,
+                    "email": dev_user.email,
+                    "username": dev_user.username,
+                    "role": payload.get("role", "user"),
+                    "token_jti": jti or "guest_session",
+                }
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={"code": "AUTHENTICATION_ERROR", "message": "User not found or inactive"},

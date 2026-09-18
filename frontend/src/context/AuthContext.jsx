@@ -66,19 +66,45 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     const token = localStorage.getItem('nova_token');
-    if (token && !user) {
+    if (token) {
       apiRequest('/auth/me')
         .then((userData) => {
-          setUser(userData);
-          localStorage.setItem('nova_user', JSON.stringify(userData));
+          const formatted = {
+            id: userData.id,
+            email: userData.email,
+            name: userData.full_name || userData.username,
+            username: userData.username,
+            role: userData.role,
+            isGuest: false,
+          };
+          setUser(formatted);
+          localStorage.setItem('nova_user', JSON.stringify(formatted));
         })
         .catch(() => {
           localStorage.removeItem('nova_token');
           localStorage.removeItem('nova_user');
+          setUser(null);
         });
-    } else if (!token) {
-      localStorage.removeItem('nova_user');
+    } else {
+      const saved = localStorage.getItem('nova_user');
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (!parsed.isGuest) {
+            localStorage.removeItem('nova_user');
+            setUser(null);
+          }
+        } catch {
+          setUser(null);
+        }
+      }
     }
+
+    const handleAuthError = () => {
+      setUser(null);
+    };
+    window.addEventListener('nova:auth-error', handleAuthError);
+    return () => window.removeEventListener('nova:auth-error', handleAuthError);
   }, []);
 
   const login = async (email, password) => {

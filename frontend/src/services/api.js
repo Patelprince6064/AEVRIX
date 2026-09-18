@@ -17,7 +17,8 @@ export class ApiError extends Error {
 function handleAuthError() {
   localStorage.removeItem('nova_token');
   localStorage.removeItem('nova_user');
-  if (window.location.pathname !== '/agent') {
+  window.dispatchEvent(new CustomEvent('nova:auth-error'));
+  if (window.location.pathname !== '/agent' && !window.location.pathname.startsWith('/agent')) {
     window.location.href = '/agent';
   }
 }
