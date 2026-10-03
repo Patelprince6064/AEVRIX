@@ -36,6 +36,8 @@ class AuthService:
         self, email: str, username: str, password: str, full_name: Optional[str] = None
     ) -> dict:
         """Register a new user."""
+        email = (email or "").strip().lower()
+        username = (username or "").strip()
         # Check if email already exists
         result = await self.session.execute(select(User).where(User.email == email))
         if result.scalar_one_or_none():
@@ -92,6 +94,7 @@ class AuthService:
 
     async def login(self, email: str, password: str, ip_address: str = None, user_agent: str = None) -> dict:
         """Authenticate user and return tokens."""
+        email = (email or "").strip().lower()
         result = await self.session.execute(
             select(User).where(User.email == email, User.is_active == True)
         )
@@ -219,6 +222,7 @@ class AuthService:
         same email, the Google identity is linked to it rather than creating
         a duplicate account.
         """
+        email = (email or "").strip().lower()
         # 1. Check if user already linked this Google account
         result = await self.session.execute(
             select(User).where(User.google_id == google_id)

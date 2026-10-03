@@ -41,15 +41,44 @@ class GoogleLoginRequest(BaseModel):
     credential: str
 
 
+def _normalize_email(email: str) -> str:
+    return (email or "").strip().lower()
+
+
+def _validate_email(email: str) -> str:
+    """Normalize + basic-validate an email address.
+
+    Prevents typo accounts like 'user@gmail' (no TLD) which previously
+    passed through because the models use plain `str` fields.
+    """
+    clean = _normalize_email(email)
+    if not clean or "@" not in clean:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "INVALID_EMAIL", "message": "Please provide a valid email address."},
+        )
+    local, _, domain = clean.partition("@")
+    if not local or "." not in domain:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "INVALID_EMAIL", "message": "Please provide a valid email address."},
+        )
+    return clean
+
+
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 async def register(req: RegisterRequest, request: Request, db: AsyncSession = Depends(get_db)):
     """Register a new user account."""
+    email = _validate_email(req.email)
+    username = (req.username or "").strip()
+    if not username:
+        username = email.split("@")[0]
     auth_service = AuthService(db)
     result = await auth_service.register(
-        email=req.email,
-        username=req.username,
+        email=email,
+        username=username,
         password=req.password,
-        full_name=req.full_name,
+        full_name=(req.full_name or "").strip() or None,
     )
     if not result["success"]:
         raise HTTPException(
@@ -62,9 +91,10 @@ async def register(req: RegisterRequest, request: Request, db: AsyncSession = De
 @router.post("/login")
 async def login(req: LoginRequest, request: Request, db: AsyncSession = Depends(get_db)):
     """Authenticate and receive an access token."""
+    email = _validate_email(req.email)
     auth_service = AuthService(db)
     result = await auth_service.login(
-        email=req.email,
+        email=email,
         password=req.password,
         ip_address=request.client.host if request.client else None,
         user_agent=request.headers.get("user-agent"),

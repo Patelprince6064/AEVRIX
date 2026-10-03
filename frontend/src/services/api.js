@@ -14,6 +14,36 @@ export class ApiError extends Error {
   }
 }
 
+function isAuthEndpoint(endpoint) {
+  return endpoint.startsWith('/auth/');
+}
+
+function parseErrorMessage(data, fallback) {
+  if (!data) return fallback;
+  // Backend AuthService errors come as FastAPI HTTPException:
+  // { detail: { code, message } } | { detail: "..." } | { detail: [...] }
+  const detail = data.detail;
+  if (detail) {
+    if (typeof detail === 'string') return detail;
+    if (Array.isArray(detail)) {
+      return detail.map((d) => d.msg || d.message || JSON.stringify(d)).join(', ');
+    }
+    if (typeof detail === 'object') {
+      if (detail.message) return detail.message;
+      if (detail.msg) return detail.msg;
+    }
+  }
+  const err = data.error || {};
+  if (typeof err === 'string') return err;
+  if (err.message) return err.message;
+  if (data.message) return data.message;
+  return fallback;
+}
+
+function parseErrorCode(data) {
+  return data?.detail?.code || data?.error?.code || 'API_ERROR';
+}
+
 function handleAuthError() {
   localStorage.removeItem('nova_token');
   localStorage.removeItem('nova_user');
@@ -50,15 +80,16 @@ async function request(endpoint, options = {}) {
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const errorInfo = data?.error || {};
-    if (response.status === 401) {
+    // Never wipe the session for the auth endpoints themselves:
+    // a failed login/register/Google attempt must not clear state or redirect.
+    if (response.status === 401 && !isAuthEndpoint(endpoint)) {
       handleAuthError();
     }
     throw new ApiError(
-      errorInfo.message || `Request failed with status ${response.status}`,
+      parseErrorMessage(data, `Request failed with status ${response.status}`),
       response.status,
-      errorInfo.code,
-      errorInfo.details
+      parseErrorCode(data),
+      data?.detail?.details || data?.error?.details
     );
   }
 
@@ -179,11 +210,10 @@ export const api = {
           handleAuthError();
         }
         const errorData = await response.json().catch(() => null);
-        const errorInfo = errorData?.error || {};
         throw new ApiError(
-          errorInfo.message || `Orchestration request failed (${response.status})`,
+          parseErrorMessage(errorData, `Orchestration request failed (${response.status})`),
           response.status,
-          errorInfo.code
+          parseErrorCode(errorData)
         );
       }
 
@@ -377,11 +407,10 @@ export const api = {
           handleAuthError();
         }
         const errorData = await response.json().catch(() => null);
-        const errorInfo = errorData?.error || {};
         throw new ApiError(
-          errorInfo.message || `Chat request failed (${response.status})`,
+          parseErrorMessage(errorData, `Chat request failed (${response.status})`),
           response.status,
-          errorInfo.code
+          parseErrorCode(errorData)
         );
       }
 

@@ -31,6 +31,7 @@ export function AuthPage() {
 
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [googleError, setGoogleError] = useState('');
 
   const [isLoaded, setIsLoaded] = useState(false);
   useEffect(() => {
@@ -52,14 +53,15 @@ export function AuthPage() {
   useEffect(() => {
     if (googleInitRef.current) return;
 
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    if (!clientId || clientId === 'YOUR_GOOGLE_CLIENT_ID') {
+      setGoogleError('Google sign-in is not configured on this deployment. Use email or Guest Mode.');
+      return;
+    }
+
     const loadGoogleScript = () => {
       if (typeof window.google === 'undefined') {
-        return;
-      }
-
-      const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-      if (!clientId) {
-        return;
+        return false;
       }
 
       try {
@@ -86,16 +88,26 @@ export function AuthPage() {
           );
         }
         googleInitRef.current = true;
+        return true;
       } catch (err) {
         console.warn('Google Identity Services initialization failed:', err);
+        setGoogleError('Google sign-in failed to initialize. Check that this origin is authorized for the Client ID.');
+        return true;
       }
     };
 
-    // Poll until google script is loaded
+    // Poll until google script is loaded (give up after ~10s)
+    let attempts = 0;
     const interval = setInterval(() => {
+      attempts += 1;
       if (typeof window.google !== 'undefined') {
         clearInterval(interval);
         loadGoogleScript();
+      } else if (attempts > 100) {
+        clearInterval(interval);
+        if (!googleInitRef.current) {
+          setGoogleError('Could not load Google Identity Services. Check your network / ad-blocker, or use email.');
+        }
       }
     }, 100);
 
@@ -125,7 +137,8 @@ export function AuthPage() {
     setError('');
     setSuccess('');
 
-    if (!email || !password) {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !password) {
       setError('Please provide your operator email and password credentials.');
       return;
     }
@@ -137,15 +150,27 @@ export function AuthPage() {
 
     try {
       if (mode === 'login') {
-        await login(email, password);
+        await login(cleanEmail, password);
         setSuccess('Access verified. Initializing neural console...');
       } else {
-        await register({ name, email, password, org, role });
+        await register({ name, email: cleanEmail, password, org, role });
         setSuccess('Operator workspace provisioned successfully.');
       }
     } catch (err) {
-      setError(err?.message || 'Authentication handshaking failed.');
+      const msg = err?.message || 'Authentication handshaking failed.';
+      if (/already registered|already taken/i.test(msg)) {
+        setError(`${msg}. That account already exists — switch to Sign In instead.`);
+      } else if (/invalid email or password/i.test(msg)) {
+        setError('Invalid email or password. If you just registered, use the same credentials on the Sign In tab.');
+      } else {
+        setError(msg);
+      }
     }
+  };
+
+  const handleForgotKey = () => {
+    setError('');
+    setSuccess('Password reset is not available in this build. Use Guest Mode to continue, or ask the server admin to reset your password in the database.');
   };
 
   return (
@@ -334,6 +359,7 @@ export function AuthPage() {
                   {mode === 'login' && (
                     <button
                       type="button"
+                      onClick={handleForgotKey}
                       className="text-[11px] text-zinc-500 hover:text-violet-400 transition-colors"
                     >
                       Forgot key?
@@ -439,6 +465,11 @@ export function AuthPage() {
               <div className="flex justify-center">
                 <div id="google-signin-button" className="google-btn-container" />
               </div>
+              {googleError && (
+                <p className="text-center text-[11px] font-mono text-zinc-500 px-2">
+                  {googleError}
+                </p>
+              )}
 
               {/* Fallback Google button if GIS fails to load */}
               <noscript>

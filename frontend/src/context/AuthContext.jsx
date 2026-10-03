@@ -22,13 +22,13 @@ async function apiRequest(path, options = {}, isGuest = false) {
   });
 
   if (!response.ok) {
-    if (response.status === 401) {
+    // A failed login/register/Google attempt must never wipe an existing
+    // session or force a redirect — only real authenticated calls do that.
+    const isAuthEndpoint = path.startsWith('/auth/');
+    if (response.status === 401 && !isAuthEndpoint) {
       localStorage.removeItem('nova_token');
       localStorage.removeItem('nova_user');
-      const isLoginRequest = path === '/auth/login';
-      if (!isLoginRequest && window.location.pathname !== '/agent') {
-        window.location.href = '/agent';
-      }
+      window.dispatchEvent(new CustomEvent('nova:auth-error'));
     }
     const error = await response.json().catch(() => ({ error: { message: 'Request failed' } }));
     let msg = 'Request failed';
@@ -111,9 +111,10 @@ export function AuthProvider({ children }) {
     setLoading(true);
     setError(null);
     try {
+      const cleanEmail = email.trim().toLowerCase();
       const result = await apiRequest('/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: cleanEmail, password }),
       });
 
       localStorage.setItem('nova_token', result.token);
@@ -141,11 +142,12 @@ export function AuthProvider({ children }) {
     setLoading(true);
     setError(null);
     try {
+      const cleanEmail = email.trim().toLowerCase();
       await apiRequest('/auth/register', {
         method: 'POST',
         body: JSON.stringify({
-          email,
-          username: email.split('@')[0],
+          email: cleanEmail,
+          username: cleanEmail.split('@')[0],
           password,
           full_name: name,
           organization: org,
@@ -154,7 +156,7 @@ export function AuthProvider({ children }) {
       });
 
       // Auto-login after registration
-      return await login(email, password);
+      return await login(cleanEmail, password);
     } catch (err) {
       setLoading(false);
       setError(err.message);
