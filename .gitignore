@@ -59,6 +59,9 @@ data/computer_use/
 data/memory/
 backend/data/
 backend/data/artifacts/
+backups/
+*.tar.gz
+*.sha256
 
 # Docker overrides (may contain secrets)
 docker-compose.override.yml

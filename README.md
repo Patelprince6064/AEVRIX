@@ -679,11 +679,15 @@ Interactive docs (development only): `http://localhost:8000/docs`.
 
 ## Testing
 
-Framework: **pytest** + **pytest-asyncio** (`backend/requirements.txt`). The suite under `tests/` covers agents, orchestration, workflows, skills, memory, intelligence/RAG, files, browser/computer use, Crawl4AI web research (`tests/crawl4ai`), Browser Use (`tests/browser_use`), jobs, sandbox/security, artifacts, scheduler, missions, and API phases (including `test_phase14`–`test_phase23` and artifact idempotency/download tests).
+Framework: **pytest** + **pytest-asyncio** (`backend/requirements.txt`). The suite under `tests/` covers agents, orchestration, workflows, skills, memory, intelligence/RAG, files, browser/computer use, Crawl4AI web research (`tests/crawl4ai`), Browser Use (`tests/browser_use`), deployment configuration (`tests/deployment`), jobs, sandbox/security, artifacts, scheduler, missions, and API phases (including `test_phase14`–`test_phase23` and artifact idempotency/download tests).
 
 ```bash
 # From the repository root (or with the backend venv active)
 pytest
+
+# Deployment configuration & pre-flight checks
+pytest tests/deployment
+python -m backend.app.core.validate_env
 ```
 
 Useful variants:
@@ -698,21 +702,28 @@ No test counts or coverage percentages are claimed here — run the suite to get
 
 ## Production Deployment
 
-Supported production path (verified via `docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`, and `docs/deployment.md`):
+Supported production deployment via **Coolify** and Docker Compose (verified via `docker-compose.yml`, `docker-compose.coolify.yml`, `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`, and `docs/PHASE_26_COOLIFY_DEPLOYMENT.md`):
 
-- **Compose stack:** `postgres` (PostgreSQL 16, health-gated) + `backend` (Uvicorn/FastAPI) + `frontend` (Nginx-served Vite build).
+- **Architecture:** `postgres` (PostgreSQL 16 + pgvector, internal only) + `backend` (FastAPI, non-root `aevrix:1000`) + `frontend` (Nginx-served SPA with SSE proxying) + optional `worker` (isolated background task executor).
+- **Coolify Deployment:** Native Docker Compose integration via `docker-compose.coolify.yml` or `docker-compose.yml` with automated Let's Encrypt TLS through Traefik.
 - **Database:** PostgreSQL via `DATABASE_URL=postgresql+asyncpg://...`; pgvector memory backend (`MEMORY_BACKEND=pgvector`).
-- **Workers/jobs:** built-in worker pool + background job system with retries, visibility timeouts, and dead-letter queue.
-- **Storage:** local volumes by default (`data/uploads`, `data/generated`, `data/memory`); S3 backend flag exists in settings.
-- **Operational concerns covered in code:** startup recovery, graceful shutdown with request draining, distributed locks, quotas/backpressure, structured logging + metrics, readiness/health endpoints.
+- **Internal Security:** Zero public database exposure; private bridge network (`aevrix_internal`); non-root execution; pre-flight secret validation.
+- **Workers/jobs:** Built-in worker pool + background job system with retries, visibility timeouts, and dead-letter queue.
+- **Storage:** Named persistent volumes (`postgres_data`, `aevrix_data`, `aevrix_logs`).
+- **Backups & Recovery:** Automated backup and restore tooling (`scripts/backup.py`, `scripts/restore.py`) with SHA-256 integrity checksums and rotation.
+- **Operational concerns covered in code:** Startup recovery, graceful shutdown with request draining, distributed locks, quotas/backpressure, structured logging + metrics, readiness/health endpoints.
 
 ```bash
 cp .env.example .env
 # Set POSTGRES_PASSWORD, JWT_SECRET, SECRET_KEY, LLM_API_KEY, ...
+# Validate configuration pre-flight:
+python -m backend.app.core.validate_env
+
+# Deploy with Docker Compose:
 docker compose up --build -d
 ```
 
-Then open the frontend port (default `80` via `FRONTEND_PORT`) and verify backend health at `http://<host>:8000/api/health`. See `docs/deployment.md` and `docs/PHASE_23_PRODUCTION.md` for the full production checklist.
+Then open the frontend port (default `80` via `FRONTEND_PORT`) and verify backend health at `http://<host>:8000/api/health`. See comprehensive guide at [docs/PHASE_26_COOLIFY_DEPLOYMENT.md](file:///c:/Alpha/AI%20Agent/docs/PHASE_26_COOLIFY_DEPLOYMENT.md) for step-by-step Coolify setup.
 
 ## Security Principles
 

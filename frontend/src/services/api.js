@@ -2,7 +2,7 @@
  * API Service for AEVRIX Agent backend with Tool Calling SSE support.
  */
 
-const API_BASE = '/api';
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
 
 export class ApiError extends Error {
   constructor(message, status, code, details) {

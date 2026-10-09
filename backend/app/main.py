@@ -86,6 +86,17 @@ async def lifespan(app: FastAPI):
         logger.error("  ERROR: LLM_MODEL is empty! This will cause API failures.")
     logger.info("-------------------------")
 
+    # 0. Production Configuration Pre-Flight Validation
+    from backend.app.core.validate_env import validate_environment
+    env_report = validate_environment()
+    for warn in env_report.warnings:
+        logger.warning("Config Warning: %s", warn)
+    if not env_report.is_valid:
+        for err in env_report.errors:
+            logger.error("Config Error: %s", err)
+        if settings.APP_ENV in ("production", "prod"):
+            raise RuntimeError("Critical production configuration errors detected. Refusing to boot with insecure settings.")
+
     # ── Startup Phase ──────────────────────────────────────────────────────
 
     # 1. Initialize database

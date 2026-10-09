@@ -1,27 +1,38 @@
+# ==============================================================================
+# AEVRIX Production Docker Compose
+# Production Architecture: PostgreSQL (pgvector) + FastAPI Backend + React Nginx Frontend + Background Worker
+# Compatible with Coolify, Portainer, and standard Docker Compose deployments.
+# ==============================================================================
+
 services:
+  # ─── PostgreSQL Database with Vector Search Support ─────────────────────────
   postgres:
-    image: postgres:16-alpine
-    container_name: nova-postgres
+    image: pgvector/pgvector:pg16
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-nova_db}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+    # Database is restricted to the internal network by default for security.
+    # To expose for local admin, bind only to loopback: "127.0.0.1:5432:5432"
+    expose:
+      - "5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    networks:
+      - aevrix_internal
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-nova_db}"]
-      interval: 5s
+      interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 10s
 
+  # ─── AEVRIX FastAPI Backend Service ──────────────────────────────────────────
   backend:
     build:
       context: .
       dockerfile: backend/Dockerfile
-    container_name: nova-backend
     restart: unless-stopped
     environment:
       APP_ENV: production
@@ -34,26 +45,114 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:?Set LLM_API_KEY in .env}
       LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-20b}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://127.0.0.1}
       MEMORY_BACKEND: pgvector
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-fastembed}
+      # Feature Flags
+      ENABLE_MULTI_AGENT: ${ENABLE_MULTI_AGENT:-true}
+      ENABLE_WORKFLOWS: ${ENABLE_WORKFLOWS:-true}
+      ENABLE_COMPUTER_USE: ${ENABLE_COMPUTER_USE:-true}
+      ENABLE_WEB_SEARCH: ${ENABLE_WEB_SEARCH:-true}
+      ENABLE_CODE_EXECUTION: ${ENABLE_CODE_EXECUTION:-true}
+      # Phase 1: Browser Use Automation
+      BROWSER_USE_ENABLED: ${BROWSER_USE_ENABLED:-true}
+      BROWSER_USE_HEADLESS: ${BROWSER_USE_HEADLESS:-true}
+      BROWSER_USE_MAX_STEPS: ${BROWSER_USE_MAX_STEPS:-10}
+      BROWSER_USE_TIMEOUT_SECONDS: ${BROWSER_USE_TIMEOUT_SECONDS:-180.0}
+      # Phase 2: Crawl4AI Web Research
+      CRAWL4AI_ENABLED: ${CRAWL4AI_ENABLED:-true}
+      CRAWL_MAX_PAGES: ${CRAWL_MAX_PAGES:-10}
+      CRAWL_MAX_DEPTH: ${CRAWL_MAX_DEPTH:-2}
+      CRAWL_TASK_TIMEOUT_SECONDS: ${CRAWL_TASK_TIMEOUT_SECONDS:-120}
+      # Storage & Worker Settings
+      MAX_FILE_UPLOAD_MB: ${MAX_FILE_UPLOAD_MB:-50}
+      WORKER_ENABLED: ${WORKER_ENABLED:-true}
+      WORKER_COUNT: ${WORKER_COUNT:-2}
+      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-true}
+      MISSIONS_ENABLED: ${MISSIONS_ENABLED:-true}
+      # OAuth
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    expose:
+      - "8000"
     ports:
+      # Expose backend port if direct API subdomain access is desired
       - "${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - aevrix_data:/app/data
+      - aevrix_logs:/app/logs
+    networks:
+      - aevrix_internal
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 
+  # ─── AEVRIX Background Worker (Optional decoupled task executor) ────────────
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ["python", "-m", "backend.app.production.worker_runner"]
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-nova_db}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai}
+      LLM_API_KEY: ${LLM_API_KEY:?Set LLM_API_KEY in .env}
+      LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-20b}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
+      MEMORY_BACKEND: pgvector
+      WORKER_COUNT: ${WORKER_COUNT:-2}
+      BROWSER_USE_ENABLED: ${BROWSER_USE_ENABLED:-true}
+      CRAWL4AI_ENABLED: ${CRAWL4AI_ENABLED:-true}
+    volumes:
+      - aevrix_data:/app/data
+      - aevrix_logs:/app/logs
+    networks:
+      - aevrix_internal
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # ─── AEVRIX React Frontend (Nginx SPA + Reverse Proxy) ──────────────────────
   frontend:
     build:
       context: .
       dockerfile: frontend/Dockerfile
-    container_name: nova-frontend
     restart: unless-stopped
     ports:
       - "${FRONTEND_PORT:-80}:80"
+    networks:
+      - aevrix_internal
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:80/nginx-health"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
 
+# ─── Persistent Volumes ────────────────────────────────────────────────────────
 volumes:
   postgres_data:
+    name: aevrix_postgres_data
+  aevrix_data:
+    name: aevrix_persistent_data
+  aevrix_logs:
+    name: aevrix_runtime_logs
+
+# ─── Isolated Internal Network ────────────────────────────────────────────────
+networks:
+  aevrix_internal:
+    name: aevrix_internal_network
+    driver: bridge

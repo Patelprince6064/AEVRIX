@@ -1,0 +1,101 @@
+# ==============================================================================
+# AEVRIX Docker Compose for Coolify
+# Dedicated configuration optimized for Coolify v4+ Application Stack deployment
+# ==============================================================================
+
+services:
+  # ─── PostgreSQL Database with pgvector extension ─────────────────────────────
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nova_db}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    expose:
+      - "5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - aevrix_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-nova_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ─── AEVRIX FastAPI Backend ──────────────────────────────────────────────────
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      APP_HOST: 0.0.0.0
+      APP_PORT: 8000
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-nova_db}
+      JWT_SECRET: ${JWT_SECRET}
+      SECRET_KEY: ${SECRET_KEY}
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai}
+      LLM_API_KEY: ${LLM_API_KEY}
+      LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-20b}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost}
+      MEMORY_BACKEND: pgvector
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-fastembed}
+      BROWSER_USE_ENABLED: ${BROWSER_USE_ENABLED:-true}
+      CRAWL4AI_ENABLED: ${CRAWL4AI_ENABLED:-true}
+      MAX_FILE_UPLOAD_MB: ${MAX_FILE_UPLOAD_MB:-50}
+      WORKER_ENABLED: ${WORKER_ENABLED:-true}
+      WORKER_COUNT: ${WORKER_COUNT:-2}
+      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-true}
+      MISSIONS_ENABLED: ${MISSIONS_ENABLED:-true}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    expose:
+      - "8000"
+    volumes:
+      - aevrix_data:/app/data
+      - aevrix_logs:/app/logs
+    networks:
+      - aevrix_internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # ─── AEVRIX React Frontend ──────────────────────────────────────────────────
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "80"
+    networks:
+      - aevrix_internal
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:80/nginx-health"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  postgres_data:
+  aevrix_data:
+  aevrix_logs:
+
+networks:
+  aevrix_internal:
+    driver: bridge

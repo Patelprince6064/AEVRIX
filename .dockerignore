@@ -1,54 +1,78 @@
-# Version control
-.git
+# Version control & Git
+.git/
 .gitignore
+.gitattributes
 
-# Environment files (secrets)
+# Environment files and credentials (CRITICAL: Never bake secrets into images)
 .env
 *.env
+*.env.*
 !.env.example
+*.pem
+*.key
+*.crt
+*.pfx
 
-# Python
-__pycache__
+# Python caches and virtual environments
+__pycache__/
 *.py[cod]
 *.pyc
-.pytest_cache
+.pytest_cache/
 .coverage
-htmlcov
-*.egg-info
+htmlcov/
+*.egg-info/
 venv/
 .venv/
+env/
 
-# Node
-frontend/node_modules
-frontend/dist
+# Node & Frontend build artifacts
+node_modules/
+frontend/node_modules/
+dist/
+frontend/dist/
+.npm/
 
-# Data directories
-data/uploads
-data/generated
-data/computer_use
-data/memory
-nova.db
+# Local databases and SQLite files
+nova.db*
 *.db
 *.sqlite3
+*.sqlite
+backend/nova.db*
 
-# Logs
+# Application persistent data and uploads
+data/uploads/
+data/generated/
+data/computer_use/
+data/memory/
+data/artifacts/
+backups/
+*.tar.gz
+*.sha256
+
+# Logs and runtime traces
 *.log
 logs/
+*.pid
 
-# Documentation
+# Documentation & Specifications
 docs/
+*.md
+!README.md
 
-# IDE
+# IDE and OS metadata
 .vscode/
 .idea/
 *.swp
-
-# OS
+*.swo
 .DS_Store
 Thumbs.db
+desktop.ini
 
-# Tests (not needed in production image)
+# Test suites & temporary scratch files
 tests/
+scratch/
+brain/
 
-# Docker override
+# Docker overrides
 docker-compose.override.yml
+docker-compose.local.yml
