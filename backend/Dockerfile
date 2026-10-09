@@ -39,7 +39,7 @@ RUN groupadd -g 1000 aevrix && \
     useradd -u 1000 -g aevrix -s /bin/bash -m aevrix
 
 # Pre-create data and log directories with non-root ownership
-RUN mkdir -p /app/data /app/logs /app/backend /app/frontend/dist && \
+RUN mkdir -p /app/data /app/logs /app/backend /app/frontend/dist /app/sandbox /app/scripts && \
     chown -R aevrix:aevrix /app
 
 # Install Python dependencies
@@ -50,6 +50,8 @@ RUN pip install --no-cache-dir --upgrade pip && \
 # Copy application backend source code
 COPY --chown=aevrix:aevrix agent/ /app/agent/
 COPY --chown=aevrix:aevrix backend/ /app/backend/
+COPY --chown=aevrix:aevrix sandbox/ /app/sandbox/
+COPY --chown=aevrix:aevrix scripts/ /app/scripts/
 
 # Copy compiled frontend static assets from Stage 1
 COPY --from=frontend-builder --chown=aevrix:aevrix /app/frontend/dist /app/frontend/dist

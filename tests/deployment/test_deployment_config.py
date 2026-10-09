@@ -78,3 +78,28 @@ def test_backup_and_checksum_lifecycle(tmp_path):
 
     # Verify checksum
     assert verify_checksum(bundle) is True
+
+
+def test_sandbox_manager_import_and_tool_instantiation():
+    """Verify SandboxManager is importable and PythonExecuteTool initializes without error."""
+    from sandbox.manager import SandboxManager
+    from agent.tools.python.python_execute import PythonExecuteTool
+
+    manager = SandboxManager()
+    assert manager is not None
+
+    tool = PythonExecuteTool()
+    assert tool.name == "python_execute"
+
+
+def test_backend_dockerfile_copies_sandbox():
+    """Verify backend/Dockerfile copies sandbox/ package into the image."""
+    root = Path(__file__).resolve().parent.parent.parent
+    dockerfile_path = root / "backend" / "Dockerfile"
+    assert dockerfile_path.exists()
+
+    dockerfile_content = dockerfile_path.read_text()
+    assert "COPY --chown=aevrix:aevrix sandbox/ /app/sandbox/" in dockerfile_content
+    assert "COPY --chown=aevrix:aevrix agent/ /app/agent/" in dockerfile_content
+    assert "COPY --chown=aevrix:aevrix backend/ /app/backend/" in dockerfile_content
+
