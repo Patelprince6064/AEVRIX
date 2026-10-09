@@ -7,7 +7,7 @@ services:
   # ─── FastAPI Backend (Docker Web Service) ───────────────────────────────────
   - type: web
     name: aevrix-backend
-    runtime: docker
+    env: docker
     dockerfilePath: backend/Dockerfile
     dockerContext: .
     plan: free
@@ -43,7 +43,7 @@ services:
   # ─── React Frontend (Static Site) ───────────────────────────────────────────
   - type: web
     name: aevrix-frontend
-    runtime: static
+    env: static
     buildCommand: cd frontend && npm install && npm run build
     staticPublishPath: frontend/dist
     routes:
@@ -58,5 +58,5 @@ services:
 databases:
   - name: aevrix-db
     databaseName: nova_db
-    user: postgres
+    user: aevrix_user
     plan: free
