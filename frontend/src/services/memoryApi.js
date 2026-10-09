@@ -1,8 +1,7 @@
 /**
  * API Service for AEVRIX Agent Memory & Knowledge Management.
  */
-
-const API_BASE = '/api';
+import { API_BASE, resolveApiUrl } from './api';
 
 export class MemoryApiError extends Error {
   constructor(message, status, code, details) {
@@ -23,7 +22,7 @@ function handleAuthError() {
 }
 
 async function request(endpoint, options = {}) {
-  const url = `${API_BASE}${endpoint}`;
+  const url = resolveApiUrl(endpoint);
   const defaultHeaders = {
     'Content-Type': 'application/json',
   };

@@ -1,11 +1,11 @@
 /**
  * Computer Use API Service for AEVRIX Agent frontend.
  */
-
-const API_BASE = '/api';
+import { API_BASE, resolveApiUrl } from './api';
 
 async function computerRequest(endpoint, options = {}) {
-  const url = `${API_BASE}/computer${endpoint}`;
+  const cleanEndpoint = endpoint.startsWith('/computer') ? endpoint : `/computer${endpoint}`;
+  const url = resolveApiUrl(cleanEndpoint);
   const defaultHeaders = { 'Content-Type': 'application/json' };
   const token = localStorage.getItem('nova_token');
   if (token) {

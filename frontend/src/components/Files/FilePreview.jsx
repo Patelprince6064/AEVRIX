@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Table, FileText, Download, Loader2 } from 'lucide-react';
-
-const API_BASE = '/api';
+import { API_BASE } from '../../services/api';
 
 export default function FilePreview({ file, onClose }) {
   const [loading, setLoading] = useState(true);

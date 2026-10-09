@@ -1,8 +1,7 @@
 /**
  * Mission API Service for Phase 21
  */
-
-const API_BASE = '/api';
+import { API_BASE, resolveApiUrl } from './api';
 
 function getAuthHeaders() {
   const token = localStorage.getItem('nova_token');
@@ -10,7 +9,7 @@ function getAuthHeaders() {
 }
 
 async function request(endpoint, options = {}) {
-  const url = `${API_BASE}${endpoint}`;
+  const url = resolveApiUrl(endpoint.startsWith('/missions') ? endpoint : `/missions${endpoint}`);
   const headers = {
     'Content-Type': 'application/json',
     ...getAuthHeaders(),

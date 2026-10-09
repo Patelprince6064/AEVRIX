@@ -1,7 +1,7 @@
-import { api } from './api';
+import { api, API_BASE } from './api';
 
 const ARTIFACTS_PATH = '/artifacts';       // used with api.request() which prepends /api
-const ARTIFACTS_URL = '/api/artifacts';    // used with raw fetch()
+const ARTIFACTS_URL = `${API_BASE}/artifacts`;    // used with raw fetch()
 
 export const artifactApi = {
   async listArtifacts({ limit = 50, offset = 0 } = {}) {

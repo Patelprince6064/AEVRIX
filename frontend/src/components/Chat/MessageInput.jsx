@@ -1,8 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ArrowUp, Square, Paperclip, Loader2 } from 'lucide-react';
 import FileCard from '../Files/FileCard';
-
-const API_BASE = '/api';
+import { API_BASE } from '../../services/api';
 
 export function MessageInput({
   onSendMessage,

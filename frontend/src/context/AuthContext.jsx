@@ -1,11 +1,10 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { API_BASE, resolveApiUrl } from '../services/api';
 
 const AuthContext = createContext(null);
 
-const API_BASE = '/api';
-
 async function apiRequest(path, options = {}, isGuest = false) {
-  const url = `${API_BASE}${path}`;
+  const url = resolveApiUrl(path);
   const headers = {
     'Content-Type': 'application/json',
     ...options.headers,
@@ -16,15 +15,27 @@ async function apiRequest(path, options = {}, isGuest = false) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  });
+  let response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers,
+    });
+  } catch (netErr) {
+    throw new Error(
+      `Cannot connect to backend server. If using Vercel, verify VITE_API_BASE_URL is set in project environment variables.`
+    );
+  }
 
   if (!response.ok) {
+    if (response.status === 405) {
+      throw new Error(
+        `API returned 405 Method Not Allowed. Please verify VITE_API_BASE_URL is configured in your Vercel project settings to point to your Render backend.`
+      );
+    }
     // A failed login/register/Google attempt must never wipe an existing
     // session or force a redirect — only real authenticated calls do that.
-    const isAuthEndpoint = path.startsWith('/auth/');
+    const isAuthEndpoint = path.includes('/auth/');
     if (response.status === 401 && !isAuthEndpoint) {
       localStorage.removeItem('nova_token');
       localStorage.removeItem('nova_user');

@@ -1,7 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { UploadCloud, File, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
-
-const API_BASE = '/api';
+import { API_BASE } from '../../services/api';
 
 export default function FileUpload({ conversationId, onUploadSuccess }) {
   const [isDragging, setIsDragging] = useState(false);

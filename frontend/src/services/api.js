@@ -2,7 +2,27 @@
  * API Service for AEVRIX Agent backend with Tool Calling SSE support.
  */
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
+export function getApiBaseUrl() {
+  const envUrl = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+  if (!envUrl) return '/api';
+  if (envUrl.endsWith('/api')) return envUrl;
+  return `${envUrl}/api`;
+}
+
+export const API_BASE = getApiBaseUrl();
+
+export function resolveApiUrl(endpoint) {
+  if (typeof endpoint !== 'string') return endpoint;
+  if (endpoint.startsWith('http://') || endpoint.startsWith('https://')) {
+    return endpoint;
+  }
+  const clean = endpoint.startsWith('/api')
+    ? endpoint.slice(4)
+    : endpoint.startsWith('/')
+      ? endpoint
+      : `/${endpoint}`;
+  return `${API_BASE}${clean}`;
+}
 
 export class ApiError extends Error {
   constructor(message, status, code, details) {
@@ -54,7 +74,7 @@ function handleAuthError() {
 }
 
 async function request(endpoint, options = {}) {
-  const url = `${API_BASE}${endpoint}`;
+  const url = resolveApiUrl(endpoint);
   const defaultHeaders = {
     'Content-Type': 'application/json',
   };
@@ -98,18 +118,20 @@ async function request(endpoint, options = {}) {
 
 export const api = {
   get: async (url, options = {}) => {
+    const fullUrl = resolveApiUrl(url);
     const token = localStorage.getItem('nova_token');
     const headers = { 'Content-Type': 'application/json', ...options.headers };
     if (token) headers['Authorization'] = `Bearer ${token}`;
-    const response = await fetch(url, { ...options, headers });
+    const response = await fetch(fullUrl, { ...options, headers });
     if (!response.ok) throw new Error(`API error: ${response.status}`);
     return response.json();
   },
   post: async (url, body = {}, options = {}) => {
+    const fullUrl = resolveApiUrl(url);
     const token = localStorage.getItem('nova_token');
     const headers = { 'Content-Type': 'application/json', ...options.headers };
     if (token) headers['Authorization'] = `Bearer ${token}`;
-    const response = await fetch(url, { method: 'POST', body: JSON.stringify(body), ...options, headers });
+    const response = await fetch(fullUrl, { method: 'POST', body: JSON.stringify(body), ...options, headers });
     if (!response.ok) throw new Error(`API error: ${response.status}`);
     return response.json();
   },
