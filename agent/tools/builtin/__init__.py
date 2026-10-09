@@ -14,6 +14,7 @@ from agent.tools.web.browser_use_task import BrowserUseTaskTool
 from agent.tools.web.extract import ExtractPageTool
 from agent.tools.web.open_url import OpenURLTool
 from agent.tools.web.search import WebSearchTool
+from agent.tools.web.web_research import WebResearchTool
 
 
 from agent.tools.files import (
@@ -53,6 +54,8 @@ def create_default_tool_registry() -> ToolRegistry:
     registry.register(BrowserBackTool())
     registry.register(BrowserClickTool())
     registry.register(BrowserUseTaskTool())
+    registry.register(WebResearchTool())
+
 
     # Phase 5 Files, Documents, & Sandboxed Python tools
     registry.register(FileListTool())
@@ -92,6 +95,7 @@ __all__ = [
     "BrowserBackTool",
     "BrowserClickTool",
     "BrowserUseTaskTool",
+    "WebResearchTool",
     "FileListTool",
     "FileInfoTool",
     "FileReadTool",

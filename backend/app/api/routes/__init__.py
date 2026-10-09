@@ -21,6 +21,7 @@ from backend.app.api.routes.admin import router as admin_router
 from backend.app.api.routes.usage import router as usage_router
 from backend.app.api.routes.skills import router as skills_router
 from backend.app.api.routes.browser import router as browser_router
+from backend.app.api.routes.research import router as research_router
 from backend.app.api.routes.artifacts import router as artifacts_router
 from backend.app.api.routes.scheduler import router as scheduler_router
 from backend.app.api.routes.production import router as production_router
@@ -34,6 +35,8 @@ api_router.include_router(chat_router)
 api_router.include_router(agent_router)
 api_router.include_router(files_router)
 api_router.include_router(documents_router)
+api_router.include_router(research_router)
+
 api_router.include_router(mission_router)
 api_router.include_router(orchestration_router)
 api_router.include_router(notifications_router)

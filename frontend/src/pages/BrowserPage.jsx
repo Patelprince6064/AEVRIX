@@ -5,10 +5,13 @@ import { BrowserSessionList } from '../components/Browser/BrowserSessionList';
 import { BrowserActionLog } from '../components/Browser/BrowserActionLog';
 import { ApprovalRequest } from '../components/Browser/ApprovalRequest';
 import { BrowserUseTaskPanel } from '../components/Browser/BrowserUseTaskPanel';
+import { WebResearchPanel } from '../components/Research/WebResearchPanel';
 
 export function BrowserPage() {
+  const [activeTab, setActiveTab] = useState('browser'); // 'browser' | 'research'
   const [sessions, setSessions] = useState([]);
   const [activeSession, setActiveSession] = useState(null);
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [pendingApprovals, setPendingApprovals] = useState([]);
@@ -159,110 +162,140 @@ export function BrowserPage() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
             </svg>
           </div>
-          <h1 className="text-sm font-semibold tracking-wide">BROWSER</h1>
-          {activeSession && (
+          <div className="flex items-center gap-1 bg-white/[0.04] p-0.5 rounded-lg border border-white/[0.08]">
+            <button
+              onClick={() => setActiveTab('browser')}
+              className={`px-3 py-1 text-xs font-medium rounded transition-colors ${
+                activeTab === 'browser' ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              Automation & Sessions
+            </button>
+            <button
+              onClick={() => setActiveTab('research')}
+              className={`px-3 py-1 text-xs font-medium rounded transition-colors ${
+                activeTab === 'research' ? 'bg-emerald-600 text-white shadow-sm' : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              Web Research & RAG
+            </button>
+          </div>
+          {activeTab === 'browser' && activeSession && (
             <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-400 rounded">
               {activeSession.status}
             </span>
           )}
         </div>
         <div className="flex items-center gap-2">
-          {pendingApprovals.length > 0 && (
-            <span className="px-2 py-0.5 text-[10px] font-bold bg-amber-500/20 text-amber-400 rounded">
-              {pendingApprovals.length} pending
-            </span>
+          {activeTab === 'browser' && (
+            <>
+              {pendingApprovals.length > 0 && (
+                <span className="px-2 py-0.5 text-[10px] font-bold bg-amber-500/20 text-amber-400 rounded">
+                  {pendingApprovals.length} pending
+                </span>
+              )}
+              <button
+                onClick={createSession}
+                disabled={loading}
+                className="px-3 py-1.5 text-xs font-medium bg-white/[0.08] hover:bg-white/[0.12] border border-white/[0.12] transition-colors disabled:opacity-50"
+              >
+                + New Session
+              </button>
+            </>
           )}
-          <button
-            onClick={createSession}
-            disabled={loading}
-            className="px-3 py-1.5 text-xs font-medium bg-white/[0.08] hover:bg-white/[0.12] border border-white/[0.12] transition-colors disabled:opacity-50"
-          >
-            + New Session
-          </button>
         </div>
       </div>
 
-      {/* URL Bar */}
-      {activeSession && (
-        <div className="px-6 py-2 border-b border-white/[0.06] bg-white/[0.02]">
-          <form onSubmit={handleNavigate} className="flex items-center gap-2">
-            <span className="text-[10px] text-gray-500 font-mono">URL</span>
-            <input
-              type="text"
-              value={urlInput}
-              onChange={(e) => setUrlInput(e.target.value)}
-              placeholder={activeSession.current_url || 'Enter URL...'}
-              className="flex-1 px-3 py-1.5 text-xs bg-black/40 border border-white/[0.08] text-white placeholder:text-gray-600 focus:outline-none focus:border-white/20 font-mono"
-            />
-            <button
-              type="submit"
-              disabled={loading || !urlInput.trim()}
-              className="px-3 py-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white transition-colors disabled:opacity-50"
-            >
-              Go
-            </button>
-          </form>
+      {activeTab === 'research' ? (
+        <div className="flex-1 overflow-hidden">
+          <WebResearchPanel />
         </div>
-      )}
-
-      {/* Content */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* Session List */}
-        <div className="w-56 border-r border-white/[0.08] overflow-y-auto shrink-0">
-          <BrowserSessionList
-            sessions={sessions}
-            activeSessionId={activeSession?.session_id}
-            onSelect={setActiveSession}
-            onClose={closeSession}
-          />
-        </div>
-
-        {/* Main Panel */}
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <div className="overflow-y-auto shrink-0 max-h-[45%] border-b border-white/[0.08]">
-            <BrowserUseTaskPanel />
-          </div>
-          {activeSession ? (
-            <BrowserPanel
-              session={activeSession}
-              loading={loading}
-              onAction={performAction}
-              onRefresh={refreshSession}
-            />
-          ) : (
-            <div className="flex-1 flex items-center justify-center">
-              <div className="text-center">
-                <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-white/[0.05] flex items-center justify-center">
-                  <svg className="w-8 h-8 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
-                  </svg>
-                </div>
-                <p className="text-sm text-gray-500 mb-2">No active browser session</p>
-                <p className="text-xs text-gray-600">Create a new session to start browsing</p>
-              </div>
+      ) : (
+        <>
+          {/* URL Bar */}
+          {activeSession && (
+            <div className="px-6 py-2 border-b border-white/[0.06] bg-white/[0.02]">
+              <form onSubmit={handleNavigate} className="flex items-center gap-2">
+                <span className="text-[10px] text-gray-500 font-mono">URL</span>
+                <input
+                  type="text"
+                  value={urlInput}
+                  onChange={(e) => setUrlInput(e.target.value)}
+                  placeholder={activeSession.current_url || 'Enter URL...'}
+                  className="flex-1 px-3 py-1.5 text-xs bg-black/40 border border-white/[0.08] text-white placeholder:text-gray-600 focus:outline-none focus:border-white/20 font-mono"
+                />
+                <button
+                  type="submit"
+                  disabled={loading || !urlInput.trim()}
+                  className="px-3 py-1.5 text-xs bg-blue-600 hover:bg-blue-500 text-white transition-colors disabled:opacity-50"
+                >
+                  Go
+                </button>
+              </form>
             </div>
           )}
-        </div>
 
-        {/* Action Log */}
-        <div className="w-64 border-l border-white/[0.08] overflow-y-auto shrink-0">
-          <BrowserActionLog log={actionLog} />
-        </div>
-      </div>
+          {/* Content */}
+          <div className="flex-1 flex overflow-hidden">
+            {/* Session List */}
+            <div className="w-56 border-r border-white/[0.08] overflow-y-auto shrink-0">
+              <BrowserSessionList
+                sessions={sessions}
+                activeSessionId={activeSession?.session_id}
+                onSelect={setActiveSession}
+                onClose={closeSession}
+              />
+            </div>
 
-      {/* Approval Requests */}
-      {pendingApprovals.length > 0 && (
-        <div className="border-t border-white/[0.08] bg-amber-500/5 p-4">
-          {pendingApprovals.map(approval => (
-            <ApprovalRequest
-              key={approval.request_id}
-              approval={approval}
-              onApprove={() => handleApproval(approval.request_id, 'approve')}
-              onReject={() => handleApproval(approval.request_id, 'reject')}
-            />
-          ))}
-        </div>
+            {/* Main Panel */}
+            <div className="flex-1 flex flex-col overflow-hidden">
+              <div className="overflow-y-auto shrink-0 max-h-[45%] border-b border-white/[0.08]">
+                <BrowserUseTaskPanel />
+              </div>
+              {activeSession ? (
+                <BrowserPanel
+                  session={activeSession}
+                  loading={loading}
+                  onAction={performAction}
+                  onRefresh={refreshSession}
+                />
+              ) : (
+                <div className="flex-1 flex items-center justify-center">
+                  <div className="text-center">
+                    <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-white/[0.05] flex items-center justify-center">
+                      <svg className="w-8 h-8 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
+                      </svg>
+                    </div>
+                    <p className="text-sm text-gray-500 mb-2">No active browser session</p>
+                    <p className="text-xs text-gray-600">Create a new session to start browsing</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Action Log */}
+            <div className="w-64 border-l border-white/[0.08] overflow-y-auto shrink-0">
+              <BrowserActionLog log={actionLog} />
+            </div>
+          </div>
+
+          {/* Approval Requests */}
+          {pendingApprovals.length > 0 && (
+            <div className="border-t border-white/[0.08] bg-amber-500/5 p-4">
+              {pendingApprovals.map(approval => (
+                <ApprovalRequest
+                  key={approval.request_id}
+                  approval={approval}
+                  onApprove={() => handleApproval(approval.request_id, 'approve')}
+                  onReject={() => handleApproval(approval.request_id, 'reject')}
+                />
+              ))}
+            </div>
+          )}
+        </>
       )}
+
 
       {/* Error Toast */}
       {error && (

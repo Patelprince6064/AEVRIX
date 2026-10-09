@@ -29,6 +29,7 @@ AEVRIX is a full-stack autonomous AI agent platform designed to transform high-l
 - [Workflow Engine](#workflow-engine)
 - [Skills System](#skills-system)
 - [Browser Automation](#browser-automation)
+- [Web Research & Knowledge Ingestion](#web-research--knowledge-ingestion)
 - [Artifact Generation](#artifact-generation)
 - [Scheduler & Automation](#scheduler--automation)
 - [Long-Running Missions](#long-running-missions)
@@ -326,6 +327,18 @@ AEVRIX features a two-tier browser automation architecture:
 
 Browser automation requires Playwright browser binaries: `playwright install chromium`.
 
+## Web Research & Knowledge Ingestion
+
+AEVRIX integrates [Crawl4AI](https://github.com/unclecode/crawl4ai) as a dedicated, high-throughput web research and content extraction capability (Phase 2):
+
+- **Dedicated Web Research Pipeline:** Autonomous content extraction from documentation, blogs, and public technical resources without interactive browser overhead.
+- **Modes Supported:** Single-page extraction, bounded multi-page BFS crawling, research collections with candidate evidence extraction, and structured field extraction.
+- **Content Normalization & Deduplication:** Cleans boilerplate, normalizes Markdown heading hierarchy, and employs deterministic SHA-256 hash deduplication.
+- **RAG Knowledge Ingestion:** Connects extracted content directly to AEVRIX's existing RAG system (`KnowledgeIndexer` & `DocumentChunkDB`) on demand with tenant isolation.
+- **Grounded Evidence:** Research answers include claim-to-source citations, excerpt verification, and canonical URLs without hallucination.
+- **Security & SSRF Protection:** Pre-navigation URL scheme validation, DNS resolution checks against RFC 1918 private IPs, loopback, and cloud metadata (`169.254.169.254`), domain allowlists, and prompt-injection boundary defenses.
+- **Documentation:** See comprehensive guide at [docs/PHASE_25_CRAWL4AI_RESEARCH.md](file:///c:/Alpha/AI%20Agent/docs/PHASE_25_CRAWL4AI_RESEARCH.md).
+
 ## Artifact Generation
 
 Implemented in `backend/app/artifacts/` and exposed under `/api/artifacts`.
@@ -613,6 +626,19 @@ BROWSER_USE_MAX_STEPS=10
 BROWSER_USE_TIMEOUT_SECONDS=180.0
 BROWSER_USE_MAX_CONCURRENT_TASKS=3
 BROWSER_USE_ALLOWED_DOMAINS=
+
+# Crawl4AI Web Research & Knowledge Ingestion (Phase 2)
+CRAWL4AI_ENABLED=true
+CRAWL_MAX_PAGES=10
+CRAWL_MAX_DEPTH=2
+CRAWL_TASK_TIMEOUT_SECONDS=120
+CRAWL_MAX_RESPONSE_BYTES=10485760
+CRAWL_MAX_CONCURRENT_TASKS=3
+CRAWL_MAX_REDIRECTS=5
+CRAWL_ALLOWED_DOMAINS=
+CRAWL_BLOCKED_DOMAINS=
+CRAWL_DEFAULT_INGESTION_ENABLED=false
+CRAWL_USER_AGENT=AEVRIX-ResearchAgent/1.0
 ```
 
 - **Required:** `LLM_API_KEY` (real agent behavior), `JWT_SECRET` + `SECRET_KEY` (auth security).
@@ -638,6 +664,7 @@ Base path: `/api`. All routers below are registered in `backend/app/api/routes/_
 | Workflows | `/api/workflows` | CRUD + execute/stream (SSE). |
 | Skills | `/api/skills` | Registry, install/enable, execute + stream (SSE). |
 | Browser | `/api/browser` | Autonomous tasks (`/tasks`, submit/poll/cancel/approve); Playwright sessions (`/sessions`, navigate/click/type/observe). |
+| Web Research | `/api/research` | Crawl4AI tasks (`/tasks`, submit/poll/cancel), extracted pages (`/tasks/{id}/pages`), RAG ingestion (`/tasks/{id}/ingest`). |
 | Computer use | `/api/computer` | Sessions lifecycle, actions, checkpoints, verification/recovery. |
 | Artifacts | `/api/artifacts` | Generate/list/templates/get/download/validate/delete + SSE generation. |
 | Missions | `/api/missions` | Mission CRUD, pause/resume/cancel, event stream (SSE). |
@@ -652,7 +679,7 @@ Interactive docs (development only): `http://localhost:8000/docs`.
 
 ## Testing
 
-Framework: **pytest** + **pytest-asyncio** (`backend/requirements.txt`). The suite under `tests/` covers agents, orchestration, workflows, skills, memory, intelligence/RAG, files, browser/computer use, jobs, sandbox/security, artifacts, scheduler, missions, and API phases (including `test_phase14`–`test_phase23` and artifact idempotency/download tests).
+Framework: **pytest** + **pytest-asyncio** (`backend/requirements.txt`). The suite under `tests/` covers agents, orchestration, workflows, skills, memory, intelligence/RAG, files, browser/computer use, Crawl4AI web research (`tests/crawl4ai`), Browser Use (`tests/browser_use`), jobs, sandbox/security, artifacts, scheduler, missions, and API phases (including `test_phase14`–`test_phase23` and artifact idempotency/download tests).
 
 ```bash
 # From the repository root (or with the backend venv active)

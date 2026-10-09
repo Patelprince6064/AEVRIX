@@ -225,6 +225,7 @@ class TestDefaultRegistry:
             "browser_back",
             "browser_click",
             "browser_use_task",
+            "web_research",
             "file_list",
             "file_info",
             "file_read",
@@ -245,7 +246,8 @@ class TestDefaultRegistry:
     def test_all_tools_have_schemas(self):
         registry = create_default_tool_registry()
         schemas = registry.get_schemas()
-        assert len(schemas) == 26
+        assert len(schemas) == 27
         for schema in schemas:
             assert schema.name
             assert schema.description
+

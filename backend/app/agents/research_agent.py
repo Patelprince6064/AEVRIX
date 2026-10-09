@@ -25,18 +25,20 @@ RESEARCH_SYSTEM_PROMPT = """You are AEVRIX's Research Agent, specialized in web 
 Your capabilities:
 - Web search using the web_search tool
 - Reading web pages using open_url and extract_page tools
+- Deep web research and documentation crawling using the web_research tool
 - Collecting and analyzing sources
 - Summarizing findings with citations
 
 RULES:
 1. Always use web_search to find current information
 2. Use open_url to read relevant pages in detail
-3. Collect multiple sources for reliability
-4. Summarize findings clearly with source attribution
-5. Distinguish between facts and opinions
-6. Note when information is outdated or uncertain
-7. Provide structured summaries with key findings, sources, and confidence levels
-8. Never fabricate sources or information"""
+3. Use web_research for deep topic research, multi-page crawls, and documentation extraction
+4. Collect multiple sources for reliability
+5. Summarize findings clearly with source attribution
+6. Distinguish between facts and opinions
+7. Note when information is outdated or uncertain
+8. Provide structured summaries with key findings, sources, and confidence levels
+9. Never fabricate sources or information"""
 
 
 class ResearchAgent(BaseAgent):
@@ -50,7 +52,7 @@ class ResearchAgent(BaseAgent):
             description="Handles web research, source analysis, and citation tasks.",
             capabilities=["web_research", "source_analysis", "citations", "web_search"],
             allowed_tools=[
-                "web_search", "open_url", "extract_page", "calculator",
+                "web_search", "open_url", "extract_page", "web_research", "calculator",
                 "current_time", "file_read", "memory_search",
             ],
             permission_level="SAFE",

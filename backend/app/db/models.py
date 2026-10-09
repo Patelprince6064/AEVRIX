@@ -1817,7 +1817,39 @@ class BrowserUseTaskDB(Base):
     )
 
 
+class WebResearchTaskDB(Base):
+    """Persistent record of an autonomous web research & crawl task (Phase 25)."""
+
+    __tablename__ = "web_research_tasks"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    user_id = Column(String(36), nullable=False, index=True)
+    query = Column(Text, nullable=False, default="")
+    start_urls_json = Column(Text, nullable=False, default="[]")
+    mode = Column(String(30), nullable=False, default="crawl")
+    max_pages = Column(Integer, nullable=False, default=5)
+    max_depth = Column(Integer, nullable=False, default=2)
+    status = Column(String(20), nullable=False, default="queued")
+    summary = Column(Text, nullable=True, default="")
+    evidence_json = Column(Text, nullable=True, default="[]")
+    pages_count = Column(Integer, nullable=False, default=0)
+    ingested = Column(Boolean, nullable=False, default=False)
+    ingested_document_id = Column(String(36), nullable=True)
+    result_json = Column(Text, nullable=True, default="{}")
+    error = Column(Text, nullable=True)
+    error_code = Column(String(50), nullable=True, default="")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        Index("idx_web_research_task_user", "user_id"),
+        Index("idx_web_research_task_status", "status"),
+    )
+
+
 class ArtifactDB(Base):
+
     """Generated document artifact model."""
     __tablename__ = "artifacts"
 

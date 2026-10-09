@@ -197,6 +197,19 @@ class Settings(BaseSettings):
     BROWSER_USE_ALLOWED_DOMAINS: List[str] = []
     BROWSER_USE_REQUIRE_APPROVAL: bool = True
 
+    # Phase 25: Crawl4AI Web Research & Knowledge Ingestion
+    CRAWL4AI_ENABLED: bool = True
+    CRAWL_MAX_PAGES: int = 5
+    CRAWL_MAX_DEPTH: int = 2
+    CRAWL_TASK_TIMEOUT_SECONDS: float = 180.0
+    CRAWL_MAX_CONCURRENT_TASKS: int = 3
+    CRAWL_MAX_RESPONSE_BYTES: int = 5 * 1024 * 1024
+    CRAWL_MAX_REDIRECTS: int = 5
+    CRAWL_ALLOWED_DOMAINS: List[str] = []
+    CRAWL_DEFAULT_INGESTION_ENABLED: bool = False
+    CRAWL_USER_AGENT: str = "AEVRIX-ResearchBot/1.0"
+
+
     # Phase 11: Advanced Intelligence, RAG, Personalization & Adaptive Learning
     INTELLIGENCE_ENABLED: bool = True
     MAX_CONTEXT_TOKENS: int = 12000
