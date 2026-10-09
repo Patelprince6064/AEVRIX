@@ -419,11 +419,16 @@ class Settings(BaseSettings):
     @field_validator("DATABASE_URL", mode="after")
     @classmethod
     def resolve_database_url(cls, v: str) -> str:
-        if isinstance(v, str) and (":///./" in v):
-            prefix, rel_file = v.split(":///./", 1)
-            root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-            abs_db = os.path.join(root_dir, rel_file).replace("\\", "/")
-            return f"{prefix}:///{abs_db}"
+        if isinstance(v, str):
+            if v.startswith("postgres://"):
+                v = v.replace("postgres://", "postgresql+asyncpg://", 1)
+            elif v.startswith("postgresql://") and not v.startswith("postgresql+asyncpg://"):
+                v = v.replace("postgresql://", "postgresql+asyncpg://", 1)
+            if ":///./" in v:
+                prefix, rel_file = v.split(":///./", 1)
+                root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+                abs_db = os.path.join(root_dir, rel_file).replace("\\", "/")
+                return f"{prefix}:///{abs_db}"
         return v
 
     @field_validator("CORS_ORIGINS", mode="after")
