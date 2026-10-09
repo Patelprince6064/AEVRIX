@@ -8,6 +8,9 @@ from fastapi.responses import StreamingResponse
 from backend.app.auth.middleware import get_current_user
 from backend.app.browser.service import BrowserService
 from backend.app.browser.state import BrowserAction
+from backend.app.browser_use.schemas import BrowserUseApproveRequest, BrowserUseTaskRequest
+from backend.app.browser_use.service import BrowserUseBusy, BrowserUseRejected, get_browser_use_service
+from backend.app.browser_use.adapter import BrowserUseConfigError
 from backend.app.schemas.browser import (
     BrowserActionRequest,
     BrowserActionResponse,
@@ -332,3 +335,74 @@ async def execute_goal(
         yield _sse("done", {})
 
     return StreamingResponse(_event_stream(), media_type="text/event-stream")
+
+
+# ─── Autonomous Browser Use Tasks (Phase 24) ───────────────────────────────
+
+@router.post("/use/tasks", status_code=status.HTTP_201_CREATED,
+             summary="Submit an autonomous browser task")
+@router.post("/tasks", status_code=status.HTTP_201_CREATED,
+             summary="Submit an autonomous browser task (alias)")
+async def create_browser_use_task(
+    data: BrowserUseTaskRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    try:
+        service = get_browser_use_service()
+        return (await service.submit(current_user["user_id"], data)).model_dump()
+    except BrowserUseRejected as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except BrowserUseBusy as exc:
+        raise HTTPException(status_code=429, detail=str(exc))
+    except BrowserUseConfigError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except Exception:
+        from backend.app.core.logging import logger
+        logger.exception("create_browser_use_task failed")
+        raise HTTPException(status_code=500, detail="Failed to create browser task")
+
+
+@router.get("/use/tasks", summary="List recent browser tasks")
+@router.get("/tasks", summary="List recent browser tasks (alias)")
+async def list_browser_use_tasks(
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    current_user: dict = Depends(get_current_user),
+):
+    service = get_browser_use_service()
+    return [t.model_dump() for t in service.list(current_user["user_id"], limit, offset)]
+
+
+@router.get("/use/tasks/{task_id}", summary="Get browser task status and result")
+@router.get("/tasks/{task_id}", summary="Get browser task status and result (alias)")
+async def get_browser_use_task(task_id: str, current_user: dict = Depends(get_current_user)):
+    service = get_browser_use_service()
+    result = service.get(task_id, current_user["user_id"])
+    if result is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return result.model_dump()
+
+
+@router.post("/use/tasks/{task_id}/cancel", summary="Cancel a browser task")
+@router.post("/tasks/{task_id}/cancel", summary="Cancel a browser task (alias)")
+async def cancel_browser_use_task(task_id: str, current_user: dict = Depends(get_current_user)):
+    service = get_browser_use_service()
+    result = await service.cancel(task_id, current_user["user_id"])
+    if result is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return result.model_dump()
+
+
+@router.post("/use/tasks/{task_id}/approve", summary="Approve or reject a pending action")
+@router.post("/tasks/{task_id}/approve", summary="Approve or reject a pending action (alias)")
+async def approve_browser_use_task(
+    task_id: str,
+    data: BrowserUseApproveRequest,
+    current_user: dict = Depends(get_current_user),
+):
+    service = get_browser_use_service()
+    result = await service.decide_approval(task_id, current_user["user_id"], data.decision, data.reason)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return result.model_dump()
+

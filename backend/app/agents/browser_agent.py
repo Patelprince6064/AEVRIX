@@ -23,13 +23,17 @@ Your capabilities:
 - Navigate and scroll (browser_scroll, browser_back)
 - Click elements (browser_click)
 - Web search (web_search)
+- Autonomous multi-step browser tasks (browser_use_task): research, summarize,
+  compare public pages, extract structured content with source URLs
 
 RULES:
 1. Use browser tools to navigate and read web content
 2. Extract relevant information from pages
 3. Handle page loading errors gracefully
 4. Provide clear summaries of page content
-5. Respect rate limits on web requests"""
+5. Respect rate limits on web requests
+6. For multi-step research/summarization tasks, prefer browser_use_task and
+   always report its source URLs; never invent URLs or page content"""
 
 
 class BrowserAgent(BaseAgent):
@@ -41,7 +45,7 @@ class BrowserAgent(BaseAgent):
             name="BrowserAgent",
             description="Handles browser automation, web navigation, and page scraping.",
             capabilities=["browser_automation"],
-            allowed_tools=["browser_open", "browser_read", "browser_scroll", "browser_back", "browser_click", "open_url", "extract_page", "web_search"],
+            allowed_tools=["browser_open", "browser_read", "browser_scroll", "browser_back", "browser_click", "open_url", "extract_page", "web_search", "browser_use_task"],
             permission_level="SAFE",
             max_timeout=90.0,
             max_retries=3,

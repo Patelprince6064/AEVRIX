@@ -1788,6 +1788,35 @@ class BrowserAuditLogDB(Base):
     )
 
 
+class BrowserUseTaskDB(Base):
+    """Persistent record of an autonomous browser-use task (Phase 24)."""
+
+    __tablename__ = "browser_use_tasks"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    user_id = Column(String(36), nullable=False, index=True)
+    task = Column(Text, nullable=False, default="")
+    start_url = Column(Text, nullable=True, default="")
+    max_steps = Column(Integer, nullable=False, default=10)
+    status = Column(String(20), nullable=False, default="queued")
+    summary = Column(Text, nullable=True, default="")
+    final_url = Column(Text, nullable=True, default="")
+    result_json = Column(Text, nullable=True, default="{}")
+    error = Column(Text, nullable=True)
+    error_code = Column(String(50), nullable=True, default="")
+    requires_approval = Column(Boolean, nullable=False, default=False)
+    approval_reason = Column(Text, nullable=True)
+    approval_json = Column(Text, nullable=True, default="{}")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        Index("idx_browser_use_task_user", "user_id"),
+        Index("idx_browser_use_task_status", "status"),
+    )
+
+
 class ArtifactDB(Base):
     """Generated document artifact model."""
     __tablename__ = "artifacts"

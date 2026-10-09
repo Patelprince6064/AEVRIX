@@ -309,18 +309,22 @@ Implemented in `backend/app/skills/` and exposed under `/api/skills` (including 
 
 ## Browser Automation
 
-Implemented in `backend/app/browser/` (+ `computer_use/`, `agents/browser_agent.py`) using **Playwright**, exposed under `/api/browser` (and `/api/computer` for desktop-style sessions).
+AEVRIX features a two-tier browser automation architecture:
 
-Verified capabilities:
+1. **Autonomous Browser Use (Phase 24 — Recommended):** Integrates the [Browser Use](https://github.com/browser-use/browser-use) engine for goal-driven, multi-step natural language web browsing.
+   - **Agent Tool Calling:** Planner invokes `browser_use_task` tool directly from `agent.tools.builtin`.
+   - **REST API:** `POST /api/browser/tasks` (submit), `GET /api/browser/tasks/{task_id}` (poll/status), `POST /api/browser/tasks/{task_id}/cancel`, and `POST /api/browser/tasks/{task_id}/approve`.
+   - **Grounded Results:** Returns final URLs, structured extracts, execution steps, and citations without hallucinating sources.
+   - **Security:** Deep SSRF prevention with DNS-resolution checks against RFC 1918, loopback, and cloud metadata (`169.254.169.254`); domain allowlists; prompt-injection defenses; and a non-consequential intent filter preventing unattended financial transactions, purchases, or account creations.
+   - **Human Approval:** Consequential actions enter `awaiting_approval` requiring scoped human authorization.
+   - **Documentation:** See comprehensive guide at [docs/PHASE_24_BROWSER_USE.md](file:///c:/Alpha/AI%20Agent/docs/PHASE_24_BROWSER_USE.md).
 
-- Session lifecycle: create, list, inspect, close; start/pause/resume/cancel/terminate (computer sessions); checkpoints and restore.
-- Navigation: navigate, back, forward, reload; navigation depth and per-session caps.
-- Interaction: click, type, select, scroll, wait-for-condition, generic action dispatch.
-- Extraction/observation: page observation snapshots, action history, screenshots, file downloads.
-- Automation controls: goal-driven execution with SSE streaming, max actions/navigations/screenshots/downloads, session and global concurrency limits.
-- Security: private-IP navigation blocked by default (`BROWSER_ALLOW_PRIVATE_IPS=false`), domain allow/block lists, approval workflows for sensitive actions, per-session timeouts.
+2. **Controlled Playwright Automation (Legacy):** Implemented in `backend/app/browser/` (+ `computer_use/`, `agents/browser_agent.py`) using **Playwright**, exposed under `/api/browser/sessions` (and `/api/computer` for desktop-style sessions).
+   - Session lifecycle: create, list, inspect, close; checkpoints and restore.
+   - Interaction: click, type, select, scroll, wait-for-condition, file downloads.
+   - Security: private-IP navigation blocked by default (`BROWSER_ALLOW_PRIVATE_IPS=false`), domain allow/block lists, approval workflows.
 
-Browser automation requires Playwright browsers to be installed in the execution environment (see [Quick Start](#quick-start)).
+Browser automation requires Playwright browser binaries: `playwright install chromium`.
 
 ## Artifact Generation
 
@@ -600,6 +604,15 @@ ENABLE_CODE_EXECUTION=true
 # Google OAuth (only required for Google sign-in)
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
+
+# Browser Use Integration (Phase 24)
+BROWSER_USE_ENABLED=true
+BROWSER_USE_MODEL=
+BROWSER_USE_HEADLESS=true
+BROWSER_USE_MAX_STEPS=10
+BROWSER_USE_TIMEOUT_SECONDS=180.0
+BROWSER_USE_MAX_CONCURRENT_TASKS=3
+BROWSER_USE_ALLOWED_DOMAINS=
 ```
 
 - **Required:** `LLM_API_KEY` (real agent behavior), `JWT_SECRET` + `SECRET_KEY` (auth security).
@@ -624,7 +637,7 @@ Base path: `/api`. All routers below are registered in `backend/app/api/routes/_
 | Memory | `/api/*memory*` | List/create/search/forget memory entries. |
 | Workflows | `/api/workflows` | CRUD + execute/stream (SSE). |
 | Skills | `/api/skills` | Registry, install/enable, execute + stream (SSE). |
-| Browser | `/api/browser` | Sessions, navigate/click/type/scroll/wait/screenshot/download/observe, approvals, goal execution (SSE). |
+| Browser | `/api/browser` | Autonomous tasks (`/tasks`, submit/poll/cancel/approve); Playwright sessions (`/sessions`, navigate/click/type/observe). |
 | Computer use | `/api/computer` | Sessions lifecycle, actions, checkpoints, verification/recovery. |
 | Artifacts | `/api/artifacts` | Generate/list/templates/get/download/validate/delete + SSE generation. |
 | Missions | `/api/missions` | Mission CRUD, pause/resume/cancel, event stream (SSE). |

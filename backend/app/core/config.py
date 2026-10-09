@@ -188,6 +188,15 @@ class Settings(BaseSettings):
     BROWSER_SCREENSHOT_DIR: str = "data/browser_screenshots"
     BROWSER_DOWNLOAD_DIR: str = "data/browser_downloads"
 
+    # Phase 24: Browser Use integration (autonomous LLM-driven browser tasks)
+    BROWSER_USE_ENABLED: bool = True
+    BROWSER_USE_MODEL: str = ""
+    BROWSER_USE_MAX_STEPS: int = 15
+    BROWSER_USE_TIMEOUT_SECONDS: float = 300.0
+    BROWSER_USE_MAX_CONCURRENT_TASKS: int = 2
+    BROWSER_USE_ALLOWED_DOMAINS: List[str] = []
+    BROWSER_USE_REQUIRE_APPROVAL: bool = True
+
     # Phase 11: Advanced Intelligence, RAG, Personalization & Adaptive Learning
     INTELLIGENCE_ENABLED: bool = True
     MAX_CONTEXT_TOKENS: int = 12000

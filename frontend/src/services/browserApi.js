@@ -166,4 +166,43 @@ export const browserApi = {
     });
     return response;
   },
+
+  // ─── Autonomous Browser Use Tasks (Phase 24) ──────────────────────────
+
+  createUseTask: async (task, startUrl = null, maxSteps = 10) => {
+    const body = { task, max_steps: maxSteps, require_approval_for_sensitive_actions: true };
+    if (startUrl) body.start_url = startUrl;
+    const response = await api.request(`${BROWSER_API}/use/tasks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return response;
+  },
+
+  listUseTasks: async (limit = 20, offset = 0) => {
+    const response = await api.request(`${BROWSER_API}/use/tasks?limit=${limit}&offset=${offset}`);
+    return response;
+  },
+
+  getUseTask: async (taskId) => {
+    const response = await api.request(`${BROWSER_API}/use/tasks/${taskId}`);
+    return response;
+  },
+
+  cancelUseTask: async (taskId) => {
+    const response = await api.request(`${BROWSER_API}/use/tasks/${taskId}/cancel`, {
+      method: 'POST',
+    });
+    return response;
+  },
+
+  decideUseTask: async (taskId, decision, reason = '') => {
+    const response = await api.request(`${BROWSER_API}/use/tasks/${taskId}/approve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision, reason }),
+    });
+    return response;
+  },
 };

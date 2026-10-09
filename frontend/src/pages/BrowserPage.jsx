@@ -4,6 +4,7 @@ import { BrowserPanel } from '../components/Browser/BrowserPanel';
 import { BrowserSessionList } from '../components/Browser/BrowserSessionList';
 import { BrowserActionLog } from '../components/Browser/BrowserActionLog';
 import { ApprovalRequest } from '../components/Browser/ApprovalRequest';
+import { BrowserUseTaskPanel } from '../components/Browser/BrowserUseTaskPanel';
 
 export function BrowserPage() {
   const [sessions, setSessions] = useState([]);
@@ -218,6 +219,9 @@ export function BrowserPage() {
 
         {/* Main Panel */}
         <div className="flex-1 flex flex-col overflow-hidden">
+          <div className="overflow-y-auto shrink-0 max-h-[45%] border-b border-white/[0.08]">
+            <BrowserUseTaskPanel />
+          </div>
           {activeSession ? (
             <BrowserPanel
               session={activeSession}
