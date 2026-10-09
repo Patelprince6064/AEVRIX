@@ -1,8 +1,21 @@
 # ==============================================================================
-# AEVRIX Production Backend Container
-# Multi-stage / Security-Hardened / Non-Root Execution
+# AEVRIX Unified Production Container
+# Multi-stage: Builds React SPA in Node.js -> Serves full stack via FastAPI
+# 1-Service Cloud Compatible (Render, Railway, Fly.io, Coolify, Docker Compose)
 # ==============================================================================
 
+# ─── Stage 1: Build React Production Static Assets ───────────────────────────
+FROM node:20-alpine AS frontend-builder
+
+WORKDIR /app/frontend
+
+COPY frontend/package*.json ./
+RUN npm ci --prefer-offline --no-audit
+
+COPY frontend/ ./
+RUN npm run build
+
+# ─── Stage 2: Production Python Runtime ──────────────────────────────────────
 FROM python:3.11-slim AS runtime
 
 # Set environment flags
@@ -15,7 +28,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Install minimal OS dependencies for network health checks and PostgreSQL support
+# Install minimal OS dependencies for network health checks and database support
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     ca-certificates \
@@ -26,7 +39,7 @@ RUN groupadd -g 1000 aevrix && \
     useradd -u 1000 -g aevrix -s /bin/bash -m aevrix
 
 # Pre-create data and log directories with non-root ownership
-RUN mkdir -p /app/data /app/logs /app/backend && \
+RUN mkdir -p /app/data /app/logs /app/backend /app/frontend/dist && \
     chown -R aevrix:aevrix /app
 
 # Install Python dependencies
@@ -34,9 +47,12 @@ COPY --chown=aevrix:aevrix backend/requirements.txt /app/backend/requirements.tx
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r /app/backend/requirements.txt
 
-# Copy application source code
+# Copy application backend source code
 COPY --chown=aevrix:aevrix agent/ /app/agent/
 COPY --chown=aevrix:aevrix backend/ /app/backend/
+
+# Copy compiled frontend static assets from Stage 1
+COPY --from=frontend-builder --chown=aevrix:aevrix /app/frontend/dist /app/frontend/dist
 
 # Switch to non-root user
 USER aevrix

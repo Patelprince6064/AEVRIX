@@ -1,12 +1,12 @@
 # ==============================================================================
 # AEVRIX Render Blueprint (Infrastructure-as-Code)
-# 1-Click Cloud Deployment for Render.com (100% Free Tier Compatible)
+# Single Unified Service Cloud Deployment for Render.com (100% Free Tier)
 # ==============================================================================
 
 services:
-  # ─── FastAPI Backend (Docker Web Service) ───────────────────────────────────
+  # ─── Unified Full-Stack Service (React Frontend + FastAPI Backend + SQLite) ──
   - type: web
-    name: aevrix-backend
+    name: aevrix
     env: docker
     dockerfilePath: backend/Dockerfile
     dockerContext: .
@@ -37,17 +37,3 @@ services:
         value: "true"
       - key: CRAWL4AI_ENABLED
         value: "true"
-
-  # ─── React Frontend (Static Site) ───────────────────────────────────────────
-  - type: web
-    name: aevrix-frontend
-    env: static
-    buildCommand: cd frontend && npm install && npm run build
-    staticPublishPath: frontend/dist
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html
-    envVars:
-      - key: VITE_API_BASE_URL
-        sync: false
