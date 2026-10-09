@@ -16,9 +16,7 @@ services:
       - key: APP_ENV
         value: production
       - key: DATABASE_URL
-        fromDatabase:
-          name: aevrix-db
-          property: connectionString
+        value: sqlite+aiosqlite:///./nova.db
       - key: JWT_SECRET
         generateValue: true
       - key: SECRET_KEY
@@ -53,10 +51,3 @@ services:
     envVars:
       - key: VITE_API_BASE_URL
         sync: false
-
-# ─── Managed PostgreSQL Database ──────────────────────────────────────────────
-databases:
-  - name: aevrix-db
-    databaseName: nova_db
-    user: aevrix_user
-    plan: free
