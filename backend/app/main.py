@@ -15,7 +15,7 @@ if workspace_root not in sys.path:
 from fastapi import FastAPI, HTTPException, Request, status  # noqa: E402
 from fastapi.exceptions import RequestValidationError  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
-from fastapi.responses import JSONResponse  # noqa: E402
+from fastapi.responses import JSONResponse, FileResponse  # noqa: E402
 
 from backend.app.api.routes import api_router  # noqa: E402
 from backend.app.core.config import get_settings  # noqa: E402
@@ -256,9 +256,16 @@ app = FastAPI(
     redoc_url="/redoc" if (settings.DEBUG or settings.APP_ENV == "development") else None,
 )
 
+frontend_dist = os.path.abspath(os.path.join(workspace_root, "frontend", "dist"))
+
+
 @app.get("/", tags=["Root"])
-async def root():
-    """Root endpoint for status check."""
+async def root(request: Request):
+    """Root endpoint for status check or frontend SPA."""
+    index_file = os.path.join(frontend_dist, "index.html")
+    accept = request.headers.get("accept", "")
+    if os.path.isfile(index_file) and "text/html" in accept:
+        return FileResponse(index_file)
     return {
         "service": "AEVRIX Agent API",
         "version": "1.0.0",
@@ -420,9 +427,7 @@ app.include_router(api_router)
 
 # Mount Frontend Static Assets & Single Page Application (when dist exists)
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
 
-frontend_dist = os.path.abspath(os.path.join(workspace_root, "frontend", "dist"))
 if os.path.exists(frontend_dist) and os.path.exists(os.path.join(frontend_dist, "index.html")):
     assets_dir = os.path.join(frontend_dist, "assets")
     if os.path.exists(assets_dir):

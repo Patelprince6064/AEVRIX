@@ -103,3 +103,25 @@ def test_backend_dockerfile_copies_sandbox():
     assert "COPY --chown=aevrix:aevrix agent/ /app/agent/" in dockerfile_content
     assert "COPY --chown=aevrix:aevrix backend/ /app/backend/" in dockerfile_content
 
+
+@pytest.mark.asyncio
+async def test_root_endpoint_serves_spa_or_json():
+    """Verify root endpoint returns HTML to browsers and JSON to API clients."""
+    from httpx import ASGITransport, AsyncClient
+    from backend.app.main import app
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        # Browser request with text/html
+        res_browser = await ac.get("/", headers={"accept": "text/html,application/xhtml+xml"})
+        assert res_browser.status_code == 200
+        # If dist/index.html is built, it should serve html, otherwise fallback to json
+        if "text/html" in res_browser.headers.get("content-type", ""):
+            assert "<!DOCTYPE html>" in res_browser.text or "<html" in res_browser.text
+
+        # API client request with application/json
+        res_api = await ac.get("/", headers={"accept": "application/json"})
+        assert res_api.status_code == 200
+        assert res_api.json()["service"] == "AEVRIX Agent API"
+
+
