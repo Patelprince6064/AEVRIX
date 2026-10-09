@@ -109,11 +109,13 @@ async def test_crawl_bounded_depth_expansion(monkeypatch):
 
     monkeypatch.setattr(adapter, "crawl_single", fake_crawl_single)
 
+    mock_crawler = AsyncMock()
     results = await adapter.crawl_bounded(
         start_urls=["http://127.0.0.1/root"],
         max_pages=3,
         max_depth=2,
         mode=CrawlMode.CRAWL,
+        crawler=mock_crawler,
     )
 
     assert len(results) == 3

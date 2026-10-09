@@ -211,6 +211,7 @@ class Crawl4AIAdapter:
         mode: CrawlMode = CrawlMode.CRAWL,
         timeout_seconds: float = 120.0,
         allowed_domains: Optional[List[str]] = None,
+        crawler: Optional[Any] = None,
     ) -> List[ResearchPageResult]:
         """Perform a bounded crawl (BFS) across start URLs up to max_pages and max_depth."""
         self._check_available()
@@ -226,8 +227,7 @@ class Crawl4AIAdapter:
         visited_urls: Set[str] = set()
         queue: List[tuple[str, int]] = [(u, 0) for u in start_urls]
 
-        browser_config = BrowserConfig(headless=True, verbose=False)
-        async with AsyncWebCrawler(config=browser_config) as crawler:
+        async def _run_bounded(active_crawler: Any) -> List[ResearchPageResult]:
             while queue and len(results) < max_pages:
                 if time.time() > deadline:
                     logger.warning("[Crawl4AIAdapter] Crawl deadline reached; halting bounded crawl.")
@@ -244,7 +244,7 @@ class Crawl4AIAdapter:
                     url=current_url,
                     timeout_seconds=page_timeout,
                     depth=current_depth,
-                    crawler=crawler,
+                    crawler=active_crawler,
                 )
                 results.append(page_res)
 
@@ -275,4 +275,11 @@ class Crawl4AIAdapter:
 
                         queue.append((child_url, current_depth + 1))
 
-        return deduplicate_pages(results)
+            return deduplicate_pages(results)
+
+        if crawler is not None:
+            return await _run_bounded(crawler)
+
+        browser_config = BrowserConfig(headless=True, verbose=False)
+        async with AsyncWebCrawler(config=browser_config) as local_crawler:
+            return await _run_bounded(local_crawler)
